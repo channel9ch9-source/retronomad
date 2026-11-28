@@ -34,3 +34,16 @@ Run `node scripts/benchmark-wikidata-coverage.mjs` from a checkout with Node 22 
 A GrailRaven-domain email may be a useful project contact, but there is no evidence Gmail caused the rejection. [eBay's troubleshooting article](https://developer.ebay.com/support/knowledge-base/5107) suggests a different email domain for **email verification failures**, not necessarily risk-control eligibility rejections. Use the [registration-rejection support path](https://developer.ebay.com/support/developer-account-support) to clarify whether a fresh registration with the project-domain email is permitted. Keep identity and status truthful; do not bypass suspension or eligibility restrictions. Developer-account approval is distinct from [production Buy API approval](https://developer.ebay.com/api-docs/buy/static/buy-requirements.html).
 
 Next: review actual live benchmark output; decide whether Wikidata meets MVP coverage, then build an isolated text-only candidate catalogue from structured data. Verify source provenance and plan replacement of existing IGDB-derived material, without changing live data or ignoring earlier contractual obligations. Once legitimate production inventory access is granted, connect minimal search/filter/real-listing experience and test actual usefulness before public beta. Confirm welfare-reporting obligations and applicable provider terms before customer-facing activity. No payments or new subscriptions authorised.
+
+## Live query result — 28 November 2026
+
+[Successful GitHub Actions benchmark](https://github.com/channel9ch9-source/retronomad/actions/runs/46187161594), retrieved 20:35 UTC:
+
+| Platform | All platform-tagged items | Direct video-game instances | English-labelled direct games | Publication date present | Publisher present |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| PS1 | 2675 | 2464 | 2245 | 1967 | 1415 |
+| PS2 | 3478 | 3164 | 2919 | 2781 | 2384 |
+| Dreamcast | 568 | 505 | 478 | 457 | 360 |
+| Total game-platform pairs | 6721 | 6133 | 5642 | 5205 | 4159 |
+
+These live aggregate figures supersede the preliminary report snapshot for feasibility decisions. English-labelled records are candidates, not imported/cleaned records, exact physical editions, or verified unique titles across all three platforms. Recommend proceeding with an isolated importer and validating normalized titles, alias accuracy, duplicates, source provenance and coverage against representative search targets. Do not import artwork or deploy the candidate as a replacement for the existing IGDB catalogue yet. No eBay production access established.
