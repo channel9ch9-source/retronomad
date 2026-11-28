@@ -1,0 +1,36 @@
+# Wikidata MVP catalogue feasibility — 28 November 2026
+
+## Objective and scope
+
+Reach a useful consumer search beta with independently sourced base game metadata and authorised real marketplace inventory, before making larger business commitments. Pause advanced reviewer/authentication and B2B work for this initial demand test. No original game photography is required to build the catalogue. Do not treat this note as permission to deploy, trade, incorporate, alter benefits, sign provider terms or register a developer account on the owner's behalf.
+
+## Preliminary observed coverage
+
+[Wikidata's published platform statistics](https://www.wikidata.org/wiki/Wikidata:WikiProject_Video_games/Statistics/Platforms), accessed 28 November 2026, reported:
+
+| Platform | Wikidata platform statistic | Previous IGDB-backed game/platform records (historical aggregate only) |
+| --- | ---: | ---: |
+| PS1 | 2149 | 3727 |
+| PS2 | 3154 | 4030 |
+| Dreamcast | 499 | 705 |
+| Total | 5802 | 8462 |
+
+Counts are not comparable title-by-title and are not a complete physical-edition inventory. Different reports can be refreshed at different times; e.g. the Dreamcast platform report showed 568 items, rather than the 499 in the statistics snapshot. These are source-reported counts, not freshly executed API counts.
+
+- [PS1 report](https://www.wikidata.org/wiki/Wikidata:WikiProject_Video_games/Reports/Platform/PlayStation): observed Final Fantasy VII, Silent Hill and Vagrant Story with names, dates and publisher data.
+- [PS2 report](https://www.wikidata.org/wiki/Wikidata:WikiProject_Video_games/Reports/Platform/PlayStation_2): observed Shadow Hearts: Covenant and Medal of Honor: Rising Sun; report also includes Fallout classified as a series.
+- [Dreamcast report](https://www.wikidata.org/wiki/Wikidata:WikiProject_Video_games/Reports/Platform/Sega_Dreamcast): observed Shenmue, Shenmue II and Jet Set Radio. The report also includes a game engine (id Tech 3), a series (Sakura Wars), and a cancelled title (Air NiGHTS).
+
+This is a purposive spot-check, not representative recall, precision or catalogue-wide field-completeness testing. Game-level dates, publisher and country of origin are not platform-specific UK retail release proof. No cover artwork is imported.
+
+## Reproducible next measurement
+
+Run `node scripts/benchmark-wikidata-coverage.mjs` from a checkout with Node 22 and internet access, or the read-only Benchmark Wikidata catalogue coverage GitHub Actions workflow. The script queries the official SPARQL service sequentially for each platform: platform items, direct video-game instances (P31=Q7889), English-labelled direct games, direct games with a publication date and with a publisher. A strict direct-class count excludes some genuine compilations or subclass-only games. It is not a final release filter. Query results remain aggregate, no new database/production changes. Direct live requests were not accessible from the assistant's web/runtime, so the published figures above are preliminary.
+
+[Wikidata data access and CC0](https://www.wikidata.org/wiki/Wikidata:Data_access): use structured data, not copied prose or cover-art bytes. Store Wikidata QIDs and field provenance in a later separate candidate catalogue; use provider-independent GrailRaven identifiers, check collisions and duplicates, distinguish titles from editions, retain uncertainty. Artwork rights are separate. Use a neutral placeholder if no lawful catalogue art is available; use eBay listing images only within approved API terms.
+
+## eBay access and customer trial
+
+A GrailRaven-domain email may be a useful project contact, but there is no evidence Gmail caused the rejection. [eBay's troubleshooting article](https://developer.ebay.com/support/knowledge-base/5107) suggests a different email domain for **email verification failures**, not necessarily risk-control eligibility rejections. Use the [registration-rejection support path](https://developer.ebay.com/support/developer-account-support) to clarify whether a fresh registration with the project-domain email is permitted. Keep identity and status truthful; do not bypass suspension or eligibility restrictions. Developer-account approval is distinct from [production Buy API approval](https://developer.ebay.com/api-docs/buy/static/buy-requirements.html).
+
+Next: review actual live benchmark output; decide whether Wikidata meets MVP coverage, then build an isolated text-only candidate catalogue from structured data. Verify source provenance and plan replacement of existing IGDB-derived material, without changing live data or ignoring earlier contractual obligations. Once legitimate production inventory access is granted, connect minimal search/filter/real-listing experience and test actual usefulness before public beta. Confirm welfare-reporting obligations and applicable provider terms before customer-facing activity. No payments or new subscriptions authorised.
