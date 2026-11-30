@@ -15,16 +15,59 @@ const datePattern = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/;
 
 export function makeQuery(platform) {
   if (!Object.hasOwn(platforms,platform)) throw new Error("Unsupported platform");
-  // UNION avoids multiplying every alias by every publication date.
   return [
-    "SELECT DISTINCT ?game ?label ?alias ?date WHERE {",
+    "SELECT DISTINCT ?game ?label WHERE {",
     "  ?game wdt:P400 wd:" + platforms[platform] + "; wdt:P31 wd:Q7889; rdfs:label ?label.",
     '  FILTER(LANG(?label) = "en")',
-    "  { BIND(?label AS ?base) } UNION",
+    "}"
+  ].join("\n");
+}
+
+// Restrict enrichment to small, explicit sets of already selected game entities.
+export function makeEnrichmentQuery(qids) {
+  if (!Array.isArray(qids) || !qids.length || qids.length > 250 || qids.some(q=>!/^Q[1-9]\d*$/.test(q)))
+    throw new Error("Invalid enrichment QID batch");
+  return [
+    "SELECT DISTINCT ?game ?alias ?date WHERE {",
+    "  VALUES ?game { " + qids.map(q=>"wd:"+q).join(" ") + " }",
     '  { ?game skos:altLabel ?alias. FILTER(LANG(?alias) = "en") } UNION',
     "  { ?game wdt:P577 ?date. }",
     "}"
   ].join("\n");
+}
+
+export function joinEnrichment(base, metadata, requested) {
+  const labels = new Map();
+  for (const row of base) {
+    const qid = qidFrom(row?.game?.value);
+    if (!qid || !clean(row?.label?.value) || row.label["xml:lang"] !== "en") throw new Error("Invalid base binding");
+    if (!labels.has(qid)) labels.set(qid,[]);
+    labels.get(qid).push(row.label);
+  }
+  const allowed = new Set(requested);
+  const out = [];
+  for (const row of metadata) {
+    const qid = qidFrom(row?.game?.value);
+    if (!allowed.has(qid) || !labels.has(qid) || (!row.alias && !row.date)) throw new Error("Unexpected enrichment binding");
+    for (const label of labels.get(qid)) out.push({...row,label});
+  }
+  return out;
+}
+
+async function queryBindings(query, stage) {
+  const url = new URL(endpoint);
+  url.searchParams.set("query",query);
+  url.searchParams.set("format","json");
+  console.log("Requesting "+stage);
+  try {
+    const response = await fetch(url,{headers,signal:AbortSignal.timeout(65000)});
+    if (!response.ok) throw new Error("HTTP "+response.status);
+    const data = await response.json();
+    if (!Array.isArray(data?.results?.bindings)) throw new Error("Invalid SPARQL response");
+    return data.results.bindings;
+  } catch(error) {
+    throw new Error(stage+": "+error.message+(error.cause?.code?" ("+error.cause.code+")":"")+"; stopping rather than retrying public service");
+  }
 }
 
 export function buildCandidate(byPlatform, retrievedAt) {
@@ -118,21 +161,27 @@ export function smokeSearch(index) {
 
 async function main() {
   const byPlatform = {};
+  const baseline = {PS1:2245,PS2:2919,Dreamcast:478};
+  const pause = () => new Promise(resolve=>setTimeout(resolve,750));
   for (const platform of Object.keys(platforms)) {
-    const url = new URL(endpoint);
-    url.searchParams.set("query",makeQuery(platform));
-    url.searchParams.set("format","json");
-    const response = await fetch(url,{headers,signal:AbortSignal.timeout(65000)});
-    if (!response.ok) throw new Error(platform+" HTTP "+response.status+"; stopping rather than retrying public service");
-    const data = await response.json();
-    byPlatform[platform] = data?.results?.bindings;
-    if (!Array.isArray(byPlatform[platform]) || !byPlatform[platform].length) throw new Error("Empty or invalid "+platform+" response");
-    console.log(platform+" bindings: "+byPlatform[platform].length);
+    const base = await queryBindings(makeQuery(platform),platform+" base titles");
+    const qids = [...new Set(base.map(row=>qidFrom(row?.game?.value)))].sort(compare);
+    if (qids.some(q=>!q) || qids.length < baseline[platform]*0.9) throw new Error("Invalid or unexpectedly low base coverage for "+platform);
+    console.log(platform+" base entities: "+qids.length);
+    const rows = [...base];
+    for (let offset=0; offset<qids.length; offset+=250) {
+      const batch = qids.slice(offset,offset+250);
+      await pause();
+      const metadata = await queryBindings(makeEnrichmentQuery(batch),platform+" metadata batch "+(Math.floor(offset/250)+1)+"/"+Math.ceil(qids.length/250));
+      rows.push(...joinEnrichment(base,metadata,batch));
+      console.log(platform+" metadata rows: "+metadata.length);
+    }
+    byPlatform[platform] = rows;
+    await pause();
   }
   const {document,index,report} = buildCandidate(byPlatform,new Date().toISOString());
   report.smokeSearch = smokeSearch(index);
   // Detect material loss against the previously measured named-game counts, not exact equality.
-  const baseline = {PS1:2245,PS2:2919,Dreamcast:478};
   for (const platform of Object.keys(platforms)) {
     if (report.counts[platform].uniqueGamePlatformPairs < baseline[platform]*0.9) throw new Error("Unexpectedly low coverage for "+platform);
   }
