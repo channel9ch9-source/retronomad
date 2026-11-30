@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {buildCandidate,makeQuery,smokeSearch} from "../scripts/import-wikidata-candidate.mjs";
+import {buildCandidate,makeQuery,makeEnrichmentQuery,joinEnrichment,smokeSearch} from "../scripts/import-wikidata-candidate.mjs";
 import {findCatalogueMatches} from "../shared/catalogue-core.js";
 const lit=value=>({type:"literal",value,"xml:lang":"en"});
 const row=(qid,label,alias,date)=>({game:{type:"uri",value:"http://www.wikidata.org/entity/"+qid},label:lit(label),...(alias?{alias:lit(alias)}:{}),...(date?{date:{type:"literal",value:date}}:{})});
@@ -50,4 +50,16 @@ test("query only uses explicit platform, direct game class and English metadata"
  assert.match(makeQuery("Dreamcast"),/wd:Q184198/);
  assert.match(makeQuery("PS1"),/wd:Q7889/);
  assert.throws(()=>makeQuery("toString"),/Unsupported platform/);
+});
+
+test("base selection and bounded enrichment remain separate",()=>{
+ assert.doesNotMatch(makeQuery("PS1"),/altLabel|P577/);
+ assert.match(makeEnrichmentQuery(["Q1","Q2"]),/VALUES \?game \{ wd:Q1 wd:Q2 \}/);
+ assert.throws(()=>makeEnrichmentQuery(["Q1 }"]),/Invalid enrichment/);
+ assert.throws(()=>makeEnrichmentQuery(Array(251).fill("Q1")),/Invalid enrichment/);
+ const base=[row("Q1","Silent Hill"),row("Q2","Other Game")];
+ const meta=[{game:base[0].game,alias:lit("SH")}];
+ assert.deepEqual(joinEnrichment(base,meta,["Q1"]),[{...meta[0],label:base[0].label}]);
+ assert.deepEqual(joinEnrichment(base,[],["Q2"]),[]);
+ assert.throws(()=>joinEnrichment(base,meta,["Q2"]),/Unexpected enrichment/);
 });
