@@ -61,3 +61,18 @@ Next: inspect actual workflow output, review same-title collisions and ambiguous
 ### Live retrieval correction — 30 November 2026
 
 Run 46188472836 passed 5/5 importer fixtures but failed on live retrieval before the first platform completed, with Node's generic `terminated` message. Exact upstream cause is unconfirmed. Replaced the combined platform/alias/date query with a base title query per platform followed by sequential VALUES-constrained metadata batches (at most 250 QIDs), 750 ms spacing, stage-specific errors and a new regression test for safe enrichment joins. Same coverage gate, source boundaries and no-deployment rules remain. Revised live run and resulting catalogue are not yet confirmed.
+
+### Successful isolated candidate generation — 30 November 2026
+
+[Actions run 46472933534](https://github.com/channel9ch9-source/retronomad/actions/runs/46472933534) completed successfully at 17:26 UTC (tested head d646d1e0b1f5e4a053b988fc898579cf2624e12f). Fixture tests 6/6; live retrieval and artifact upload succeeded.
+
+| Platform | Unique game/platform pairs | Accepted | Held | Ambiguous aliases suppressed |
+| --- | ---: | ---: | ---: | ---: |
+| PS1 | 2248 | 2248 | 0 | 23 |
+| PS2 | 2920 | 2919 | 1 | 20 |
+| Dreamcast | 479 | 479 | 0 | 2 |
+| Total | 5647 | 5646 | 1 | 45 |
+
+Compact index 801813 bytes (~0.76 MiB); 76 review findings total. 5646/8462 = ~66.7% relative record count, NOT measured overlap/recall. Search smoke 8/9 FOUND: Final Fantasy VII, Silent Hill, Vagrant Story, Shadow Hearts: Covenant, Medal of Honor: Rising Sun, Metal Gear Solid 3: Snake Eater, Shenmue, Shenmue II. Jet Set Radio (Dreamcast) returned no matches; investigate class/label/platform and aliases before changing selection. Artifact [15403333464](https://github.com/channel9ch9-source/retronomad/actions/runs/46472933534/artifacts/15403333464) includes candidate.json, search-index.json and report.json (7-day retention, 413445-byte ZIP; SHA256 e97852dfaa4391e98e932dedfdf4e280412e9420d58cc0814d98492070516e7a). Observations above verified from job logs, not a full row-level inspection of the artifact.
+
+Next milestone: audit missing and ambiguous titles against the independently sourced 100-title PALScout regression population (first verify provenance), plus a broader representative collector search set. Check actual collision groups, alias and date completeness, and investigate conservative direct-class omissions without indiscriminately importing cancelled games or non-games. Preserve existing IDs/Saved Hunts via verified mappings before any replacement; do not merge/deploy or change IGDB/production state. eBay registration remains under review as last reported by owner.
