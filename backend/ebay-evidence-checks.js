@@ -1,0 +1,38 @@
+// Additional checks for normalized eBay candidates. Keep seller text distinct
+// from platform, edition and physical-copy verification.
+import {classifierForDiagnostics} from "./search-engine.js";
+const classifier=classifierForDiagnostics();
+const normalize=v=>String(v||"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
+const values=(row,key)=>Array.isArray(row.itemSpecifics?.[key])?row.itemSpecifics[key]:[];
+function platformClaims(row){
+ const claims=new Set();
+ for(const value of [row.title,...values(row,"platform")]){
+  const text=normalize(value);
+  if(/\b(?:ps1|psx|playstation 1|playstation one)\b/.test(text))claims.add("PS1");
+  if(/\b(?:ps2|playstation 2|playstation two)\b/.test(text))claims.add("PS2");
+  if(/\bdreamcast\b/.test(text))claims.add("Dreamcast");
+  if(/\b(?:ps[345]|playstation [345]|psp|ps vita|playstation vita|xbox|gamecube|nintendo switch|sega saturn|windows pc)\b/.test(text))claims.add("OTHER");
+ }
+ for(const value of values(row,"platform"))if(/^(?:sony )?playstation$/.test(normalize(value)))claims.add("PS1");
+ return claims;
+}
+export function applyEbayEvidenceChecks(target,row,{identityResolver}={}){
+ const c={...row.classification},m={...row.match},review=[],excluded=[];
+ const platforms=platformClaims(row);
+ if(platforms.size===1&&!platforms.has(target.platform))excluded.push("Explicit seller platform differs from the requested console.");
+ else if(platforms.size>1)review.push("Listing title or item specifics contain conflicting platform claims.");
+ if(platforms.size===0)review.push("Seller has not explicitly identified the requested console.");
+ if(identityResolver){
+  for(const name of values(row,"game name")){
+   const identified=identityResolver.resolveTarget({game:name,platform:target.platform});
+   if(identified&&target.catalogueId&&identified.id!==target.catalogueId)review.push("Seller game-name item specific conflicts with the selected game.");
+  }
+ }
+ const hits=classifier.findEvidence("",c.detectedIdentifiers||[]);
+ if(new Set(hits.map(hit=>hit[0]+"|"+hit[1])).size>1)review.push("Seller identifiers refer to different games or platforms.");
+ if(typeof target.maxDeliveredGbp==="number"&&target.maxDeliveredGbp>0&&row.currency==="GBP"&&typeof row.itemPrice==="number"&&row.itemPrice>target.maxDeliveredGbp)excluded.push("Item price alone exceeds the delivered-price ceiling.");
+ if(review.length)c.conflicts=[...new Set([...(c.conflicts||[]),...review])];
+ if(excluded.length){m.state="FILTERED";m.reasons=[...new Set([...excluded,...(m.state==="FILTERED"?m.reasons||[]:[])])];}
+ else if(review.length&&m.state!=="FILTERED"){m.state="REVIEW";m.reasons=[...new Set([...(m.reasons||[]),...review])];}
+ return {...row,classification:c,match:m};
+}
