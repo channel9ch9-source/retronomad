@@ -50,7 +50,9 @@ const mf=new Miniflare(convertV4MiniflareOptions({cf:false,workers:[{
 try{
  const db=await mf.getD1Database("DB","private-search-fixture");
  const schema=await readFile("backend/migrations/0001_initial.sql","utf8");
- for(const sql of (schema+"\n"+EBAY_BUDGET_SCHEMA).split(";").map(s=>s.trim()).filter(Boolean))await db.prepare(sql).run();
+ const migration=await readFile("backend/migrations/0090_ebay_api_budget.sql","utf8");
+ assert.equal(migration.slice(migration.indexOf("CREATE TABLE")).trim(),EBAY_BUDGET_SCHEMA.trim());
+ for(const sql of (schema+"\n"+migration).split(";").map(s=>s.trim()).filter(Boolean))await db.prepare(sql).run();
  const stamp=new Date().toISOString(),expiry=new Date(Date.now()+86400000).toISOString();
  for(const [id,email,token] of [["owner","owner@example.com","owner-token"],["other","other@example.com","other-token"]]){
   await db.prepare("INSERT INTO users(id,email_norm,email_display,created_at) VALUES(?,?,?,?)").bind(id,email,email,stamp).run();
@@ -63,6 +65,12 @@ try{
  const anonymous=await post(null);assert.equal(anonymous.status,404,"anonymous request: "+await anonymous.text());
  assert.equal((await post("other-token")).status,404);
  assert.equal((await post("owner-token",{extra:{"x-fixture-origin":"https://other.invalid"}})).status,404);
+ const capability="/api/private/ebay/capability";
+ assert.equal((await post(null,{route:capability,body:{}})).status,404);
+ assert.equal((await post("other-token",{route:capability,body:{}})).status,404);
+ assert.equal((await post("owner-token",{route:capability,body:{}})).status,204);
+ assert.equal((await post("owner-token",{route:capability,body:{unexpected:true}})).status,400);
+ assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM ebay_api_budget").first()).n,0);
  assert.equal(calls.length,0);
  const search=await post("owner-token");assert.equal(search.status,200,"search status: "+await search.clone().text());assert.equal(search.headers.get("cache-control"),"private, no-store");
  const data=await search.json();assert.equal(data.candidates.length,1);assert.equal(data.candidates[0].tier,"NEEDS_REVIEW");assert.ok(!JSON.stringify(data).includes("PRIVATE_SELLER"));
@@ -74,6 +82,7 @@ try{
  assert.equal((await post("owner-token")).status,429);assert.equal(calls.length,4);
  await db.prepare("UPDATE sessions SET revoked_at=? WHERE user_id='owner'").bind(stamp).run();
  assert.equal((await post("owner-token")).status,404);
+ assert.equal((await post("owner-token",{route:capability,body:{}})).status,404);
  for(const table of ["hunt_matches","notification_queue","monitor_runs"]){
   assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM "+table).first()).n,0);
  }
