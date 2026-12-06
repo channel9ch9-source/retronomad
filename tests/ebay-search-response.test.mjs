@@ -49,3 +49,16 @@ test("fresh detail checks catalogue identity and request budget; never repeats s
  assert.equal(calls,1);assert.equal(limits,1);
  assert.equal((await handleEbaySearch(new Request(detailUrl),{...options,client:{getItem:async()=>null}})).status,404);
 });
+
+test("preview pagination spends one request per page and stops after five pages",async()=>{
+ const offsets=[];let budget=0;
+ const options={enabled:true,identityResolver,limit:20,reserve:()=>{budget++;return true;},client:{search:async(t,{offset})=>{offsets.push(offset);return {total:9999,hasMore:true,rows:[]};}}};
+ for(const invalid of ["1","100","-20","20&offset=40"]){
+  assert.equal((await handleEbaySearch(new Request(url+"&offset="+invalid),options)).status,400);
+ }
+ assert.equal(budget,0);
+ const second=await (await handleEbaySearch(new Request(url+"&offset=20"),options)).json();
+ assert.equal(second.nextOffset,40);assert.equal(second.total,undefined);
+ const last=await (await handleEbaySearch(new Request(url+"&offset=80"),options)).json();
+ assert.equal(last.nextOffset,null);assert.deepEqual(offsets,[20,80]);assert.equal(budget,2);
+});
