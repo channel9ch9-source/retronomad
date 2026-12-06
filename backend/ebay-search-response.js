@@ -2,6 +2,7 @@
 // No provider payload, seller profile, token, or persistent listing storage.
 import {searchEbayCandidates} from "./ebay-browse-provider.js";
 export const EBAY_SEARCH_PATH="/api/marketplace/ebay/uk";
+export const EBAY_DETAIL_PATH=EBAY_SEARCH_PATH+"/item";
 const enums={
  releasePreference:["uk-preferred","uk-only","shared-pal","europe-pal","pal-compatible"],
  editionPreference:["original","budget-ok","any"],completeness:["cib","manual-optional","loose-ok","any"],
@@ -23,21 +24,40 @@ export function parseEbaySearchTarget(url){
  if(max!==null){if(!/^\d{1,6}(?:\.\d{1,2})?$/.test(max)||Number(max)<=0)return null;target.maxDeliveredGbp=Number(max);}
  return target;
 }
+function publicCandidate(row,{detail=false}={}){
+ return {
+  itemId:row.externalId||null,title:row.title,url:row.canonicalUrl,imageUrl:row.imageUrl,itemPrice:row.itemPrice,postageEstimate:row.postageEstimate,
+  currency:row.currency,condition:row.conditionText||"",tier:row.presentation.tier,evidence:row.presentation.evidence,cautions:row.presentation.cautions,
+  edition:row.classification?.edition||"",completeness:row.classification?.completeness||"",market:row.classification?.marketBucket||"",
+  ...(detail?{gallery:(row.images||[]).slice(0,12),description:row.description||""}:{})
+ };
+}
 export async function handleEbaySearch(request,{enabled=false,identityResolver,client,reserve,limit=20}={}){
  if(!enabled)return json({error:"marketplace_not_available"},503);
  const url=new URL(request.url);
- if(request.method!=="GET"||url.pathname!==EBAY_SEARCH_PATH)return json({error:"method_not_allowed"},405);
+ const detail=url.pathname===EBAY_DETAIL_PATH;
+ if(request.method!=="GET"||(!detail&&url.pathname!==EBAY_SEARCH_PATH))return json({error:"method_not_allowed"},405);
+ let itemId=null;
+ if(detail){
+  itemId=url.searchParams.get("itemId");
+  if(url.searchParams.getAll("itemId").length!==1||!/^v1\|\d{9,15}\|\d{1,18}$/.test(itemId||""))return json({error:"invalid_item_id"},400);
+  url.searchParams.delete("itemId");
+ }
  const target=parseEbaySearchTarget(url);
  if(!target||!identityResolver?.resolveTarget(target))return json({error:"invalid_target"},400);
- if(typeof reserve!=="function"||!client)return json({error:"marketplace_not_available"},503);
+ if(typeof reserve!=="function"||!client||(detail&&typeof client.getItem!=="function"))return json({error:"marketplace_not_available"},503);
  try{
   if(!await reserve())return json({error:"search_budget_exhausted"},429);
-  // Search only; details can be fetched by a separate budgeted, explicit action later.
+  if(detail){
+   const row=await client.getItem(itemId,target);
+   if(!row||row.externalId!==itemId)return json({error:"listing_unavailable"},404);
+   const result=await searchEbayCandidates(target,{client:{search:async()=>({total:1,rows:[row]})},identityResolver,limit:1});
+   return json({provider:"eBay",marketplace:"EBAY_GB",fetchedAt:new Date().toISOString(),candidate:publicCandidate(result.rows[0],{detail:true})});
+  }
   const result=await searchEbayCandidates(target,{client,identityResolver,limit});
-  return json({provider:"eBay",marketplace:"EBAY_GB",fetchedAt:new Date().toISOString(),candidates:result.rows.map(row=>({
-   title:row.title,url:row.canonicalUrl,imageUrl:row.imageUrl,itemPrice:row.itemPrice,postageEstimate:row.postageEstimate,
-   currency:row.currency,condition:row.conditionText||"",tier:row.presentation.tier,evidence:row.presentation.evidence,cautions:row.presentation.cautions,
-   edition:row.classification?.edition||"",completeness:row.classification?.completeness||"",market:row.classification?.marketBucket||""
-  }))});
- }catch{return json({error:"marketplace_temporarily_unavailable"},503);}
+  return json({provider:"eBay",marketplace:"EBAY_GB",fetchedAt:new Date().toISOString(),candidates:result.rows.map(row=>publicCandidate(row))});
+ }catch(error){
+  if(detail&&[404,410].includes(error?.status))return json({error:"listing_unavailable"},404);
+  return json({error:"marketplace_temporarily_unavailable"},503);
+ }
 }
