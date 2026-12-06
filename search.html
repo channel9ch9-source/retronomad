@@ -72,22 +72,15 @@
 
 <div class="v2-demo-banner" id="demoBanner"><strong>EXAMPLE RESULTS:</strong> listings, prices, artwork blocks and result counts below illustrate the matching states while live marketplace discovery is not connected.</div>
 
-<header class="v2-hero gr-artwork-hero" id="search">
+<header class="v2-hero" id="search">
   <div class="v2-hero-art" id="heroArt" aria-hidden="true">
-    <img id="heroBackdropImage" class="gr-hero-backdrop" alt="" decoding="async" hidden>
+    <img id="heroArtImage" class="v2-hero-art-image" alt="" decoding="async" hidden>
+    <span id="heroArtTitle">Silent Hill</span>
+    <small id="heroArtFallbackNote">game cover art area</small>
+    <div id="heroArtworkCredit" class="v2-hero-art-credit" hidden></div>
   </div>
-  <div class="v2-shell v2-hero-inner gr-artwork-layout">
-    <figure class="gr-hero-cover-panel">
-      <div class="gr-hero-cover-frame">
-        <img id="heroArtImage" alt="" decoding="async" hidden>
-        <div class="gr-hero-cover-placeholder">
-          <span id="heroArtTitle">Silent Hill</span>
-          <small id="heroArtFallbackNote">Artwork unavailable</small>
-        </div>
-      </div>
-      <figcaption id="heroArtworkCredit" hidden></figcaption>
-    </figure>
-    <div class="gr-hero-search-content">
+  <div class="v2-shell v2-hero-inner">
+    <div>
       <div class="v2-eyebrow">Collector intelligence · Exact-copy search</div>
       <h1>Find the exact copy.</h1>
       <p>Define the game and physical edition you want. Live US PriceCharting Marketplace candidates are available; UK/PAL searches continue using PALScout release intelligence while further marketplace coverage develops.</p>
@@ -274,7 +267,6 @@
 <script src="runtime-config.js"></script>
 <script src="listing-handoff.js"></script>
 <script src="marketplace-us-public.js"></script>
-<script src="hero-artwork.js"></script>
 <script src="marketplace-ebay-preview.js"></script>
 <script src="saved-hunts.js"></script>
 <script src="account-sync.js"></script>
@@ -304,9 +296,32 @@ function coverageLabel(value){
  if(value==="PALSCOUT_PARTIAL")return "PALScout partial evidence";
  return "Catalogue metadata";
 }
-const heroArtwork=window.GrailRavenHeroArtwork.create(document);
+function approvedCatalogueArtwork(game){
+ const art=game?.artwork;
+ return catalogueArtworkEnabled&&art?.rightsStatus==="APPROVED"&&String(art.assetUrl||"").trim()?art:null;
+}
 function setHeroArtwork(game,fallbackTitle=""){
- heroArtwork.show(game,fallbackTitle||game?.title||document.querySelector("#game")?.value||"Select a game");
+ const frame=document.querySelector("#heroArt");
+ const image=document.querySelector("#heroArtImage");
+ const title=document.querySelector("#heroArtTitle");
+ const note=document.querySelector("#heroArtFallbackNote");
+ const credit=document.querySelector("#heroArtworkCredit");
+ const art=approvedCatalogueArtwork(game);
+ const fallback=String(fallbackTitle||game?.title||document.querySelector("#game")?.value||"Silent Hill").trim()||"Silent Hill";
+ const restoreFallback=()=>{
+   image.hidden=true;image.removeAttribute("src");image.alt="";
+   title.hidden=false;title.textContent=fallback;
+   note.hidden=false;credit.hidden=true;credit.textContent="";
+   frame.setAttribute("aria-hidden","true");
+ };
+ if(!art){restoreFallback();return;}
+ image.src=art.assetUrl;
+ image.alt=game.title+" cover artwork";
+ image.hidden=false;title.hidden=true;note.hidden=true;
+ credit.textContent=art.attribution?String(art.attribution):"";
+ credit.hidden=!art.attribution;
+ frame.removeAttribute("aria-hidden");
+ image.addEventListener("error",restoreFallback,{once:true});
 }
 function matchLabel(row,resolution){
  const reason=row?.reason||resolution?.top?.reason||"";
@@ -561,7 +576,7 @@ function selectCatalogueSuggestion(row){
  document.querySelector("#previewTerm").textContent=row.game.title;
  setHeroArtwork(row.game,row.game.title);
  hideCatalogueSuggestions();
- runSearch({selectionRow:row,canonicalGame:row.game,liveEbay:true});
+ runSearch({selectionRow:row,canonicalGame:row.game});
 }
 function paintSuggestionActive(){
  [...suggestionBox.querySelectorAll(".v2-suggestion")].forEach((button,index)=>button.classList.toggle("active",index===suggestionActive));
