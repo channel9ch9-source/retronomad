@@ -8,7 +8,7 @@ async function read(name){return fs.readFile(new URL("../"+name,import.meta.url)
 test("production Search preserves the approved design-preview structure",async()=>{
   const html=await read("search.html");
   for(const token of [
-    'class="v2-hero"',
+    'class="v2-hero gr-artwork-hero"',
     'class="v2-searchrow"',
     'class="v2-platforms"',
     'class="v2-grid"',
@@ -99,8 +99,12 @@ test("Catalogue and Search artwork slots stay behind the deployment flag",async(
   for(const token of ["catalogueArtworkEnabled","detailArtwork","approvedArtwork","rightsStatus===\"APPROVED\""]){
     assert.ok(catalogue.includes(token),`Catalogue missing artwork gate token: ${token}`);
   }
-  for(const token of ["catalogueArtworkEnabled","heroArtImage","approvedCatalogueArtwork","rightsStatus===\"APPROVED\""]){
-    assert.ok(search.includes(token),`Search missing artwork gate token: ${token}`);
+  for(const token of ["heroArtImage","heroBackdropImage","hero-artwork.js","GrailRavenHeroArtwork.create"]){
+    assert.ok(search.includes(token),`Search missing artwork hook: ${token}`);
+  }
+  const renderer=await read("hero-artwork.js");
+  for(const token of ["catalogueArtworkEnabled!==true",'rightsStatus!=="APPROVED"','backdropAllowed===true']){
+    assert.ok(renderer.includes(token),`Search renderer missing artwork gate: ${token}`);
   }
   assert.ok(runtime.includes("catalogueArtworkEnabled:false"));
 });
