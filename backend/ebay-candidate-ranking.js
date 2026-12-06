@@ -19,7 +19,7 @@ function titleSupportsGame(target,row){
  const game=norm(target.game);
  if(phrase(row.title,target.game))return true;
  // Only explicit aliases already in the reference catalogue, not fuzzy matching.
- return Object.entries(classifier.aliases()).some(([alias,title])=>norm(title)===game&&phrase(row.title,alias));
+ return Object.entries(classifier.aliases()).some(([alias,title])=>!["mgs","mgs2","code veronica"].includes(alias)&&norm(title)===game&&phrase(row.title,alias));
 }
 export function describeEbayCandidate(target,row){
  const c=row.classification||{},m=row.match||{},evidence=[],cautions=[];
