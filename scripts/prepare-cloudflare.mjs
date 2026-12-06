@@ -89,7 +89,8 @@ const config={
   }],
   vars,
   triggers:{crons:["0 * * * *"]},
-  observability:{enabled:true}
+  // Keep sanitized diagnostic messages; avoid automatic request URLs and traces.
+  observability:{enabled:true,logs:{enabled:true,invocation_logs:false},traces:{enabled:false}}
 };
 
 await writeFile(".wrangler.deploy.jsonc",JSON.stringify(config,null,2)+"\n","utf8");
