@@ -84,10 +84,12 @@ export function createEbayBrowseClient({clientId,clientSecret,fetcher=fetch,now=
     catch(error){if(error.status===401)cached=null;throw error;}
   }
   return {
-    async search(target,{limit=20}={}){
+    async search(target,{limit=20,offset=0}={}){
       const {game,platform}=targetInput(target);
       if(!Number.isInteger(limit)||limit<1||limit>50)throw fail("invalid_limit");
+      if(!Number.isInteger(offset)||offset<0||offset%limit!==0||offset+limit>10000)throw fail("invalid_offset");
       const params=new URLSearchParams({q:game+" "+PLATFORM[platform],category_ids:"139973",limit:String(limit)});
+      if(offset)params.set("offset",String(offset));
       const data=await browse("item_summary/search?"+params);
       if(!Array.isArray(data?.itemSummaries)&&data?.total!==0)throw fail("browse_invalid");
       const seen=new Set(),rows=[];
@@ -95,7 +97,7 @@ export function createEbayBrowseClient({clientId,clientSecret,fetcher=fetch,now=
         const row=normalizeEbayItem(item);
         if(row&&!seen.has(row.externalId)){seen.add(row.externalId);rows.push(row);}
       }
-      return {total:Number.isSafeInteger(data.total)&&data.total>=0?data.total:null,rows};
+      return {total:Number.isSafeInteger(data.total)&&data.total>=0?data.total:null,rows,hasMore:typeof data.next==="string"&&data.next.length>0&&offset+2*limit<=10000};
     },
     async getItem(id){
       if(!idOk(id))throw fail("invalid_item_id");
@@ -107,13 +109,13 @@ export function createEbayBrowseClient({clientId,clientSecret,fetcher=fetch,now=
 }
 // Caller explicitly selects at most three summary IDs for additional evidence.
 // No automatic detail fan-out; no scheduled hunts or public routing yet.
-export async function searchEbayCandidates(target,{client,limit=20,detailIds=[],identityResolver}={}){
+export async function searchEbayCandidates(target,{client,limit=20,offset=0,detailIds=[],identityResolver}={}){
   targetInput(target);
   if(!client||!Array.isArray(detailIds)||detailIds.length>3||detailIds.some(x=>!idOk(x)))throw fail("invalid_search_options");
   const selectedGame=identityResolver?.resolveTarget(target);
   if(identityResolver&&!selectedGame)throw fail("catalogue_target_unresolved");
   if(selectedGame)target={...target,game:selectedGame.title,catalogueId:selectedGame.id};
-  const result=await client.search(target,{limit});
+  const result=await client.search(target,{limit,offset});
   const selected=new Set(detailIds);
   const rows=[];
   for(const row of result.rows){
@@ -125,5 +127,5 @@ export async function searchEbayCandidates(target,{client,limit=20,detailIds=[],
   // The existing engine treats seller claims as unverified; do not allow a
   // marketplace-only candidate to become a verified match or trigger alerts.
   const evaluated=evaluateNormalizedCandidates(target,rows,{identityResolver}).map(row=>row.match.state==="MATCH"?{...row,match:{...row.match,state:"REVIEW",reasons:["Physical copy evidence is not independently verified."]}}:row);
-  return {provider:"ebay",marketplace:"EBAY_GB",total:result.total,rows:rankEbayCandidates(target,evaluated)};
+  return {provider:"ebay",marketplace:"EBAY_GB",total:result.total,hasMore:result.hasMore===true,rows:rankEbayCandidates(target,evaluated)};
 }
