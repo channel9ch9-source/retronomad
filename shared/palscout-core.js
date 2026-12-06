@@ -67,6 +67,8 @@ export function createPALScoutClassifier(releaseEvidence = []) {
   return{value:"unknown",confidence:"None"};
  }
 
+ // Remove only an explicit named bonus-demo clause from game identity and bundle detection.
+ function withoutNamedBonusDemo(text){return String(text||"").replace(/(?:\+|\b(?:with|includes?|including|bonus|plus|and)\b)\s*(?:a\s+)?(?:final fantasy\s*(?:viii|8)|ff\s*(?:viii|8))\s+demo(?:\s+disc)?\b/gi," ");}
  function detectBonusDemo(text){const n=norm(text);return /(?:\+|\b(?:with|includes?|including|bonus|plus|and)\b)\s*(?:a\s+)?(?:final fantasy\s*(?:viii|8)|ff\s*(?:viii|8))\s+demo\b/i.test(String(text||""))||/\b(with|includes?|including|bonus|plus|and) (?:a )?(?:bonus )?demo(?: disc)?\b/.test(n)||/\bdemo disc included\b/.test(n);}
  function detectEdition(text){
   const n=norm(text),bonus=detectBonusDemo(text);
@@ -161,7 +163,7 @@ export function createPALScoutClassifier(releaseEvidence = []) {
  function classifyListing(listing={},options={}){
   const text=listingText(listing),ids=[...(Array.isArray(listing.identifiers)?listing.identifiers:[]),...(listing.identifier?[listing.identifier]:[]),...extractIdentifierCandidates(text)];
   const uniqueIds=[...new Set(ids.filter(Boolean))],platformSignal=detectPlatformSignal(text),seedPlatform=options.platform||listing.platform||platformSignal.value||"",hits=findEvidence(text,uniqueIds),hit=hits[0]||null;
-  const titleGame=detectGame(listing.title||text,seedPlatform,null),game=detectGame(text,seedPlatform,hit),platform=hit?.[1]||seedPlatform||game?.p||"",region=detectRegionSignal(text+" "+uniqueIds.join(" ")),itemType=detectItemType(text),bundle=detectBundle(text,platform),complete=detectCompletenessSignal(text),edition=hit?.[2]&&hit[2]!=="original"?hit[2][0].toUpperCase()+hit[2].slice(1):detectEdition(text),english=detectEnglishFriendly(text,listing.englishFriendly),condition=detectCondition(text),compat=compatibility(region,hit,itemType,bundle),market=inferMarket(game,hit,region,english),review=[],conflicts=[];
+  const titleGame=detectGame(withoutNamedBonusDemo(listing.title||text),seedPlatform,null),game=detectGame(withoutNamedBonusDemo(text),seedPlatform,hit),platform=hit?.[1]||seedPlatform||game?.p||"",region=detectRegionSignal(text+" "+uniqueIds.join(" ")),itemType=detectItemType(text),bundle=detectBundle(withoutNamedBonusDemo(text),platform),complete=detectCompletenessSignal(text),edition=hit?.[2]&&hit[2]!=="original"?hit[2][0].toUpperCase()+hit[2].slice(1):detectEdition(text),english=detectEnglishFriendly(text,listing.englishFriendly),condition=detectCondition(text),compat=compatibility(region,hit,itemType,bundle),market=inferMarket(game,hit,region,english),review=[],conflicts=[];
   if(!game)review.push("Game identity is not confirmed.");
   if(!platform)review.push("Platform is not confirmed.");
   if(platformSignal.confidence==="Conflict")conflicts.push(platformSignal.reason);
@@ -177,7 +179,7 @@ export function createPALScoutClassifier(releaseEvidence = []) {
   if(conflicts.length)review.push(...conflicts);
   let confidence=hit&&!conflicts.length?"High":game&&platform&&region.confidence!=="None"?"Medium":"Low";
   if(conflicts.length)confidence="Low";
-  return{game:game?.t||"",platform,itemType,physicalCopyEvidence:"SELLER_CLAIMS_UNVERIFIED",compatibility:compat,regionSignal:region,marketBucket:market,catalogMarket:game?.s||"",edition,completeness:complete.value,completenessConfidence:complete.confidence,missingGameDisc:complete.missingGameDisc===true,englishFriendly:english,isBundle:bundle.isBundle,bundleGames:bundle.games,isPromo:itemType==="MAGAZINE_DEMO"||/demo|promo/i.test(edition),majorDamage:condition.majorDamage,collectorQuality:condition.collectorQuality,conditionIssues:condition.issues,confidence,identifier:hit?.[4]||"",identifierType:hit?.[3]||"",evidenceMarket:hit?.[5]||"",detectedIdentifiers:uniqueIds,reviewReasons:[...new Set(review)],conflicts:[...new Set(conflicts)]};
+  return{game:game?.t||"",titleGame:titleGame?.t||"",platform,itemType,physicalCopyEvidence:"SELLER_CLAIMS_UNVERIFIED",compatibility:compat,regionSignal:region,marketBucket:market,catalogMarket:game?.s||"",edition,completeness:complete.value,completenessConfidence:complete.confidence,missingGameDisc:complete.missingGameDisc===true,englishFriendly:english,isBundle:bundle.isBundle,bundleGames:bundle.games,isPromo:itemType==="MAGAZINE_DEMO"||/demo|promo/i.test(edition),majorDamage:condition.majorDamage,collectorQuality:condition.collectorQuality,conditionIssues:condition.issues,confidence,identifier:hit?.[4]||"",identifierType:hit?.[3]||"",evidenceMarket:hit?.[5]||"",detectedIdentifiers:uniqueIds,reviewReasons:[...new Set(review)],conflicts:[...new Set(conflicts)]};
  }
  function classifyMarketplaceListing(listing,options={}){return{...listing,classification:classifyListing(listing,options)};}
  return {classifyListing,classifyMarketplaceListing,catalogue,aliases,detectRegionSignal,detectPlatformSignal,detectCompletenessSignal,detectEdition,extractIdentifierCandidates,findEvidence};
