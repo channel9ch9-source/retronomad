@@ -60,3 +60,19 @@ test("production public key fetch uses app OAuth, fixed HTTPS endpoints, trusted
  assert.equal(calls[1].url,"https://api.ebay.com/commerce/notification/v1/public_key/fixture-cached-key");
  assert.equal(calls[1].opts.headers.authorization,"Bearer fixture-app-token");
 });
+
+test("production key parser supports compact PEM and rejects malformed or non-EC keys",async()=>{
+ const pem=publicKey.export({type:"spki",format:"pem"});
+ const {publicKey:rsa}=generateKeyPairSync("rsa",{modulusLength:2048});
+ const config={...env,EBAY_PRODUCTION_CLIENT_ID:"fixture-format-app",EBAY_PRODUCTION_CLIENT_SECRET:"fixture-secret"};
+ const check=async(kid,key,expected)=>{
+   const fetcher=async url=>url.includes("/oauth2/token")
+     ?Response.json({access_token:"fixture-format-token",expires_in:7200})
+     :Response.json({key,digest:"SHA1"});
+   const response=await handleEbayDeletion(request(payload,header(payload,"sha1",kid)),config,{fetcher,storageCheck:async()=>{}});
+   assert.equal(response.status,expected);
+ };
+ await check("fixture-compact-key",pem.replace(/\s*\r?\n\s*/g,""),204);
+ await check("fixture-malformed-key","-----BEGIN PUBLIC KEY-----bad!-----END PUBLIC KEY-----",503);
+ await check("fixture-rsa-key",rsa.export({type:"spki",format:"pem"}),503);
+});
