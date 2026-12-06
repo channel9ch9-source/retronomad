@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import {createHash,generateKeyPairSync,sign} from "node:crypto";
 import {Miniflare,convertV4MiniflareOptions} from "miniflare";
 import {build} from "esbuild";
+import {readFile} from "node:fs/promises";
 const url="https://grailraven.com/api/ebay/account-deletion";
 const token="local_runtime_fixture_token_1234567890";
 const {privateKey,publicKey}=generateKeyPairSync("ec",{namedCurve:"prime256v1"});
@@ -23,7 +24,17 @@ const outboundService=async req=>{
 // accepts an explicit module list; it cannot infer the old module graph.
 assert.equal(process.execArgv.length,0,"Use a file-based Node entrypoint, not --input-type=module");
 console.log("Bundling Worker");
-const bundle=await build({entryPoints:["backend/alerts-worker.js"],bundle:true,write:false,format:"esm",platform:"neutral",external:["node:*","cloudflare:*"]});
+// Temporary diagnostics are applied only to the isolated synthetic fixture bundle.
+// Never deploy this bundle or enable exception dumps against real eBay data.
+const diagnosticPlugin={name:"fixture-verification-diagnostics",setup(b){
+  b.onLoad({filter:/ebay-account-deletion\.js$/},async args=>{
+    const source=await readFile(args.path,"utf8");
+    const marker='} catch { return reply(503,{error:"verification_unavailable"}); }';
+    assert.ok(source.includes(marker),"verification catch changed");
+    return {contents:source.replace(marker,'} catch (error) { console.error("Synthetic verification failure", error.name, error.message, error.stack); return reply(503,{error:"verification_unavailable"}); }'),loader:"js"};
+  });
+}};
+const bundle=await build({entryPoints:["backend/alerts-worker.js"],bundle:true,write:false,format:"esm",platform:"neutral",external:["node:*","cloudflare:*"],plugins:[diagnosticPlugin]});
 assert.equal(bundle.outputFiles.length,1);
 const mf=new Miniflare(convertV4MiniflareOptions({
   cf:false,workers:[{name:"grailraven-runtime-fixture",modules:[{type:"ESModule",path:"worker.mjs",contents:bundle.outputFiles[0].text}],
@@ -46,6 +57,7 @@ try {
   const signature=Buffer.from(JSON.stringify({kid:"runtime-key",alg:"ECC",signature:sign("sha1",Buffer.from(body),privateKey).toString("base64")})).toString("base64");
   const post=(payload,sig)=>worker.fetch(url,{method:"POST",body:payload,headers:sig?{"x-ebay-signature":sig}:{}});
   const valid=await post(body,signature);
+  console.log("Synthetic outbound requests:",JSON.stringify(outboundCalls));
   assert.equal(valid.status,204,"signed notification: "+await valid.text());
   assert.equal((await post(body.replace("fixture-user","tampered"),signature)).status,412);
   assert.equal((await post(body,null)).status,412);
