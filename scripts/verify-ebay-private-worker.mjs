@@ -24,7 +24,24 @@ const assets=async request=>{
  assert.equal(request.url,origin+"/catalogue-index.js");
  return new Response("// Generated from catalogue/base-catalogue.json.\nwindow.BASE_CATALOGUE_INDEX="+JSON.stringify([{id:target.catalogueId,title:target.game,platform:target.platform,coverage:"BASE_ONLY",aliases:[]}])+";\n");
 };
-const bundle=await build({entryPoints:["backend/alerts-worker.js"],bundle:true,write:false,format:"esm",platform:"neutral",external:["node:*","cloudflare:*"]});
+// Miniflare's host-side service proxy can reject a browser Origin before the
+// application Worker sees it. Reconstruct browser headers inside this isolated
+// fixture wrapper only; the production handler and all gates remain unchanged.
+const bundle=await build({stdin:{contents:`
+ import app from "./backend/alerts-worker.js";
+ export default {
+  async fetch(request,env,ctx){
+   const headers=new Headers(request.headers);
+   for(const name of ["origin","sec-fetch-site"]){
+    const fixture=headers.get("x-fixture-"+name);
+    headers.delete("x-fixture-"+name);
+    headers.delete(name);
+    if(fixture!==null)headers.set(name,fixture);
+   }
+   return app.fetch(new Request(request,{headers}),env,ctx);
+  }
+ };
+`,resolveDir:process.cwd(),sourcefile:"private-worker-fixture.mjs",loader:"js"},bundle:true,write:false,format:"esm",platform:"neutral",external:["node:*","cloudflare:*"]});
 const mf=new Miniflare(convertV4MiniflareOptions({cf:false,workers:[{
  name:"private-search-fixture",modules:[{type:"ESModule",path:"worker.mjs",contents:bundle.outputFiles[0].text}],
  compatibilityDate:"2026-09-23",compatibilityFlags:["nodejs_compat","fetch_redirect_error"],outboundService,serviceBindings:{ASSETS:assets},d1Databases:["DB"],
@@ -41,13 +58,13 @@ try{
  }
  const worker=await mf.getWorker("private-search-fixture");
  function post(token,{route=path,body=target,extra={}}={}){
-  return worker.fetch(origin+route,{method:"POST",headers:{origin,"content-type":"application/json","x-grailraven-preview":"1","sec-fetch-site":"same-origin",...(token?{cookie:"__Host-rn_session="+token}:{}),...extra},body:JSON.stringify(body)});
+  return worker.fetch(origin+route,{method:"POST",headers:{"x-fixture-origin":origin,"content-type":"application/json","x-grailraven-preview":"1","x-fixture-sec-fetch-site":"same-origin",...(token?{cookie:"__Host-rn_session="+token}:{}),...extra},body:JSON.stringify(body)});
  }
- assert.equal((await post(null)).status,404);
+ const anonymous=await post(null);assert.equal(anonymous.status,404,"anonymous request: "+await anonymous.text());
  assert.equal((await post("other-token")).status,404);
- assert.equal((await post("owner-token",{extra:{origin:"https://other.invalid"}})).status,404);
+ assert.equal((await post("owner-token",{extra:{"x-fixture-origin":"https://other.invalid"}})).status,404);
  assert.equal(calls.length,0);
- const search=await post("owner-token");assert.equal(search.status,200,"search status");assert.equal(search.headers.get("cache-control"),"private, no-store");
+ const search=await post("owner-token");assert.equal(search.status,200,"search status: "+await search.clone().text());assert.equal(search.headers.get("cache-control"),"private, no-store");
  const data=await search.json();assert.equal(data.candidates.length,1);assert.equal(data.candidates[0].tier,"NEEDS_REVIEW");assert.ok(!JSON.stringify(data).includes("PRIVATE_SELLER"));
  const detail=await post("owner-token",{route:detailPath,body:{...target,itemId:item.itemId}});
  assert.equal(detail.status,200);assert.equal((await detail.json()).candidate.itemId,item.itemId);
