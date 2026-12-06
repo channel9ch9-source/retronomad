@@ -636,9 +636,9 @@ document.addEventListener("click",event=>{if(!event.target.closest(".v2-searchbo
 const platformButtons=[...document.querySelectorAll(".v2-platform")];
 platformButtons.forEach(button=>button.addEventListener("click",()=>{
  setSelectedPlatform(button.dataset.platform);
+ markResultsNeedRefresh();
  const selectedArtGame=catalogueIndex.find(g=>g.platform===button.dataset.platform&&g.title.toLowerCase()===String(gameInput.value||"").trim().toLowerCase())||null;
  setHeroArtwork(selectedArtGame,gameInput.value);
- markResultsNeedRefresh();
  if(gameInput.value.trim().length>=2)scheduleCatalogueSuggestions(gameInput.value);
 }));
 
