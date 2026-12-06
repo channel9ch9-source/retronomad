@@ -72,6 +72,7 @@ const config={
   name:WORKER_NAME,
   main:"./"+generatedWorkerPath,
   compatibility_date:"2026-09-23",
+  compatibility_flags:["nodejs_compat"],
   workers_dev:true,
   assets:{
     directory:"./dist/public",
