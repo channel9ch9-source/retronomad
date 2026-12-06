@@ -16,16 +16,17 @@ const document=JSON.parse(await readFile(resolve(root,"catalogue/base-catalogue.
 const aliases=JSON.parse(await readFile(resolve(root,"catalogue/search-aliases.json"),"utf8"));
 const identityResolver=createCatalogueIdentityResolver(buildCatalogueSearchIndex(document,aliases.aliases||{},aliases.suppressAliases||{}));
 const runtime="window.APP_CONFIG=Object.freeze({accountSyncEnabled:false,catalogueArtworkEnabled:false,apiBase:'',ebayPreviewEnabled:true,ebayPreviewFixture:"+(!live)+"});window.RETRONOMAD_CONFIG=window.APP_CONFIG;";
-const fixtureClient={async search(t){
+const fixtureClient={async search(t,{offset=0}={}){
  const rows=[
   {title:t.game+" "+t.platform+" PAL UK black label CIB",itemPrice:24.99,postageEstimate:3},
   {title:t.game+" "+t.platform+" PAL Platinum CIB",itemPrice:19.99,postageEstimate:0},
   {title:t.game+" "+t.platform+" boxed",itemPrice:14.99,postageEstimate:null}
  ].map((r,i)=>({source:"ebay",externalId:"v1|"+String(900000000000+i)+"|0",canonicalUrl:"",imageUrl:"",currency:"GBP",...r}));
- return {rows,total:rows.length};
+ if(offset===20)return {rows:[rows[0],{...rows[2],externalId:"v1|900000000003|0",title:t.game+" "+t.platform+" PAL UK black label complete"}],total:4,hasMore:false};
+ return {rows,total:4,hasMore:true};
 },async getItem(id,target){
- const {rows}=await this.search(target);
- const row=rows.find(r=>r.externalId===id);
+ const first=await this.search(target),second=await this.search(target,{offset:20});
+ const row=[...first.rows,...second.rows].find(r=>r.externalId===id);
  return row?{...row,description:"Synthetic fixture description — not a live listing.",images:[]}:null;
 }};
 let client;
@@ -70,4 +71,4 @@ const server=createServer(async(req,res)=>{
   try{return send(res,200,await readFile(file),type);}catch{return send(res,404,"Not found");}
  }catch{return send(res,500,"Preview unavailable");}
 });
-server.listen(port,"127.0.0.1",()=>console.log("GrailRaven private "+(live?"LIVE":"FIXTURE")+" preview: "+origin+"/search (Ctrl+C to stop). Maximum 30 searches per run; no listing storage."));
+server.listen(port,"127.0.0.1",()=>console.log("GrailRaven private "+(live?"LIVE":"FIXTURE")+" preview: "+origin+"/search (Ctrl+C to stop). Maximum 30 Browse requests per run; no listing storage."));
