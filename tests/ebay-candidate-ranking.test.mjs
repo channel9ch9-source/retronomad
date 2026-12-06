@@ -1,0 +1,40 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {classifyCandidate} from "../backend/search-engine.js";
+import {describeEbayCandidate,rankEbayCandidates} from "../backend/ebay-candidate-ranking.js";
+const target={game:"Final Fantasy VII",platform:"PS1",releasePreference:"uk-preferred",editionPreference:"original",completeness:"cib",excludeBundles:true,excludePromo:true};
+const row=(title,t=target)=>classifyCandidate(t,{source:"ebay",title});
+const describe=(title,t=target)=>describeEbayCandidate(t,row(title,t));
+test("strong seller claims rank above unclear and excluded listings without upgrading MATCH",()=>{
+ const input=[row("Final Fantasy VIII PS1 PAL UK black label CIB"),row("Final Fantasy VII PS1"),row("Final Fantasy VII PS1 PAL black label CIB"),row("Final Fantasy VII PS1 PAL UK black label CIB SCES-00867")];
+ const ranked=rankEbayCandidates(target,input);
+ assert.deepEqual(ranked.map(x=>x.presentation.tier),["LIKELY_MATCH","LIKELY_MATCH","NEEDS_REVIEW","EXCLUDED"]);
+ assert.match(ranked[0].title,/SCES-00867/);
+ assert.equal(ranked[0].match.state,"REVIEW");
+ assert.ok(ranked[0].presentation.evidence.some(x=>x.includes("identifier")));
+ assert.ok(ranked[0].presentation.cautions.some(x=>x.includes("not independently verified")));
+ assert.ok(ranked[1].presentation.cautions.some(x=>x.includes("Generic PAL")));
+ assert.equal(input[0].presentation,undefined);
+});
+test("strict UK market, missing platform and unknown delivered price cannot become likely matches",()=>{
+ assert.notEqual(describe("Final Fantasy VII PS1 PAL black label CIB",{...target,releasePreference:"uk-only"}).tier,"LIKELY_MATCH");
+ assert.notEqual(describe("Final Fantasy VII PAL UK black label CIB").tier,"LIKELY_MATCH");
+ assert.notEqual(describe("Final Fantasy VII PS1 PAL UK black label CIB",{...target,maxDeliveredGbp:40}).tier,"LIKELY_MATCH");
+});
+test("wrong edition, sequel, incomplete set and explicit conflict cannot be promoted",()=>{
+ assert.equal(describe("Final Fantasy VII PS1 PAL Platinum CIB").tier,"EXCLUDED");
+ assert.equal(describe("Final Fantasy VIII PS1 PAL UK black label CIB").tier,"EXCLUDED");
+ const t={...target,game:"Shenmue",platform:"Dreamcast",editionPreference:"any",completeness:"any"};
+ assert.notEqual(describe("Shenmue Dreamcast PAL three discs only",t).tier,"LIKELY_MATCH");
+ const m={...target,game:"Metal Gear Solid 3: Snake Eater",platform:"PS2",editionPreference:"any",completeness:"any"};
+ assert.equal(describe("Metal Gear Solid 3 Snake Eater PS2 PAL SLES-82009",m).tier,"NEEDS_REVIEW");
+});
+test("bonus demo can be a likely budget candidate but standalone demo and bundle cannot",()=>{
+ const t={...target,editionPreference:"budget-ok",completeness:"any"};
+ assert.equal(describe("Final Fantasy VII PS1 Platinum UK PAL + FFVIII demo",t).tier,"LIKELY_MATCH");
+ assert.notEqual(describe("Final Fantasy VII PS1 PAL demo only",t).tier,"LIKELY_MATCH");
+ assert.notEqual(describe("Final Fantasy VII and Final Fantasy VIII PS1 PAL bundle",t).tier,"LIKELY_MATCH");
+});
+test("unrecognized match status never generates a verified or likely candidate",()=>{
+ assert.equal(describeEbayCandidate(target,{...row("Final Fantasy VII PS1 PAL UK black label CIB"),match:{state:"MATCH",reasons:[]}}).tier,"NEEDS_REVIEW");
+});
