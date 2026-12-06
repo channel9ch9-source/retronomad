@@ -1,0 +1,46 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFile} from "node:fs/promises";
+import vm from "node:vm";
+const source=await readFile(new URL("../marketplace-ebay-preview.js",import.meta.url),"utf8");
+function harness(responses){
+ const nodes=new Map();
+ class Node {
+  constructor(tag="div"){this.tag=tag;this.children=[];this.events={};this.style={};this.textContent="";this.options=[{}, {}, {}];this.selectedIndex=0;}
+  append(...nodes){this.children.push(...nodes);}
+  replaceChildren(...nodes){this.children=nodes;}
+  addEventListener(name,fn){this.events[name]=fn;}
+  setAttribute(){}
+ }
+ const get=id=>{if(!nodes.has(id))nodes.set(id,new Node());return nodes.get(id);};
+ const doc={getElementById:get,createElement:t=>new Node(t),addEventListener(){}};
+ const calls=[];let time=1000;
+ const window={APP_CONFIG:{ebayPreviewEnabled:true,ebayPreviewFixture:true},addEventListener(){}};
+ const context={window,document:doc,URL,URLSearchParams,AbortController,Date:class extends Date{static now(){return time;}},setTimeout:()=>1,clearTimeout(){},fetch:async url=>{calls.push(url);assert.ok(responses.length);return Response.json(responses.shift());}};
+ vm.runInNewContext(source,context);
+ function all(n){return [n,...n.children.flatMap(all)];}
+ const button=text=>all(get("liveResults")).find(n=>n.tag==="button"&&n.textContent===text);
+ const titles=()=>all(get("liveResults")).filter(n=>n.tag==="h3").map(n=>n.textContent);
+ return {api:window.GrailRavenEbayPreview,get,calls,button,titles,advance:ms=>time+=ms};
+}
+const target={catalogueId:"ps1:synthetic",game:"Test game",platform:"PS1"};
+const row=(itemId,title,tier,rank)=>({itemId,title,tier,rank,evidence:[],cautions:[],itemPrice:10});
+test("preview loads more only on click, deduplicates and ranks across pages",async()=>{
+ const a=row("v1|123456789001|0","Review first","NEEDS_REVIEW",100);
+ const b=row("v1|123456789002|0","Likely later","LIKELY_MATCH",10);
+ const c=row("v1|123456789003|0","Excluded","EXCLUDED",0);
+ const h=harness([{candidates:[a],nextOffset:20},{candidates:[a,b,c],nextOffset:null}]);
+ h.api.init();await h.api.run(target,h.get("searchStatus"));
+ assert.equal(h.calls.length,1);assert.deepEqual(h.titles(),["Review first"]);
+ const button=h.button("Check more eBay listings");assert.ok(button);
+ await button.events.click();
+ assert.equal(h.calls.length,2);assert.match(h.calls[1],/offset=20/);
+ assert.deepEqual(h.titles(),["Likely later","Review first"]);assert.equal(h.button("Check more eBay listings"),undefined);
+});
+test("expired search cannot request further pages even if browser timers were suspended",async()=>{
+ const h=harness([{candidates:[row("v1|123456789001|0","First","LIKELY_MATCH",10)],nextOffset:20}]);
+ h.api.init();await h.api.run(target,h.get("searchStatus"));
+ const button=h.button("Check more eBay listings");h.advance(300001);
+ await button.events.click();
+ assert.equal(h.calls.length,1);assert.equal(h.get("resultsHeading").textContent,"Results expired");assert.deepEqual(h.titles(),[]);
+});
