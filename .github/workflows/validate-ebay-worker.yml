@@ -1,0 +1,60 @@
+name: Validate eBay Worker runtime
+on:
+  pull_request:
+    paths:
+      - backend/ebay-account-deletion.js
+      - backend/alerts-worker.js
+      - scripts/prepare-cloudflare.mjs
+      - .github/workflows/validate-ebay-worker.yml
+permissions:
+  contents: read
+jobs:
+  runtime:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+      - run: npm install
+      - name: Exercise actual Worker locally with synthetic keys and isolated D1
+        shell: bash
+        run: |
+          node --input-type=module <<'NODE'
+          import assert from "node:assert/strict";
+          import {createHash,generateKeyPairSync,sign} from "node:crypto";
+          import {Miniflare,createFetchMock} from "miniflare";
+          const url="https://grailraven.com/api/ebay/account-deletion";
+          const token="local_runtime_fixture_token_1234567890";
+          const {privateKey,publicKey}=generateKeyPairSync("ec",{namedCurve:"prime256v1"});
+          const fetchMock=createFetchMock();
+          fetchMock.disableNetConnect();
+          const api=fetchMock.get("https://api.ebay.com");
+          api.intercept({method:"POST",path:"/identity/v1/oauth2/token"}).reply(200,JSON.stringify({access_token:"fixture-token",expires_in:7200}),{headers:{"content-type":"application/json"}});
+          api.intercept({method:"GET",path:"/commerce/notification/v1/public_key/runtime-key"}).reply(200,JSON.stringify({key:publicKey.export({type:"spki",format:"pem"}),digest:"SHA1"}),{headers:{"content-type":"application/json"}});
+          const mf=new Miniflare({
+            modules:true,scriptPath:"backend/alerts-worker.js",modulesRoot:process.cwd(),
+            compatibilityDate:"2026-09-23",compatibilityFlags:["nodejs_compat"],
+            cf:false,fetchMock,d1Databases:["DB"],
+            bindings:{EBAY_DELETION_VERIFICATION_TOKEN:token,EBAY_PRODUCTION_CLIENT_ID:"fixture-id",EBAY_PRODUCTION_CLIENT_SECRET:"fixture-secret",MARKETPLACE_PROVIDER:"disabled"}
+          });
+          try {
+            const db=await mf.getD1Database("DB");
+            await db.prepare("CREATE TABLE hunt_matches(source TEXT)").run();
+            await db.prepare("CREATE TABLE notification_queue(source TEXT)").run();
+            const challenge=await mf.dispatchFetch(url+"?challenge_code=runtime");
+            assert.equal(challenge.status,200);
+            assert.equal((await challenge.json()).challengeResponse,createHash("sha256").update("runtime"+token+url).digest("hex"));
+            const body=JSON.stringify({metadata:{topic:"MARKETPLACE_ACCOUNT_DELETION"},notification:{notificationId:"fixture",data:{userId:"fixture-user"}}});
+            const signature=Buffer.from(JSON.stringify({kid:"runtime-key",alg:"ECC",signature:sign("sha1",Buffer.from(body),privateKey).toString("base64")})).toString("base64");
+            const post=(payload,sig)=>mf.dispatchFetch(url,{method:"POST",body:payload,headers:sig?{"x-ebay-signature":sig}:{}});
+            const valid=await post(body,signature);
+            assert.equal(valid.status,204,"signed notification: "+await valid.text());
+            assert.equal((await post(body.replace("fixture-user","tampered"),signature)).status,412);
+            assert.equal((await post(body,null)).status,412);
+            await db.prepare("INSERT INTO hunt_matches(source) VALUES (?)").bind("ebay").run();
+            assert.equal((await post(body,signature)).status,503);
+            console.log("Worker runtime challenge, signed POST, tamper rejection and D1 guard passed; no production resources used.");
+          } finally {await mf.dispose();await fetchMock.close();}
+          NODE
