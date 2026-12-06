@@ -22,6 +22,7 @@
 import { runHunt } from "./monitor-core.js";
 import { evaluateNormalizedCandidates } from "./search-engine.js";
 import { PUBLIC_PC_PATH, handlePublicPriceChartingSearch } from "./pricecharting-public.js";
+import { EBAY_DELETION_PATH, handleEbayDeletion } from "./ebay-account-deletion.js";
 import {
   normalizeEmail, validEmail, randomToken, sha256Hex, isoAfterMinutes,
   isoAfterDays, sessionTokenFromRequest, sessionCookie, clearSessionCookie,
@@ -673,6 +674,8 @@ function authorisedAdmin(request, env) {
 export default {
   async fetch(request, env) {
     const u = new URL(request.url);
+
+    if (u.pathname === EBAY_DELETION_PATH) return handleEbayDeletion(request, env);
 
     if (request.method === "OPTIONS") {
       if (!originAllowed(request, env)) return new Response(null, { status: 403 });
