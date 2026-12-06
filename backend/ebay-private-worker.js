@@ -8,6 +8,7 @@ import {handleEbaySearch,EBAY_SEARCH_PATH,EBAY_DETAIL_PATH} from "./ebay-search-
 
 export const PRIVATE_EBAY_SEARCH_PATH="/api/private/ebay/search";
 export const PRIVATE_EBAY_DETAIL_PATH="/api/private/ebay/item";
+export const PRIVATE_EBAY_CAPABILITY_PATH="/api/private/ebay/capability";
 const MAX_INPUT=8192,MAX_INDEX=4*1024*1024;
 const reply=(error,status)=>Response.json({error},{status,headers:{"cache-control":"private, no-store","x-content-type-options":"nosniff","referrer-policy":"no-referrer","x-frame-options":"DENY","content-security-policy":"default-src 'none'; frame-ancestors 'none'"}});
 async function boundedText(response,max){
@@ -50,11 +51,16 @@ export async function handlePrivateEbaySearch(request,env,{loadSession,loadCatal
  const origin="https://"+domain,url=new URL(request.url);
  if(url.origin!==origin||request.headers.get("origin")!==origin||request.headers.get("x-grailraven-preview")!=="1"||
    (request.headers.get("sec-fetch-site")&&request.headers.get("sec-fetch-site")!=="same-origin"))return reply("not_found",404);
- if(![PRIVATE_EBAY_SEARCH_PATH,PRIVATE_EBAY_DETAIL_PATH].includes(url.pathname)||url.search||request.method!=="POST")return reply("not_found",404);
+ if(![PRIVATE_EBAY_SEARCH_PATH,PRIVATE_EBAY_DETAIL_PATH,PRIVATE_EBAY_CAPABILITY_PATH].includes(url.pathname)||url.search||request.method!=="POST")return reply("not_found",404);
  if(!/^application\/json(?:\s*;.*)?$/i.test(request.headers.get("content-type")||""))return reply("invalid_request",400);
  try{
   const session=await loadSession(request,env);
   if(!session||normalizeEmail(session.emailNorm)!==owner)return reply("not_found",404);
+  if(url.pathname===PRIVATE_EBAY_CAPABILITY_PATH){
+   if(!env.EBAY_PRODUCTION_CLIENT_ID||!env.EBAY_PRODUCTION_CLIENT_SECRET||!env.ASSETS)return reply("not_found",404);
+   try{if(await boundedText(request,MAX_INPUT)!=="{}")return reply("invalid_request",400);await env.DB.prepare("SELECT used FROM ebay_api_budget LIMIT 1").first();}catch{return reply("not_found",404);}
+   return new Response(null,{status:204,headers:{"cache-control":"private, no-store","x-content-type-options":"nosniff","referrer-policy":"no-referrer","x-frame-options":"DENY"}});
+  }
   let input;
   try{input=internalRequest(request,JSON.parse(await boundedText(request,MAX_INPUT)));}catch{return reply("invalid_request",400);}
   if(!input)return reply("invalid_request",400);
