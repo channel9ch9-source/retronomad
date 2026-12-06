@@ -24,7 +24,10 @@ try{
  const result=await fetch(url,{headers:{"x-grailraven-preview":"1"}});
  assert.equal(result.status,200);
  const data=await result.json();assert.equal(data.candidates.length,3);assert.ok(data.candidates.some(r=>r.tier==="EXCLUDED"));
- assert.ok(data.candidates.every(r=>!r.url&&!r.imageUrl));
+ assert.ok(data.candidates.every(r=>!r.url&&!r.imageUrl));assert.equal(data.nextOffset,20);
+ await delay(1100);
+ const more=await fetch(url+"&offset=20",{headers:{"x-grailraven-preview":"1"}});assert.equal(more.status,200);
+ const extra=await more.json();assert.equal(extra.nextOffset,null);assert.equal(extra.candidates.length,2);assert.ok(extra.candidates.some(r=>r.itemId===data.candidates[0].itemId)||extra.candidates.some(r=>data.candidates.some(a=>a.itemId===r.itemId)));
  await delay(1100);
  const detailUrl=root+"/api/marketplace/ebay/uk/item?"+params+"&itemId="+encodeURIComponent(data.candidates[0].itemId);
  assert.equal((await fetch(detailUrl)).status,403);
