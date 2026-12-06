@@ -25,6 +25,11 @@ try{
  assert.equal(result.status,200);
  const data=await result.json();assert.equal(data.candidates.length,3);assert.ok(data.candidates.some(r=>r.tier==="EXCLUDED"));
  assert.ok(data.candidates.every(r=>!r.url&&!r.imageUrl));
+ await delay(1100);
+ const detailUrl=root+"/api/marketplace/ebay/uk/item?"+params+"&itemId="+encodeURIComponent(data.candidates[0].itemId);
+ assert.equal((await fetch(detailUrl)).status,403);
+ const detail=await fetch(detailUrl,{headers:{"x-grailraven-preview":"1"}});assert.equal(detail.status,200);
+ const fresh=await detail.json();assert.equal(fresh.candidate.itemId,data.candidates[0].itemId);assert.ok(fresh.candidate.description.includes("Synthetic"));assert.equal(fresh.candidate.gallery.length,0);
  assert.equal((await fetch(root+"/api/hunts/sync")).status,404);
  console.log("Private fixture preview: static page, runtime gate, search response and request isolation passed.");
 }finally{child.kill();}
