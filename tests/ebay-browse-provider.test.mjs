@@ -83,3 +83,43 @@ test("upstream authorization failure exposes only fixed error code/status and cl
  await assert.rejects(client.search(target),{code:"browse_http",status:401});
  assert.equal(calls,4);
 });
+
+test("live QA regression: Snake Eater is distinct from Subsistence",async()=>{
+ const {classifyCandidate}=await import("../backend/search-engine.js");
+ const t={game:"Metal Gear Solid 3: Snake Eater",platform:"PS2",releasePreference:"uk-preferred",editionPreference:"any"};
+ const row=classifyCandidate(t,{title:"Metal Gear Solid 3 Snake Eater PS2 PAL with manual"});
+ assert.equal(row.classification.game,t.game);
+ assert.equal(row.match.state,"REVIEW");
+ const sequel=classifyCandidate(t,{title:"Metal Gear Solid 3 Subsistence PS2 PAL"});
+ assert.equal(sequel.classification.game,"Metal Gear Solid 3: Subsistence");
+ assert.equal(sequel.match.state,"FILTERED");
+ const conflict=classifyCandidate(t,{title:"Metal Gear Solid 3 Snake Eater PS2 PAL SLES-82009"});
+ assert.equal(conflict.classification.titleGame,t.game);
+ assert.equal(conflict.classification.game,"Metal Gear Solid 2: Substance");
+ assert.ok(conflict.classification.conflicts.length);
+ assert.equal(conflict.match.state,"REVIEW");
+});
+test("live QA regression: retail game with named bonus demo is not a demo or multi-game bundle",async()=>{
+ const {classifyCandidate}=await import("../backend/search-engine.js");
+ const t={...target,editionPreference:"budget-ok",excludeBundles:true,excludePromo:true};
+ const row=classifyCandidate(t,{title:"Final Fantasy VII PS1 Platinum PAL + FFVIII demo"});
+ assert.equal(row.classification.game,target.game);
+ assert.equal(row.classification.edition,"Platinum");
+ assert.equal(row.classification.isPromo,false);
+ assert.equal(row.classification.isBundle,false);
+ assert.equal(row.match.state,"REVIEW");
+ const bundle=classifyCandidate(t,{title:"Final Fantasy VII and Final Fantasy VIII PS1 PAL bundle"});
+ assert.equal(bundle.classification.isBundle,true);
+ assert.equal(bundle.match.state,"FILTERED");
+});
+test("live QA regression: incomplete Shenmue set and sequel remain distinct",async()=>{
+ const {classifyCandidate}=await import("../backend/search-engine.js");
+ const t={game:"Shenmue",platform:"Dreamcast",releasePreference:"uk-preferred",editionPreference:"any",completeness:"any"};
+ const row=classifyCandidate(t,{title:"Shenmue Dreamcast three discs only"});
+ assert.equal(row.classification.game,"Shenmue");
+ assert.equal(row.classification.completeness,"incomplete");
+ assert.equal(row.classification.missingGameDisc,false);
+ assert.equal(row.match.state,"REVIEW");
+ const sequel=classifyCandidate(t,{title:"Shenmue II Dreamcast PAL"});
+ assert.equal(sequel.match.state,"FILTERED");
+});
