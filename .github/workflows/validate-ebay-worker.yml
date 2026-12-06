@@ -1,0 +1,26 @@
+name: Validate eBay Worker runtime
+on:
+  pull_request:
+    paths:
+      - backend/ebay-account-deletion.js
+      - backend/alerts-worker.js
+      - scripts/prepare-cloudflare.mjs
+      - scripts/verify-ebay-worker-runtime.mjs
+      - .github/workflows/validate-ebay-worker.yml
+permissions:
+  contents: read
+jobs:
+  runtime:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+      - name: Install existing Wrangler tooling
+        run: |
+          npm install
+          npm ls wrangler miniflare
+      - name: Exercise actual Worker locally with synthetic keys and isolated D1
+        run: node scripts/verify-ebay-worker-runtime.mjs
