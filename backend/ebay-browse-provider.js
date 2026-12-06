@@ -3,6 +3,7 @@
 import {Buffer} from "node:buffer";
 import {evaluateNormalizedCandidates} from "./search-engine.js";
 import {rankEbayCandidates} from "./ebay-candidate-ranking.js";
+import {applyEbayEvidenceChecks} from "./ebay-evidence-checks.js";
 
 const ROOT="https://api.ebay.com";
 const PLATFORM={PS1:"PS1",PS2:"PS2",Dreamcast:"Dreamcast"};
@@ -126,6 +127,6 @@ export async function searchEbayCandidates(target,{client,limit=20,offset=0,deta
   }
   // The existing engine treats seller claims as unverified; do not allow a
   // marketplace-only candidate to become a verified match or trigger alerts.
-  const evaluated=evaluateNormalizedCandidates(target,rows,{identityResolver}).map(row=>row.match.state==="MATCH"?{...row,match:{...row.match,state:"REVIEW",reasons:["Physical copy evidence is not independently verified."]}}:row);
+  const evaluated=evaluateNormalizedCandidates(target,rows,{identityResolver}).map(row=>applyEbayEvidenceChecks(target,row,{identityResolver})).map(row=>row.match.state==="MATCH"?{...row,match:{...row.match,state:"REVIEW",reasons:["Physical copy evidence is not independently verified."]}}:row);
   return {provider:"ebay",marketplace:"EBAY_GB",total:result.total,hasMore:result.hasMore===true,rows:rankEbayCandidates(target,evaluated)};
 }
