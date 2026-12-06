@@ -488,6 +488,7 @@ async function runSearch(options={}){
   window.GrailRavenUSMarketplace?.stop();
   window.GrailRavenEbayPreview?.stop();
  await catalogueSearchReady;
+ await ebayPreviewReady;
  const resolution=options.canonicalGame
    ?{status:"resolved",top:{game:options.canonicalGame,reason:"canonical-id",matchedText:options.canonicalGame.title}}
    :resolveGameInput();
@@ -760,7 +761,7 @@ document.querySelector("#saveBtn").addEventListener("click",async()=>{
 })();
 syncLegacyFields();
 window.GrailRavenUSMarketplace?.init();
-window.GrailRavenEbayPreview?.init();
+const ebayPreviewReady=window.GrailRavenEbayPreview?.init();
 if(!new URLSearchParams(location.search).get("hunt")&&!new URLSearchParams(location.search).get("game")){
  const initial=catalogueIndex.find(g=>g.title==="Silent Hill"&&g.platform==="PS1")||null;
  setHeroArtwork(initial,"Silent Hill");
