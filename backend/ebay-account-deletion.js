@@ -61,8 +61,12 @@ async function publicKey(kid,env,fetcher) {
   if (!response.ok) throw new Error("public_key_unavailable");
   const data = await response.json();
   if (typeof data.key!=="string" || data.key.length>4096) throw new Error("invalid_public_key");
-  const pem = data.key.replace("-----BEGIN PUBLIC KEY-----","-----BEGIN PUBLIC KEY-----\n").replace("-----END PUBLIC KEY-----","\n-----END PUBLIC KEY-----");
-  const key = createPublicKey(pem);
+  // eBay can return compact PEM; conventional multiline PEM is valid too.
+  // Decode the SPKI payload instead of inserting duplicate PEM line breaks.
+  const envelope = /^-----BEGIN PUBLIC KEY-----([\s\S]+)-----END PUBLIC KEY-----$/.exec(data.key.trim());
+  if (!envelope) throw new Error("invalid_public_key");
+  const der = decode64(envelope[1].replace(/\s/g,""),4096);
+  const key = createPublicKey({key:der,format:"der",type:"spki"});
   if (key.asymmetricKeyType!=="ec") throw new Error("unexpected_key_type");
   // eBay's official Node notification SDK uses SHA-1; also accept SHA-256
   // when the authenticated public-key service explicitly specifies it.
