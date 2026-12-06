@@ -36,3 +36,5 @@ Run 47678946550 confirmed 246/246 regression tests passed, smoke script syntax a
 ## Worker runtime CI correction — 6 December 2026
 
 Run 47680319391 failed before the Worker started: installed Miniflare did not expose the named createFetchMock export. Replaced that test-only helper with Miniflare's outboundService fixture, explicitly returning synthetic responses only for the two expected eBay URLs, checking authorization and expected call count, and rejecting all other outbound requests. No production endpoint code or verification checks changed. Runtime result still pending.
+
+Second runtime attempt 47680419820 also failed before Worker startup, because the resolved Miniflare constructor rejected legacy top-level options and expected a workers array. Pin the test-only dependency to published Miniflare 4.20260521.0, verify the installed version explicitly, and configure a named worker in the workers array with isolated D1 and outbound fixture. No changes to deployment tooling or production code. Runtime test still needs to pass.
