@@ -267,6 +267,7 @@
 <script src="runtime-config.js"></script>
 <script src="listing-handoff.js"></script>
 <script src="marketplace-us-public.js"></script>
+<script src="marketplace-ebay-preview.js"></script>
 <script src="saved-hunts.js"></script>
 <script src="account-sync.js"></script>
 <script>
@@ -500,6 +501,7 @@ async function runSearch(options={}){
  button.disabled=true;
  try{
   window.GrailRavenUSMarketplace?.stop();
+  window.GrailRavenEbayPreview?.stop();
  await catalogueSearchReady;
  const resolution=options.canonicalGame
    ?{status:"resolved",top:{game:options.canonicalGame,reason:"canonical-id",matchedText:options.canonicalGame.title}}
@@ -529,12 +531,18 @@ async function runSearch(options={}){
  document.querySelector("#previewTerm")?.replaceChildren(document.createTextNode(t.game));
  document.querySelector("#heroArtTitle").textContent=t.game;
  const usMode=window.GrailRavenUSMarketplace?.current()===true;
-  const providers=usMode?["PriceCharting"]:(window.RetroNomadMarketplace?.providerNames?.()||[]);
+  const ebayPreview=!usMode&&window.GrailRavenEbayPreview?.enabled()===true;
+  const providers=usMode?["PriceCharting"]:ebayPreview?["eBay UK private preview"]:(window.RetroNomadMarketplace?.providerNames?.()||[]);
  const selectionRow=options.selectionRow||selectedSuggestionMatch||resolution.top;
  selectedSuggestionMatch=null;
  renderCatalogueSelection(canonical,resolution,selectionRow,providers);
  status.textContent="";
  if(usMode){await window.GrailRavenUSMarketplace.run(t,status);return;}
+ if(ebayPreview){
+   if(options.liveEbay===true){await window.GrailRavenEbayPreview.run(t,status);}
+   else status.textContent="Game selected. Click Search listings to retrieve eBay preview results.";
+   return;
+ }
   if(!providers.length)return;
  const rows=await window.RetroNomadSearchPipeline.run(t);
  renderLiveResults(rows);
@@ -542,7 +550,7 @@ async function runSearch(options={}){
   button.disabled=false;
  }
 }
-document.querySelector("#searchBtn").addEventListener("click",runSearch);
+document.querySelector("#searchBtn").addEventListener("click",()=>runSearch({liveEbay:true}));
 
 const gameInput=document.querySelector("#game");
 const suggestionBox=document.querySelector("#catalogueSuggestions");
@@ -567,7 +575,7 @@ function selectCatalogueSuggestion(row){
  document.querySelector("#previewTerm").textContent=row.game.title;
  setHeroArtwork(row.game,row.game.title);
  hideCatalogueSuggestions();
- runSearch({selectionRow:row,canonicalGame:row.game});
+ runSearch({selectionRow:row,canonicalGame:row.game,liveEbay:true});
 }
 function paintSuggestionActive(){
  [...suggestionBox.querySelectorAll(".v2-suggestion")].forEach((button,index)=>button.classList.toggle("active",index===suggestionActive));
@@ -607,6 +615,7 @@ function scheduleCatalogueSuggestions(value){
 
 gameInput.addEventListener("input",e=>{
  window.GrailRavenUSMarketplace?.stop();
+ window.GrailRavenEbayPreview?.stop();
  const value=e.target.value.trim()||"your search";
  selectedSuggestionMatch=null;
  hideCatalogueSelection({restorePreview:true});
@@ -634,7 +643,7 @@ gameInput.addEventListener("keydown",e=>{
      selectCatalogueSuggestion(suggestionRows[suggestionActive]);
      return;
    }
-   hideCatalogueSuggestions();runSearch();
+   hideCatalogueSuggestions();runSearch({liveEbay:true});
  }
 });
 document.addEventListener("click",event=>{if(!event.target.closest(".v2-searchbox-wrap"))hideCatalogueSuggestions();});
@@ -654,6 +663,7 @@ function markResultsNeedRefresh(){
  const listings=document.querySelector("#liveResults");
  if(panel.hidden&&!listings.childElementCount)return;
  window.GrailRavenUSMarketplace?.stop();
+ window.GrailRavenEbayPreview?.stop();
  panel.hidden=true;
  listings.replaceChildren();
  document.querySelector("#demoResults").style.display="none";
@@ -763,6 +773,7 @@ document.querySelector("#saveBtn").addEventListener("click",async()=>{
 })();
 syncLegacyFields();
 window.GrailRavenUSMarketplace?.init();
+window.GrailRavenEbayPreview?.init();
 if(catalogueArtworkEnabled&&!new URLSearchParams(location.search).get("hunt")&&!new URLSearchParams(location.search).get("game")){
  const initial=catalogueIndex.find(g=>g.title==="Silent Hill"&&g.platform==="PS1")||null;
  setHeroArtwork(initial,"Silent Hill");
