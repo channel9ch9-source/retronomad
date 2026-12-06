@@ -40,3 +40,6 @@ jobs:
           node --check marketplace-ebay-preview.js
           node --check scripts/preview-ebay-search.mjs
           node scripts/smoke-ebay-preview.mjs
+
+      - name: Verify owner-only eBay Worker runtime
+        run: node scripts/verify-ebay-private-worker.mjs
