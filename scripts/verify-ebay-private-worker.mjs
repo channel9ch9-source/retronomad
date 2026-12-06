@@ -52,7 +52,7 @@ try{
  const schema=await readFile("backend/migrations/0001_initial.sql","utf8");
  const migration=await readFile("backend/migrations/0090_ebay_api_budget.sql","utf8");
  assert.equal(migration.slice(migration.indexOf("CREATE TABLE")).trim(),EBAY_BUDGET_SCHEMA.trim());
- for(const sql of (schema+"\n"+migration).split(";").map(s=>s.trim()).filter(Boolean))await db.prepare(sql).run();
+ for(const sql of (schema+"\n"+migration).replace(/^\s*--[^\n]*$/gm,"").split(";").map(s=>s.trim()).filter(Boolean))await db.prepare(sql).run();
  const stamp=new Date().toISOString(),expiry=new Date(Date.now()+86400000).toISOString();
  for(const [id,email,token] of [["owner","owner@example.com","owner-token"],["other","other@example.com","other-token"]]){
   await db.prepare("INSERT INTO users(id,email_norm,email_display,created_at) VALUES(?,?,?,?)").bind(id,email,email,stamp).run();
