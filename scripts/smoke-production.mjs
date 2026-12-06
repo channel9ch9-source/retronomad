@@ -120,6 +120,18 @@ async function verify(){
   assert(badUs.response.status===400,`Public US Marketplace validation returned ${badUs.response.status}`);
   assert(healthJson.notificationsConfigured===false,"Notification provider unexpectedly enabled");
 
+  // A hosted owner preview must not allow anonymous callers or public GETs.
+  // These requests never use an eBay quota slot, even if owner preview is on.
+  for(const privatePath of ["/api/private/ebay/capability","/api/private/ebay/search","/api/private/ebay/item"]){
+    const denied=await fetchText(privatePath,{method:"POST",headers:{origin,"content-type":"application/json","x-grailraven-preview":"1"},body:"{}"});
+    assert(denied.response.status===404,"Anonymous private preview route not denied: "+privatePath);
+    assert((denied.response.headers.get("cache-control")||"").includes("no-store"),"Private response must not be cached");
+    const get=await fetchText(privatePath);
+    assert(get.response.status===404,"Private preview GET not denied: "+privatePath);
+  }
+  assert((await fetchText("/api/marketplace/ebay/uk")).response.status===404,"Public eBay endpoint unexpectedly exposed");
+  assert(games.length===8462,"Existing public catalogue count changed during owner preview release");
+
   const www=await fetch(wwwOrigin+"/search?smoke=1",{redirect:"manual"});
   assert(www.status===301,`www redirect returned ${www.status}, expected 301`);
   assert(www.headers.get("location")==="https://grailraven.com/search?smoke=1",`Unexpected www redirect target: ${www.headers.get("location")}`);

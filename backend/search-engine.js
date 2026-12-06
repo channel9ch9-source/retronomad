@@ -8,17 +8,18 @@ import { RELEASE_EVIDENCE } from "../shared/release-evidence-data.js";
 const PALScout = createPALScoutClassifier(RELEASE_EVIDENCE);
 const Matcher = createSearchMatcher();
 
-export function classifyCandidate(target, listing) {
+export function classifyCandidate(target, listing, {identityResolver} = {}) {
   const classified = PALScout.classifyMarketplaceListing(listing, {
-    platform: target?.platform || ""
+    platform: target?.platform || "",
+    ...(identityResolver?{catalogueIdentity:identityResolver.resolveTitle(listing.title,target?.platform)}:{})
   });
   const match = Matcher.evaluate(target || {}, classified);
   return { ...classified, match };
 }
 
-export function evaluateNormalizedCandidates(target, listings = []) {
+export function evaluateNormalizedCandidates(target, listings = [], options = {}) {
   const rows = (Array.isArray(listings) ? listings : []).map(listing =>
-    classifyCandidate(target, listing)
+    classifyCandidate(target, listing, options)
   );
   return Matcher.sortEvaluated(rows);
 }

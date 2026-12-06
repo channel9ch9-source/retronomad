@@ -1,0 +1,204 @@
+// Private preview only; production runtime does not enable this module.
+(function(){
+ "use strict";
+ const $=id=>document.getElementById(id);
+ let ownerEnabled=false;
+ const localEnabled=()=>window.APP_CONFIG?.ebayPreviewEnabled===true&&window.location.origin==="http://127.0.0.1:8789";
+ const ownerRequested=()=>window.APP_CONFIG?.accountSyncEnabled===true&&window.location.protocol==="https:"&&new URLSearchParams(window.location.search).get("privatePreview")==="1";
+ const enabled=()=>localEnabled()||ownerEnabled;
+ const fixture=()=>window.APP_CONFIG?.ebayPreviewFixture===true;
+ let controller=null,detailController=null,expiry=null,active=null;
+ const route="/api/marketplace/ebay/uk";
+ const privateRoute="/api/private/ebay/";
+ function requestPreview(action,params,signal){
+  const headers={accept:"application/json","x-grailraven-preview":"1"};
+  if(ownerEnabled)return fetch(privateRoute+action,{method:"POST",credentials:"same-origin",cache:"no-store",signal,headers:{...headers,"content-type":"application/json"},body:JSON.stringify(Object.fromEntries(params))});
+  if(!localEnabled())return Promise.reject(new Error("preview_unavailable"));
+  return fetch(route+(action==="item"?"/item":"")+"?"+params,{signal,cache:"no-store",headers});
+ }
+ async function checkOwner(){
+  if(!ownerRequested())return false;
+  try{
+   const response=await fetch(privateRoute+"capability",{method:"POST",credentials:"same-origin",cache:"no-store",signal:AbortSignal.timeout(5000),headers:{"content-type":"application/json","x-grailraven-preview":"1"},body:"{}"});
+   return response.status===204;
+  }catch{return false;}
+ }
+ function append(parent,tag,cls,text){
+  const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=String(text);parent.append(n);return n;
+ }
+ function safeUrl(value,photo=false){
+  try{const u=new URL(value);if(u.protocol!=="https:"||u.username||u.password||u.port)return "";
+   if(photo)return ["i.ebayimg.com","thumbs.ebaystatic.com"].includes(u.hostname)?u.href:"";
+   return ["www.ebay.co.uk","www.ebay.com"].includes(u.hostname)&&/^\/itm\/(?:[^/]+\/)?\d{9,15}\/?$/.test(u.pathname)&&!u.search&&!u.hash?u.href:"";
+  }catch{return "";}
+ }
+ function money(value){return typeof value==="number"&&Number.isFinite(value)&&value>=0?"£"+value.toFixed(2):"Unavailable";}
+ function stop(){controller?.abort();controller=null;detailController?.abort();detailController=null;clearTimeout(expiry);expiry=null;active=null;if(enabled())$("liveResults")?.replaceChildren();}
+ function expire(){stop();$("resultsHeading").textContent="Results expired";$("resultNote").textContent="Search again for current listings.";$("searchStatus").textContent="Refresh required.";}
+ function current(){if(active&&Date.now()>=active.expiresAt){expire();return false;}return Boolean(active);}
+ function hideExamples(){$("demoResults").style.display="none";$("demoBanner").hidden=true;}
+ function targetParams(target){
+  const params=new URLSearchParams();
+  for(const k of ["catalogueId","game","platform","releasePreference","editionPreference","completeness","condition","englishRequired","excludeBundles","excludePromo","maxDeliveredGbp"])if(target[k]!=null)params.set(k,String(target[k]));
+  return params;
+ }
+ async function inspect(row,button,notice){
+  if(!current())return;
+  const snapshot=active;
+  if(!snapshot||!row.itemId||detailController||controller)return;
+  const ctrl=new AbortController();detailController=ctrl;
+  button.disabled=true;notice.textContent="Retrieving current listing details…";
+  const params=targetParams(snapshot.target);params.set("itemId",row.itemId);
+  try{
+   const response=await requestPreview("item",params,ctrl.signal);
+   const data=await response.json().catch(()=>({}));
+   if(ctrl.signal.aborted||active!==snapshot||!current())return;
+   if(response.status===404&&data.error==="listing_unavailable"){
+    snapshot.data.candidates=snapshot.data.candidates.filter(r=>r.itemId!==row.itemId);
+    render();$("searchStatus").textContent="Listing no longer available. It has been removed from the results.";return;
+   }
+   if(!response.ok||!data.candidate||data.candidate.itemId!==row.itemId){
+    notice.textContent=response.status===429?"Preview request limit reached. Try again shortly.":"Current details unavailable. Check the original listing before buying.";return;
+   }
+   const fresh=data.candidate;
+   snapshot.data.candidates=snapshot.data.candidates.map(r=>r.itemId===row.itemId?{...fresh,detailLoaded:true}:r);
+   render();
+   $("searchStatus").textContent=fresh.tier==="EXCLUDED"?"Fresh listing details no longer meet your filters.":"Fresh details retrieved. Inspect the photographs and confirm the physical copy yourself.";
+  }catch{
+   if(!ctrl.signal.aborted&&active===snapshot)notice.textContent="Could not retrieve current details. Check the original listing.";
+  }finally{
+   if(detailController===ctrl)detailController=null;
+   button.disabled=false;
+  }
+ }
+ async function more(button,notice){
+  if(!current())return;
+  const snapshot=active;
+  if(!snapshot||controller||detailController||!Number.isInteger(snapshot.data.nextOffset))return;
+  const ctrl=new AbortController();controller=ctrl;button.disabled=true;notice.textContent="Checking more listings…";
+  const params=targetParams(snapshot.target);params.set("offset",String(snapshot.data.nextOffset));
+  try{
+   const response=await requestPreview("search",params,ctrl.signal);
+   const data=await response.json().catch(()=>({}));
+   if(ctrl.signal.aborted||active!==snapshot||!current())return;
+   if(!response.ok||!Array.isArray(data.candidates)){notice.textContent=response.status===429?"Preview request limit reached.":"More listings unavailable.";return;}
+   const seen=new Set(snapshot.data.candidates.map(r=>r.itemId).filter(Boolean));
+   for(const row of data.candidates){if(!row.itemId||seen.has(row.itemId))continue;seen.add(row.itemId);snapshot.data.candidates.push(row);}
+   snapshot.data.nextOffset=Number.isInteger(data.nextOffset)&&data.nextOffset>snapshot.data.nextOffset?data.nextOffset:null;
+   render();
+   $("searchStatus").textContent="Additional page checked. Best-match ranking updated.";
+  }catch{if(!ctrl.signal.aborted&&active===snapshot)notice.textContent="Could not retrieve more listings.";}
+  finally{if(controller===ctrl)controller=null;button.disabled=false;}
+ }
+ function render(){
+  if(!current())return;
+  const {data,target}=active;
+  const rows=Array.isArray(data.candidates)?data.candidates:[];
+  const visible=rows.filter(r=>["LIKELY_MATCH","NEEDS_REVIEW"].includes(r.tier));
+  if($("sortResults").selectedIndex===1)visible.sort((a,b)=>(a.itemPrice??Infinity)-(b.itemPrice??Infinity));
+  else visible.sort((a,b)=>(a.tier==="LIKELY_MATCH"?0:1)-(b.tier==="LIKELY_MATCH"?0:1)||(b.rank||0)-(a.rank||0));
+  const output=$("liveResults");output.replaceChildren();hideExamples();
+  $("resultsHeading").textContent=visible.length+" "+(fixture()?"simulated":"eBay UK")+" candidates for “"+target.game+"”";
+  const summary=append(output,"div","gr-ebay-summary");
+  const likely=visible.filter(r=>r.tier==="LIKELY_MATCH").length;
+  append(summary,"span","",""+likely+" likely");
+  append(summary,"span","",""+(visible.length-likely)+" need review");
+  append(summary,"span","",""+rows.filter(r=>r.tier==="EXCLUDED").length+" excluded");
+  $("resultNote").textContent=(fixture()?"PRIVATE FIXTURE PREVIEW — no live listings. ":"Private eBay UK preview. ")+rows.filter(r=>r.tier==="EXCLUDED").length+" excluded by your filters. Seller evidence only; photos are not independently verified. Item price is not a confirmed delivered total. Results expire after 5 minutes.";
+  for(const row of visible){
+   const card=append(output,"article","v2-card gr-ebay-card"),cover=append(card,"div","v2-cover gr-ebay-photo");
+   const photo=!fixture()&&safeUrl(row.imageUrl,true);
+   if(photo){const link=append(cover,"a");link.href=photo;link.target="_blank";link.rel="noopener noreferrer";const img=append(link,"img");img.src=photo;img.alt="Seller listing photograph — open full size";img.loading="lazy";img.referrerPolicy="no-referrer";}
+   else append(cover,"div","v2-cover-main",target.game.slice(0,24));
+   const body=append(card,"div","v2-cardbody"),chips=append(body,"div","v2-chips");
+   append(chips,"span",row.tier==="LIKELY_MATCH"?"v2-chip gr-ebay-likely":"v2-chip review",row.tier==="LIKELY_MATCH"?"Likely match — seller evidence":"Needs review");
+   append(body,"h3","v2-title",row.title||"Untitled candidate");
+   const marketLabels={UK_EXACT:"UK reference match",UK_SHARED_PAL:"Shared UK/PAL",UK_VISUAL_REQUIRED:"UK claimed; check packaging",PAL_EUROPE:"European PAL",PAL_SHARED:"Shared PAL",UK_COMPATIBLE_EU_ENGLISH:"European English release",NON_UK_EXACT:"Non-UK release"};
+   const contentsLabels={complete:"Complete (claimed)",no_manual:"No manual",disc_only:"Disc only",incomplete:"Incomplete",unknown:"Contents unconfirmed"};
+   append(body,"p","v2-meta-line",[row.edition,contentsLabels[row.completeness]||row.completeness,marketLabels[row.market]||row.market,row.condition].filter(Boolean).join(" · "));
+   const evidenceBox=append(body,"details","gr-ebay-evidence");
+   evidenceBox.open=row.detailLoaded===true;
+   append(evidenceBox,"summary","","Matching evidence and checks");
+   if(Array.isArray(row.evidence)&&row.evidence.length){
+    append(evidenceBox,"strong","","Supporting evidence");const ul=append(evidenceBox,"ul","gr-ebay-evidence-list");row.evidence.forEach(v=>append(ul,"li","",v));
+   }
+   if(Array.isArray(row.cautions)&&row.cautions.length){
+    append(evidenceBox,"strong","","Checks still needed");const ul=append(evidenceBox,"ul","gr-ebay-evidence-list");row.cautions.forEach(v=>append(ul,"li","",v));
+   }
+   const actions=append(body,"div","gr-ebay-actions");
+   const href=!fixture()&&safeUrl(row.url);
+   if(href){const a=append(actions,"a","","View on eBay ↗");a.href=href;a.target="_blank";a.rel="noopener noreferrer";}
+   if(row.itemId){
+    const controls=append(actions,"div","gr-ebay-inspect");
+    const button=append(controls,"button","v2-search-submit",row.detailLoaded?"Refresh listing details":"Inspect listing details");button.type="button";
+    const notice=append(controls,"p","","");notice.setAttribute("role","status");
+    button.addEventListener("click",()=>inspect(row,button,notice));
+   }
+   if(row.detailLoaded){
+    const detail=append(body,"section","gr-ebay-detail");
+    append(detail,"strong","","Fresh listing details — seller supplied");
+    if(row.description)append(detail,"p","",row.description);
+    const photos=Array.isArray(row.gallery)?row.gallery.filter(v=>!fixture()&&safeUrl(v,true)).slice(0,12):[];
+    if(photos.length){
+     const gallery=append(detail,"div","");gallery.style.cssText="display:flex;flex-wrap:wrap;gap:10px";
+     for(const value of photos){
+      const a=append(gallery,"a");a.href=safeUrl(value,true);a.target="_blank";a.rel="noopener noreferrer";
+      const img=append(a,"img");img.src=a.href;img.alt="Seller photograph — open full size";img.loading="lazy";img.referrerPolicy="no-referrer";img.style.cssText="max-width:120px;max-height:120px;object-fit:contain";
+     }
+    }else append(detail,"p","","No additional photographs available.");
+    append(detail,"p","","Check disc serials, packaging, contents and condition against the original listing. Photos are not independently authenticated.");
+   }
+   append(body,"p","v2-provider-attribution",fixture()?"Source: synthetic test fixture":"Source: eBay UK");
+   if(!fixture()&&Number.isFinite(Date.parse(row.fetchedAt)))append(body,"p","v2-meta-line","Retrieved "+new Date(row.fetchedAt).toLocaleTimeString());
+   const price=append(card,"div","v2-pricecol");append(price,"div","v2-price",money(row.itemPrice));
+   append(price,"p","","Item price");
+   if(row.postageEstimate!=null)append(price,"p","","Postage estimate: "+money(row.postageEstimate));
+   append(price,"p","","Delivery unconfirmed");
+  }
+  if(!visible.length)append(output,"p","v2-preview-note","No candidates in the pages checked meet the selected filters. Try broader criteria or check more listings.");
+  if(Number.isInteger(data.nextOffset)){
+   const controls=append(output,"div","v2-desc");
+   const button=append(controls,"button","v2-search-submit","Check more eBay listings");button.type="button";
+   const notice=append(controls,"p","","");notice.setAttribute("role","status");button.addEventListener("click",()=>more(button,notice));
+  }else append(output,"p","v2-preview-note","End of this bounded search. Other listings may exist; refine your search to find more.");
+ }
+ async function run(target,status){
+  if(!enabled())return;
+  stop();hideExamples();$("resultsHeading").textContent="Searching eBay UK…";
+  status.textContent="Checking "+(fixture()?"synthetic preview":"live eBay UK")+" candidates…";
+  const ctrl=new AbortController();controller=ctrl;
+  const params=targetParams(target);
+  try{
+   const response=await requestPreview("search",params,ctrl.signal);
+   const data=await response.json().catch(()=>({}));
+   if(ctrl.signal.aborted)return;
+   if(!response.ok)throw Object.assign(new Error("unavailable"),{status:response.status});
+   active={data,target,expiresAt:Date.now()+300000};render();
+   status.textContent=fixture()?"Synthetic fixture preview.":"Live eBay UK search completed.";
+   expiry=setTimeout(expire,300000);
+  }catch(e){
+   if(ctrl.signal.aborted)return;
+   $("resultsHeading").textContent="eBay search unavailable";$("resultNote").textContent="No current listings can be shown.";
+   status.textContent=e.status===429?"Private preview search budget reached.":ownerEnabled?"Private search unavailable. Sign in again or check preview configuration.":"Search failed. Check the local preview server and try again.";
+  }finally{if(controller===ctrl)controller=null;}
+ }
+ let initialized=false;
+ async function init(){
+  if(initialized)return;
+  if(!localEnabled())ownerEnabled=await checkOwner();
+  if(!enabled())return;
+  initialized=true;
+  $("regionUs").checked=false;$("regionUs").disabled=true;
+  $("maxPrice").value="";$("maxPrice").placeholder="Optional — delivery unconfirmed";
+  $("sortResults").options[1].text="Item price: Low to high";$("sortResults").options[2].disabled=true;
+  $("sortResults").addEventListener("change",()=>{if(active)render();});
+  $("demoBanner").hidden=true;
+  $("demoResults").style.display="none";
+  $("resultsHeading").textContent="Private eBay preview — choose a game";
+  $("resultNote").textContent=fixture()?"Synthetic test data only.":"Live eBay UK search; results are not independently verified.";
+  window.addEventListener("pagehide",stop);
+  window.addEventListener("pageshow",event=>{if(event.persisted&&ownerEnabled){stop();window.location.reload();}});
+  document.addEventListener("visibilitychange",()=>{if(active)current();});
+ }
+ window.GrailRavenEbayPreview={enabled,init,stop,run};
+})();

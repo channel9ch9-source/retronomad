@@ -10,6 +10,10 @@ jobs:
   deploy:
     runs-on: ubuntu-latest
     steps:
+      - name: Require reviewed main branch
+        if: github.ref != 'refs/heads/main'
+        run: exit 1
+
       - name: Checkout
         uses: actions/checkout@v6
 
@@ -23,6 +27,11 @@ jobs:
 
       - name: Run regression tests
         run: npm test
+
+      - name: Verify isolated owner-only Worker and eBay deletion runtime
+        run: |
+          node scripts/verify-ebay-private-worker.mjs
+          node scripts/verify-ebay-worker-runtime.mjs
 
       - name: Build same-origin static assets
         run: npm run build:cloudflare

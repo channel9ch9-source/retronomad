@@ -1,0 +1,79 @@
+// Owner-only Worker bridge. No public marketplace access, listing persistence,
+// cache, scheduler or notification changes. Disabled unless explicitly enabled.
+import {normalizeEmail,validEmail} from "./auth-core.js";
+import {createCatalogueIdentityResolver} from "./catalogue-identity.js";
+import {createEbayBrowseClient} from "./ebay-browse-provider.js";
+import {createEbayCallBudget} from "./ebay-call-budget.js";
+import {handleEbaySearch,EBAY_SEARCH_PATH,EBAY_DETAIL_PATH} from "./ebay-search-response.js";
+
+export const PRIVATE_EBAY_SEARCH_PATH="/api/private/ebay/search";
+export const PRIVATE_EBAY_DETAIL_PATH="/api/private/ebay/item";
+export const PRIVATE_EBAY_CAPABILITY_PATH="/api/private/ebay/capability";
+const MAX_INPUT=8192,MAX_INDEX=4*1024*1024;
+const reply=(error,status)=>Response.json({error},{status,headers:{"cache-control":"private, no-store","x-content-type-options":"nosniff","referrer-policy":"no-referrer","x-frame-options":"DENY","content-security-policy":"default-src 'none'; frame-ancestors 'none'"}});
+async function boundedText(response,max){
+ if(!response.body)throw Error("body_unavailable");
+ const reader=response.body.getReader(),decoder=new TextDecoder("utf-8",{fatal:true});let size=0,text="";
+ try{
+  for(;;){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>max)throw Error("body_too_large");text+=decoder.decode(value,{stream:true});}
+  return text+decoder.decode();
+ }finally{await reader.cancel().catch(()=>{});}
+}
+export async function loadPrivateCatalogue(env,origin){
+ if(!env.ASSETS||typeof env.ASSETS.fetch!=="function")throw Error("catalogue_unavailable");
+ const response=await env.ASSETS.fetch(new Request(origin+"/catalogue-index.js"));
+ if(!response.ok)throw Error("catalogue_unavailable");
+ // The static build generates a fixed JSON assignment. Parse JSON only; never
+ // execute JavaScript or accept an arbitrary upstream URL.
+ const text=await boundedText(response,MAX_INDEX);
+ const prefix="// Generated from catalogue/base-catalogue.json.\nwindow.BASE_CATALOGUE_INDEX=";
+ if(!text.startsWith(prefix)||!text.trimEnd().endsWith(";"))throw Error("catalogue_invalid");
+ const index=JSON.parse(text.trimEnd().slice(prefix.length,-1));
+ return createCatalogueIdentityResolver(index);
+}
+function internalRequest(request,body){
+ if(!body||typeof body!=="object"||Array.isArray(body)||Object.keys(body).length>16)return null;
+ const url=new URL(request.url);
+ const detail=url.pathname===PRIVATE_EBAY_DETAIL_PATH;
+ url.pathname=detail?EBAY_DETAIL_PATH:EBAY_SEARCH_PATH;
+ url.search="";
+ for(const [key,value] of Object.entries(body)){
+  if(typeof value!=="string"&&typeof value!=="number"&&typeof value!=="boolean")return null;
+  url.searchParams.set(key,String(value));
+ }
+ return new Request(url,{method:"GET"});
+}
+export async function handlePrivateEbaySearch(request,env,{loadSession,loadCatalogue=loadPrivateCatalogue,clientFactory=createEbayBrowseClient,budgetFactory=createEbayCallBudget}={}){
+ if(String(env.EBAY_PRIVATE_SEARCH_ENABLED)!=="true")return reply("not_found",404);
+ const owner=normalizeEmail(env.EBAY_PRIVATE_OWNER_EMAIL);
+ const domain=String(env.PUBLIC_BRAND_DOMAIN||"");
+ if(!validEmail(owner)||!/^[a-z0-9.-]+\.[a-z]{2,}$/i.test(domain)||!env.DB||typeof loadSession!=="function")return reply("not_found",404);
+ const origin="https://"+domain,url=new URL(request.url);
+ if(url.origin!==origin||request.headers.get("origin")!==origin||request.headers.get("x-grailraven-preview")!=="1"||
+   (request.headers.get("sec-fetch-site")&&request.headers.get("sec-fetch-site")!=="same-origin"))return reply("not_found",404);
+ if(![PRIVATE_EBAY_SEARCH_PATH,PRIVATE_EBAY_DETAIL_PATH,PRIVATE_EBAY_CAPABILITY_PATH].includes(url.pathname)||url.search||request.method!=="POST")return reply("not_found",404);
+ if(!/^application\/json(?:\s*;.*)?$/i.test(request.headers.get("content-type")||""))return reply("invalid_request",400);
+ try{
+  const session=await loadSession(request,env);
+  if(!session||normalizeEmail(session.emailNorm)!==owner)return reply("not_found",404);
+  if(url.pathname===PRIVATE_EBAY_CAPABILITY_PATH){
+   if(!env.EBAY_PRODUCTION_CLIENT_ID||!env.EBAY_PRODUCTION_CLIENT_SECRET||!env.ASSETS)return reply("not_found",404);
+   try{if(await boundedText(request,MAX_INPUT)!=="{}")return reply("invalid_request",400);await env.DB.prepare("SELECT used FROM ebay_api_budget LIMIT 1").first();}catch{return reply("not_found",404);}
+   return new Response(null,{status:204,headers:{"cache-control":"private, no-store","x-content-type-options":"nosniff","referrer-policy":"no-referrer","x-frame-options":"DENY"}});
+  }
+  let input;
+  try{input=internalRequest(request,JSON.parse(await boundedText(request,MAX_INPUT)));}catch{return reply("invalid_request",400);}
+  if(!input)return reply("invalid_request",400);
+  const identityResolver=await loadCatalogue(env,origin);
+  const client=clientFactory({clientId:env.EBAY_PRODUCTION_CLIENT_ID,clientSecret:env.EBAY_PRODUCTION_CLIENT_SECRET});
+  // A separate low ceiling for owner-only trials. No quota bypass, and do not
+  // create schema on request. Missing DB table causes reserve to fail closed.
+  const budget=budgetFactory(env.DB,{interactiveLimit:30,monitorLimit:0});
+  const result=await handleEbaySearch(input,{enabled:true,identityResolver,client,reserve:()=>budget.reserve("interactive"),limit:20});
+  const headers=new Headers(result.headers);
+  headers.set("cache-control","private, no-store");
+  headers.set("x-frame-options","DENY");
+  headers.set("content-security-policy","default-src 'none'; frame-ancestors 'none'");
+  return new Response(result.body,{status:result.status,headers});
+ }catch{return reply("marketplace_temporarily_unavailable",503);}
+}

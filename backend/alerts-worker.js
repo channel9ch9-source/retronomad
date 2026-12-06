@@ -23,6 +23,7 @@ import { runHunt } from "./monitor-core.js";
 import { evaluateNormalizedCandidates } from "./search-engine.js";
 import { PUBLIC_PC_PATH, handlePublicPriceChartingSearch } from "./pricecharting-public.js";
 import { EBAY_DELETION_PATH, handleEbayDeletion } from "./ebay-account-deletion.js";
+import { PRIVATE_EBAY_SEARCH_PATH, PRIVATE_EBAY_DETAIL_PATH, PRIVATE_EBAY_CAPABILITY_PATH, handlePrivateEbaySearch } from "./ebay-private-worker.js";
 import {
   normalizeEmail, validEmail, randomToken, sha256Hex, isoAfterMinutes,
   isoAfterDays, sessionTokenFromRequest, sessionCookie, clearSessionCookie,
@@ -676,6 +677,9 @@ export default {
     const u = new URL(request.url);
 
     if (u.pathname === EBAY_DELETION_PATH) return handleEbayDeletion(request, env);
+    if ([PRIVATE_EBAY_SEARCH_PATH, PRIVATE_EBAY_DETAIL_PATH, PRIVATE_EBAY_CAPABILITY_PATH].includes(u.pathname)) {
+      return handlePrivateEbaySearch(request, env, {loadSession:sessionFromRequest});
+    }
 
     if (request.method === "OPTIONS") {
       if (!originAllowed(request, env)) return new Response(null, { status: 403 });

@@ -1,0 +1,68 @@
+// Shared response boundary for private preview and a future approved public route.
+// No provider payload, seller profile, token, or persistent listing storage.
+import {searchEbayCandidates} from "./ebay-browse-provider.js";
+export const EBAY_SEARCH_PATH="/api/marketplace/ebay/uk";
+export const EBAY_DETAIL_PATH=EBAY_SEARCH_PATH+"/item";
+const enums={
+ releasePreference:["uk-preferred","uk-only","shared-pal","europe-pal","pal-compatible"],
+ editionPreference:["original","budget-ok","any"],completeness:["cib","manual-optional","loose-ok","any"],
+ condition:["any","no-major","collector"]
+};
+const bools=["englishRequired","excludeBundles","excludePromo"];
+const keys=new Set(["catalogueId","game","platform","maxDeliveredGbp",...Object.keys(enums),...bools]);
+function json(data,status=200){return Response.json(data,{status,headers:{"cache-control":"no-store","x-content-type-options":"nosniff","referrer-policy":"no-referrer"}});}
+export function parseEbaySearchTarget(url){
+ const params=url.searchParams;
+ if([...params.keys()].some(k=>!keys.has(k)||params.getAll(k).length!==1))return null;
+ const target={catalogueId:params.get("catalogueId"),game:params.get("game"),platform:params.get("platform")};
+ if(!target.catalogueId||target.catalogueId.length>200||!target.game||target.game.length>120||!["PS1","PS2","Dreamcast"].includes(target.platform))return null;
+ for(const [key,values] of Object.entries(enums)){
+  const v=params.get(key);if(!values.includes(v))return null;target[key]=v;
+ }
+ for(const k of bools){const v=params.get(k);if(!["true","false"].includes(v))return null;target[k]=v==="true";}
+ const max=params.get("maxDeliveredGbp");
+ if(max!==null){if(!/^\d{1,6}(?:\.\d{1,2})?$/.test(max)||Number(max)<=0)return null;target.maxDeliveredGbp=Number(max);}
+ return target;
+}
+function publicCandidate(row,{detail=false}={}){
+ return {
+  fetchedAt:new Date().toISOString(),itemId:row.externalId||null,title:row.title,url:row.canonicalUrl,imageUrl:row.imageUrl,itemPrice:row.itemPrice,postageEstimate:row.postageEstimate,
+  rank:row.presentation.rank,currency:row.currency,condition:row.conditionText||"",tier:row.presentation.tier,evidence:row.presentation.evidence,cautions:row.presentation.cautions,
+  edition:row.classification?.edition||"",completeness:row.classification?.completeness||"",market:row.classification?.marketBucket||"",
+  ...(detail?{gallery:(row.images||[]).slice(0,12),description:row.description||""}:{})
+ };
+}
+export async function handleEbaySearch(request,{enabled=false,identityResolver,client,reserve,limit=20}={}){
+ if(!enabled)return json({error:"marketplace_not_available"},503);
+ const url=new URL(request.url);
+ const detail=url.pathname===EBAY_DETAIL_PATH;
+ if(request.method!=="GET"||(!detail&&url.pathname!==EBAY_SEARCH_PATH))return json({error:"method_not_allowed"},405);
+ let itemId=null,offset=0;
+ if(!detail&&url.searchParams.has("offset")){
+  const value=url.searchParams.get("offset");
+  if(url.searchParams.getAll("offset").length!==1||!/^\d{1,4}$/.test(value)||Number(value)%limit!==0||Number(value)>=5*limit)return json({error:"invalid_offset"},400);
+  offset=Number(value);url.searchParams.delete("offset");
+ }
+ if(detail){
+  itemId=url.searchParams.get("itemId");
+  if(url.searchParams.getAll("itemId").length!==1||!/^v1\|\d{9,15}\|\d{1,18}$/.test(itemId||""))return json({error:"invalid_item_id"},400);
+  url.searchParams.delete("itemId");
+ }
+ const target=parseEbaySearchTarget(url);
+ if(!target||!identityResolver?.resolveTarget(target))return json({error:"invalid_target"},400);
+ if(typeof reserve!=="function"||!client||(detail&&typeof client.getItem!=="function"))return json({error:"marketplace_not_available"},503);
+ try{
+  if(!await reserve())return json({error:"search_budget_exhausted"},429);
+  if(detail){
+   const row=await client.getItem(itemId,target);
+   if(!row||row.externalId!==itemId)return json({error:"listing_unavailable"},404);
+   const result=await searchEbayCandidates(target,{client:{search:async()=>({total:1,rows:[row]})},identityResolver,limit:1});
+   return json({provider:"eBay",marketplace:"EBAY_GB",fetchedAt:new Date().toISOString(),candidate:publicCandidate(result.rows[0],{detail:true})});
+  }
+  const result=await searchEbayCandidates(target,{client,identityResolver,limit,offset});
+  return json({provider:"eBay",marketplace:"EBAY_GB",fetchedAt:new Date().toISOString(),nextOffset:result.hasMore&&offset+limit<5*limit?offset+limit:null,candidates:result.rows.map(row=>publicCandidate(row))});
+ }catch(error){
+  if(detail&&[404,410].includes(error?.status))return json({error:"listing_unavailable"},404);
+  return json({error:"marketplace_temporarily_unavailable"},503);
+ }
+}

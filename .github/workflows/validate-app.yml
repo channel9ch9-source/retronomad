@@ -34,3 +34,12 @@ jobs:
         run: npm run build:cloudflare
         env:
           CATALOGUE_ARTWORK_ENABLED: "false"
+
+      - name: Check private eBay preview scripts
+        run: |
+          node --check marketplace-ebay-preview.js
+          node --check scripts/preview-ebay-search.mjs
+          node scripts/smoke-ebay-preview.mjs
+
+      - name: Verify owner-only eBay Worker runtime
+        run: node scripts/verify-ebay-private-worker.mjs
