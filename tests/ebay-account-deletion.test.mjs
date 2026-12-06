@@ -76,3 +76,21 @@ test("production key parser supports compact PEM and rejects malformed or non-EC
  await check("fixture-malformed-key","-----BEGIN PUBLIC KEY-----bad!-----END PUBLIC KEY-----",503);
  await check("fixture-rsa-key",rsa.export({type:"spki",format:"pem"}),503);
 });
+
+test("live diagnostics distinguish upstream failures and never log credentials or payload",async()=>{
+ const config={...env,EBAY_PRODUCTION_CLIENT_ID:"diagnostic-fixture-id",EBAY_PRODUCTION_CLIENT_SECRET:"private-fixture-secret"};
+ const captured=[];const warn=console.warn;console.warn=value=>captured.push(JSON.parse(value));
+ try {
+   const req=kid=>request(payload,header(payload,"sha1",kid));
+   const unauthorized=await handleEbayDeletion(req("diagnostic-oauth-key"),config,{fetcher:async()=>new Response("sensitive-upstream-body",{status:401})});
+   assert.equal(unauthorized.status,503);
+   const unavailable=await handleEbayDeletion(req("diagnostic-public-key"),config,{fetcher:async url=>url.includes("/oauth2/token")?Response.json({access_token:"private-fixture-token",expires_in:7200}):new Response("sensitive-upstream-body",{status:404})});
+   assert.equal(unavailable.status,503);
+   assert.equal((await handleEbayDeletion(req("diagnostic-storage"),config,{lookup,storageCheck:async()=>{throw Error("sensitive-fixture-detail");}})).status,503);
+   assert.deepEqual(captured,[
+     {event:"ebay_deletion_failure",stage:"oauth_http",upstream_status:401},
+     {event:"ebay_deletion_failure",stage:"public_key_http",upstream_status:404},
+     {event:"ebay_deletion_failure",stage:"storage_policy_requires_review"}
+   ]);
+ } finally {console.warn=warn;}
+});
