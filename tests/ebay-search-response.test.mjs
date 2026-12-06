@@ -1,0 +1,34 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {handleEbaySearch,parseEbaySearchTarget,EBAY_SEARCH_PATH} from "../backend/ebay-search-response.js";
+import {createCatalogueIdentityResolver} from "../backend/catalogue-identity.js";
+const game={id:"ps1:ff7",title:"Final Fantasy VII",platform:"PS1",coverage:"PALSCOUT_DEEP",aliases:[]};
+const identityResolver=createCatalogueIdentityResolver([game]);
+const params=new URLSearchParams({catalogueId:game.id,game:game.title,platform:game.platform,releasePreference:"uk-preferred",editionPreference:"original",completeness:"cib",condition:"any",englishRequired:"false",excludeBundles:"true",excludePromo:"true"});
+const url="https://preview.invalid"+EBAY_SEARCH_PATH+"?"+params;
+const request=()=>new Request(url);
+test("disabled search and invalid targets never use provider budget or credentials",async()=>{
+ let calls=0;const options={identityResolver,client:{search:async()=>{calls++;}},reserve:async()=>{calls++;return true;}};
+ assert.equal((await handleEbaySearch(request(),options)).status,503);
+ for(const suffix of ["&platform=PS2","&bogus=1","&maxDeliveredGbp=NaN","&catalogueId=other"]){
+  assert.equal((await handleEbaySearch(new Request(url+suffix),{...options,enabled:true})).status,400);
+ }
+ assert.equal(calls,0);
+});
+test("valid preview search returns an allowlisted result and never persists a listing",async()=>{
+ let calls=0;
+ const client={search:async()=>{calls++;return {total:1,rows:[{source:"ebay",title:"Final Fantasy VII PS1 PAL UK black label CIB SCES-00867",canonicalUrl:"https://www.ebay.co.uk/itm/123456789012",itemPrice:25,currency:"GBP",postageEstimate:3,seller:"PRIVATE",description:"PRIVATE"}]};}};
+ const response=await handleEbaySearch(request(),{enabled:true,identityResolver,client,reserve:()=>true});
+ assert.equal(response.status,200);assert.equal(response.headers.get("cache-control"),"no-store");
+ const data=await response.json();assert.equal(data.candidates.length,1);assert.equal(data.candidates[0].tier,"LIKELY_MATCH");
+ assert.equal(data.candidates[0].itemPrice,25);assert.equal(data.candidates[0].postageEstimate,3);
+ assert.ok(!JSON.stringify(data).includes("PRIVATE"));
+ assert.equal(calls,1);
+});
+test("budget exhaustion and provider errors are safe failures",async()=>{
+ const client={search:async()=>{throw Error("PRIVATE_TOKEN");}};
+ assert.equal((await handleEbaySearch(request(),{enabled:true,identityResolver,client,reserve:()=>false})).status,429);
+ const r=await handleEbaySearch(request(),{enabled:true,identityResolver,client,reserve:()=>true});
+ assert.equal(r.status,503);assert.ok(!(await r.text()).includes("PRIVATE_TOKEN"));
+ assert.equal(parseEbaySearchTarget(new URL(url+"&maxDeliveredGbp=0")),null);
+});
