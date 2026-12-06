@@ -2,10 +2,27 @@
 (function(){
  "use strict";
  const $=id=>document.getElementById(id);
- const enabled=()=>window.APP_CONFIG?.ebayPreviewEnabled===true;
+ let ownerEnabled=false;
+ const localEnabled=()=>window.APP_CONFIG?.ebayPreviewEnabled===true&&window.location.origin==="http://127.0.0.1:8789";
+ const ownerRequested=()=>window.APP_CONFIG?.accountSyncEnabled===true&&window.location.protocol==="https:"&&new URLSearchParams(window.location.search).get("privatePreview")==="1";
+ const enabled=()=>localEnabled()||ownerEnabled;
  const fixture=()=>window.APP_CONFIG?.ebayPreviewFixture===true;
  let controller=null,detailController=null,expiry=null,active=null;
  const route="/api/marketplace/ebay/uk";
+ const privateRoute="/api/private/ebay/";
+ function requestPreview(action,params,signal){
+  const headers={accept:"application/json","x-grailraven-preview":"1"};
+  if(ownerEnabled)return fetch(privateRoute+action,{method:"POST",credentials:"same-origin",cache:"no-store",signal,headers:{...headers,"content-type":"application/json"},body:JSON.stringify(Object.fromEntries(params))});
+  if(!localEnabled())return Promise.reject(new Error("preview_unavailable"));
+  return fetch(route+(action==="item"?"/item":"")+"?"+params,{signal,cache:"no-store",headers});
+ }
+ async function checkOwner(){
+  if(!ownerRequested())return false;
+  try{
+   const response=await fetch(privateRoute+"capability",{method:"POST",credentials:"same-origin",cache:"no-store",signal:AbortSignal.timeout(5000),headers:{"content-type":"application/json","x-grailraven-preview":"1"},body:"{}"});
+   return response.status===204;
+  }catch{return false;}
+ }
  function append(parent,tag,cls,text){
   const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=String(text);parent.append(n);return n;
  }
@@ -33,10 +50,10 @@
   button.disabled=true;notice.textContent="Retrieving current listing details…";
   const params=targetParams(snapshot.target);params.set("itemId",row.itemId);
   try{
-   const response=await fetch(route+"/item?"+params,{signal:ctrl.signal,cache:"no-store",headers:{accept:"application/json","x-grailraven-preview":"1"}});
+   const response=await requestPreview("item",params,ctrl.signal);
    const data=await response.json().catch(()=>({}));
    if(ctrl.signal.aborted||active!==snapshot||!current())return;
-   if(response.status===404){
+   if(response.status===404&&data.error==="listing_unavailable"){
     snapshot.data.candidates=snapshot.data.candidates.filter(r=>r.itemId!==row.itemId);
     render();$("searchStatus").textContent="Listing no longer available. It has been removed from the results.";return;
    }
@@ -61,7 +78,7 @@
   const ctrl=new AbortController();controller=ctrl;button.disabled=true;notice.textContent="Checking more listings…";
   const params=targetParams(snapshot.target);params.set("offset",String(snapshot.data.nextOffset));
   try{
-   const response=await fetch(route+"?"+params,{signal:ctrl.signal,cache:"no-store",headers:{accept:"application/json","x-grailraven-preview":"1"}});
+   const response=await requestPreview("search",params,ctrl.signal);
    const data=await response.json().catch(()=>({}));
    if(ctrl.signal.aborted||active!==snapshot||!current())return;
    if(!response.ok||!Array.isArray(data.candidates)){notice.textContent=response.status===429?"Preview request limit reached.":"More listings unavailable.";return;}
@@ -146,12 +163,13 @@
   }else append(output,"p","v2-preview-note","End of this bounded search. Other listings may exist; refine your search to find more.");
  }
  async function run(target,status){
+  if(!enabled())return;
   stop();hideExamples();$("resultsHeading").textContent="Searching eBay UK…";
   status.textContent="Checking "+(fixture()?"synthetic preview":"live eBay UK")+" candidates…";
   const ctrl=new AbortController();controller=ctrl;
   const params=targetParams(target);
   try{
-   const response=await fetch(route+"?"+params,{signal:ctrl.signal,cache:"no-store",headers:{accept:"application/json","x-grailraven-preview":"1"}});
+   const response=await requestPreview("search",params,ctrl.signal);
    const data=await response.json().catch(()=>({}));
    if(ctrl.signal.aborted)return;
    if(!response.ok)throw Object.assign(new Error("unavailable"),{status:response.status});
@@ -161,11 +179,15 @@
   }catch(e){
    if(ctrl.signal.aborted)return;
    $("resultsHeading").textContent="eBay search unavailable";$("resultNote").textContent="No current listings can be shown.";
-   status.textContent=e.status===429?"Private preview search budget reached.":"Search failed. Check the local preview server and try again.";
+   status.textContent=e.status===429?"Private preview search budget reached.":ownerEnabled?"Private search unavailable. Sign in again or check preview configuration.":"Search failed. Check the local preview server and try again.";
   }finally{if(controller===ctrl)controller=null;}
  }
- function init(){
+ let initialized=false;
+ async function init(){
+  if(initialized)return;
+  if(!localEnabled())ownerEnabled=await checkOwner();
   if(!enabled())return;
+  initialized=true;
   $("regionUs").checked=false;$("regionUs").disabled=true;
   $("maxPrice").value="";$("maxPrice").placeholder="Optional — delivery unconfirmed";
   $("sortResults").options[1].text="Item price: Low to high";$("sortResults").options[2].disabled=true;
@@ -175,6 +197,7 @@
   $("resultsHeading").textContent="Private eBay preview — choose a game";
   $("resultNote").textContent=fixture()?"Synthetic test data only.":"Live eBay UK search; results are not independently verified.";
   window.addEventListener("pagehide",stop);
+  window.addEventListener("pageshow",event=>{if(event.persisted&&ownerEnabled){stop();window.location.reload();}});
   document.addEventListener("visibilitychange",()=>{if(active)current();});
  }
  window.GrailRavenEbayPreview={enabled,init,stop,run};
