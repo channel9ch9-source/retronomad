@@ -1,0 +1,125 @@
+// Private Browse integration foundation. Not imported by the public Worker.
+// Only fixed production endpoints; no persistence, raw payload logging, or seller identities.
+import {Buffer} from "node:buffer";
+import {evaluateNormalizedCandidates} from "./search-engine.js";
+
+const ROOT="https://api.ebay.com";
+const PLATFORM={PS1:"PS1",PS2:"PS2",Dreamcast:"Dreamcast"};
+const fail=(code,status)=>Object.assign(new Error(code),{code,...(status?{status}:{})});
+const plain=(v,n=300)=>typeof v==="string"?v.replace(/[\u0000-\u001f\u007f]/g," ").trim().slice(0,n):"";
+const idOk=id=>typeof id==="string"&&/^v1\|\d{9,15}\|\d{1,18}$/.test(id);
+function urlFor(value,kind){
+  try{
+    const u=new URL(value);
+    if(u.protocol!=="https:"||u.username||u.password||u.port)return "";
+    if(kind==="listing"){
+      if(!["www.ebay.co.uk","www.ebay.com"].includes(u.hostname)||!/^\/itm\/(?:[^/]+\/)?\d{9,15}\/?$/.test(u.pathname))return "";
+      u.search="";u.hash="";
+    }else if(!["i.ebayimg.com","thumbs.ebaystatic.com"].includes(u.hostname))return "";
+    return u.toString();
+  }catch{return "";}
+}
+function gbp(m){
+  if(m?.currency!=="GBP"||typeof m.value!=="string"||!/^\d+(?:\.\d{1,2})?$/.test(m.value))return null;
+  const n=Number(m.value);return Number.isFinite(n)&&n>=0?n:null;
+}
+const ASPECTS=new Set(["platform","region code","game name","edition","publisher","release year","mpn","ean","upc","genre"]);
+export function normalizeEbayItem(item){
+  if(!idOk(item?.itemId))return null;
+  const canonicalUrl=urlFor(item.itemWebUrl,"listing");
+  const title=plain(item.title,180);
+  if(!canonicalUrl||!title||!canonicalUrl.match(/\d{9,15}\/?$/)?.[0].replace(/\/$/,"")||canonicalUrl.match(/\d{9,15}\/?$/)[0].replace(/\/$/,"")!==item.itemId.split("|")[1])return null;
+  if(item.itemEndDate&&(!Number.isFinite(Date.parse(item.itemEndDate))||Date.parse(item.itemEndDate)<=Date.now()))return null;
+  if(Array.isArray(item.estimatedAvailabilities)&&item.estimatedAvailabilities.length&&item.estimatedAvailabilities.every(x=>x.estimatedAvailabilityStatus==="OUT_OF_STOCK"))return null;
+  const itemPrice=gbp(item.price);
+  const fixed=Array.isArray(item.buyingOptions)&&item.buyingOptions.includes("FIXED_PRICE");
+  // Country of listing or shipping does not establish disc region. Shipping
+  // estimates without the buyer's postcode are not confirmed delivered totals.
+  const postageEstimates=(Array.isArray(item.shippingOptions)?item.shippingOptions:[]).filter(x=>x.shippingCostType==="FIXED").map(x=>gbp(x.shippingCost)).filter(x=>x!==null);
+  const itemSpecifics=Object.create(null);
+  for(const aspect of (Array.isArray(item.localizedAspects)?item.localizedAspects:[]).slice(0,80)){
+    const name=plain(aspect?.name,60).toLowerCase(),value=plain(aspect?.value,150);
+    if(ASPECTS.has(name)&&value)itemSpecifics[name]=[...(itemSpecifics[name]||[]),value];
+  }
+  const images=[...new Set([item.image,...(Array.isArray(item.additionalImages)?item.additionalImages:[])].slice(0,12).map(x=>urlFor(x?.imageUrl,"image")).filter(Boolean))];
+  return {source:"ebay",externalId:item.itemId,canonicalUrl,title,currency:item.price?.currency==="GBP"?"GBP":null,
+    itemPrice:fixed?itemPrice:null,postage:null,total:null,deliveredGbp:null,
+    postageEstimate:postageEstimates.length?Math.min(...postageEstimates):null,
+    buyingOptions:fixed?["FIXED_PRICE"]:[],conditionText:plain(item.condition,120),
+    description:plain(item.shortDescription,500),itemSpecifics,imageUrl:images[0]||"",images,
+    attribution:{label:"Listing on eBay",url:canonicalUrl},
+    evidenceNote:"Seller claims and marketplace metadata only; photos not independently inspected. Delivery estimate not confirmed."
+  };
+}
+function targetInput(target){
+  const game=plain(target?.game,121),platform=target?.platform;
+  if(!game||game.length>120||!Object.hasOwn(PLATFORM,platform))throw fail("invalid_target");
+  return {game,platform};
+}
+export function createEbayBrowseClient({clientId,clientSecret,fetcher=fetch,now=Date.now}={}){
+  if(typeof clientId!=="string"||!clientId.trim()||typeof clientSecret!=="string"||!clientSecret.trim())throw fail("credentials_unavailable");
+  let cached=null,inflight=null;
+  async function json(url,init,stage){
+    let response;
+    try{response=await fetcher(url,{...init,redirect:"error",signal:AbortSignal.timeout(10000)});}catch{throw fail(stage+"_network");}
+    if(!response.ok)throw fail(stage+"_http",response.status);
+    try{return await response.json();}catch{throw fail(stage+"_json");}
+  }
+  async function token(){
+    if(cached&&cached.until>now())return cached.value;
+    if(inflight)return inflight;
+    inflight=(async()=>{
+      const data=await json(ROOT+"/identity/v1/oauth2/token",{method:"POST",headers:{authorization:"Basic "+Buffer.from(clientId+":"+clientSecret).toString("base64"),"content-type":"application/x-www-form-urlencoded"},body:new URLSearchParams({grant_type:"client_credentials",scope:ROOT+"/oauth/api_scope"})},"oauth");
+      if(typeof data?.access_token!=="string"||!data.access_token)throw fail("oauth_invalid");
+      const seconds=Number(data.expires_in);
+      if(Number.isFinite(seconds)&&seconds>60)cached={value:data.access_token,until:now()+(Math.min(seconds,7200)-60)*1000};
+      return data.access_token;
+    })();
+    try{return await inflight;}finally{inflight=null;}
+  }
+  async function browse(path){
+    const t=await token();
+    try{return await json(ROOT+"/buy/browse/v1/"+path,{headers:{authorization:"Bearer "+t,"X-EBAY-C-MARKETPLACE-ID":"EBAY_GB","Accept-Language":"en-GB",accept:"application/json"}},"browse");}
+    catch(error){if(error.status===401)cached=null;throw error;}
+  }
+  return {
+    async search(target,{limit=20}={}){
+      const {game,platform}=targetInput(target);
+      if(!Number.isInteger(limit)||limit<1||limit>50)throw fail("invalid_limit");
+      const params=new URLSearchParams({q:game+" "+PLATFORM[platform],category_ids:"139973",limit:String(limit)});
+      const data=await browse("item_summary/search?"+params);
+      if(!Array.isArray(data?.itemSummaries)&&data?.total!==0)throw fail("browse_invalid");
+      const seen=new Set(),rows=[];
+      for(const item of (data.itemSummaries||[]).slice(0,limit)){
+        const row=normalizeEbayItem(item);
+        if(row&&!seen.has(row.externalId)){seen.add(row.externalId);rows.push(row);}
+      }
+      return {total:Number.isSafeInteger(data.total)&&data.total>=0?data.total:null,rows};
+    },
+    async getItem(id){
+      if(!idOk(id))throw fail("invalid_item_id");
+      const data=await browse("item/"+encodeURIComponent(id));
+      if(data?.itemId!==id)throw fail("browse_item_mismatch");
+      return normalizeEbayItem(data);
+    }
+  };
+}
+// Caller explicitly selects at most three summary IDs for additional evidence.
+// No automatic detail fan-out; no scheduled hunts or public routing yet.
+export async function searchEbayCandidates(target,{client,limit=20,detailIds=[]}={}){
+  targetInput(target);
+  if(!client||!Array.isArray(detailIds)||detailIds.length>3||detailIds.some(x=>!idOk(x)))throw fail("invalid_search_options");
+  const result=await client.search(target,{limit});
+  const selected=new Set(detailIds);
+  const rows=[];
+  for(const row of result.rows){
+    if(selected.has(row.externalId)){
+      const detail=await client.getItem(row.externalId);
+      if(detail)rows.push(detail);
+    }else rows.push(row);
+  }
+  // The existing engine treats seller claims as unverified; do not allow a
+  // marketplace-only candidate to become a verified match or trigger alerts.
+  const evaluated=evaluateNormalizedCandidates(target,rows).map(row=>row.match.state==="MATCH"?{...row,match:{...row.match,state:"REVIEW",reasons:["Physical copy evidence is not independently verified."]}}:row);
+  return {provider:"ebay",marketplace:"EBAY_GB",total:result.total,rows:evaluated};
+}
