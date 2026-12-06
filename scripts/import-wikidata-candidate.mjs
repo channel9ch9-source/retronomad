@@ -18,7 +18,7 @@ export function makeQuery(platform) {
   return [
     "SELECT DISTINCT ?game ?label WHERE {",
     "  ?game wdt:P400 wd:" + platforms[platform] + "; wdt:P31 wd:Q7889; rdfs:label ?label.",
-    '  FILTER(LANG(?label) = "en")',
+    '  FILTER(LANG(?label) = "en" || (LANG(?label) = "mul" && NOT EXISTS { ?game rdfs:label ?english. FILTER(LANG(?english) = "en") }))',
     "}"
   ].join("\n");
 }
@@ -30,7 +30,7 @@ export function makeEnrichmentQuery(qids) {
   return [
     "SELECT DISTINCT ?game ?alias ?date WHERE {",
     "  VALUES ?game { " + qids.map(q=>"wd:"+q).join(" ") + " }",
-    '  { ?game skos:altLabel ?alias. FILTER(LANG(?alias) = "en") } UNION',
+    '  { ?game skos:altLabel ?alias. FILTER(LANG(?alias) IN ("en", "mul")) } UNION',
     "  { ?game wdt:P577 ?date. }",
     "}"
   ].join("\n");
@@ -40,7 +40,7 @@ export function joinEnrichment(base, metadata, requested) {
   const labels = new Map();
   for (const row of base) {
     const qid = qidFrom(row?.game?.value);
-    if (!qid || !clean(row?.label?.value) || row.label["xml:lang"] !== "en") throw new Error("Invalid base binding");
+    if (!qid || !clean(row?.label?.value) || !["en","mul"].includes(row.label["xml:lang"])) throw new Error("Invalid base binding");
     if (!labels.has(qid)) labels.set(qid,[]);
     labels.get(qid).push(row.label);
   }
@@ -79,12 +79,13 @@ export function buildCandidate(byPlatform, retrievedAt) {
     for (const row of rows) {
       const qid = qidFrom(row?.game?.value);
       const label = clean(row?.label?.value);
-      if (!qid || !label || row.label["xml:lang"] !== "en") throw new Error("Unexpected game or English label in " + platform);
-      if (!groups.has(qid)) groups.set(qid,{labels:new Set(),aliases:new Set(),dates:new Set()});
+      if (!qid || !label || !["en","mul"].includes(row.label["xml:lang"])) throw new Error("Unexpected game or English label/default multilingual label in " + platform);
+      if (!groups.has(qid)) groups.set(qid,{labels:new Set(),languages:new Set(),aliases:new Set(),dates:new Set()});
       const group = groups.get(qid);
       group.labels.add(label);
+      group.languages.add(row.label["xml:lang"]);
       if (row.alias) {
-        if (row.alias["xml:lang"] !== "en" || !clean(row.alias.value)) throw new Error("Unexpected alias");
+        if (!["en","mul"].includes(row.alias["xml:lang"]) || !clean(row.alias.value)) throw new Error("Unexpected alias");
         group.aliases.add(clean(row.alias.value));
       }
       if (row.date && datePattern.test(row.date.value)) group.dates.add(row.date.value);
@@ -109,7 +110,7 @@ export function buildCandidate(byPlatform, retrievedAt) {
       candidates.push({id,title,platform,aliases,releaseYear:null,developer:null,publisher:null,genres:[],artwork:null,
         externalRefs:{wikidata:qid},
         provenance:[{source:"WIKIDATA",sourceRef:qid,sourceUrl:"https://www.wikidata.org/wiki/"+qid,license:"CC0",retrievedAt,
-          fields:["title","platform","aliases"],gameLevelPublicationDates:[...group.dates].sort(compare)}],
+          fields:["title","platform","aliases"],labelLanguages:[...group.languages].sort(compare),gameLevelPublicationDates:[...group.dates].sort(compare)}],
         releaseIntelligence:{coverage:"BASE_ONLY"}});
     }
     const owners = new Map(), titleOwners = new Map();
