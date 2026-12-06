@@ -21,7 +21,7 @@ function harness(responses){
  function all(n){return [n,...n.children.flatMap(all)];}
  const button=text=>all(get("liveResults")).find(n=>n.tag==="button"&&n.textContent===text);
  const titles=()=>all(get("liveResults")).filter(n=>n.tag==="h3").map(n=>n.textContent);
- return {api:window.GrailRavenEbayPreview,get,calls,button,titles,advance:ms=>time+=ms};
+ return {api:window.GrailRavenEbayPreview,get,calls,button,titles,all,advance:ms=>time+=ms};
 }
 const target={catalogueId:"ps1:synthetic",game:"Test game",platform:"PS1"};
 const row=(itemId,title,tier,rank)=>({itemId,title,tier,rank,evidence:[],cautions:[],itemPrice:10});
@@ -43,4 +43,18 @@ test("expired search cannot request further pages even if browser timers were su
  const button=h.button("Check more eBay listings");h.advance(300001);
  await button.events.click();
  assert.equal(h.calls.length,1);assert.equal(h.get("resultsHeading").textContent,"Results expired");assert.deepEqual(h.titles(),[]);
+});
+
+test("compact result cards keep matching evidence collapsed until inspection",async()=>{
+ const entry={...row("v1|123456789001|0","Example","LIKELY_MATCH",10),evidence:["Title supports game"],cautions:["Not independently verified"]};
+ const h=harness([{candidates:[entry],nextOffset:null},{candidate:{...entry,description:"Synthetic details",gallery:[]}}]);
+ h.api.init();await h.api.run(target,h.get("searchStatus"));
+ const details=()=>h.all(h.get("liveResults")).find(n=>n.tag==="details");
+ assert.equal(details().open,false);
+ assert.ok(h.all(details()).some(n=>n.textContent==="Not independently verified"));
+ assert.equal(h.calls.length,1);
+ await h.button("Inspect listing details").events.click();
+ assert.equal(details().open,true);
+ assert.ok(h.all(h.get("liveResults")).some(n=>n.textContent==="Synthetic details"));
+ assert.equal(h.calls.length,2);
 });
