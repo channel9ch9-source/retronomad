@@ -7,7 +7,7 @@ import {fileURLToPath} from "node:url";
 import {buildCatalogueSearchIndex} from "../shared/catalogue-core.js";
 import {createCatalogueIdentityResolver} from "../backend/catalogue-identity.js";
 import {createEbayBrowseClient} from "../backend/ebay-browse-provider.js";
-import {handleEbaySearch,EBAY_SEARCH_PATH} from "../backend/ebay-search-response.js";
+import {handleEbaySearch,EBAY_SEARCH_PATH,EBAY_DETAIL_PATH} from "../backend/ebay-search-response.js";
 const root=fileURLToPath(new URL("../",import.meta.url));
 const directory=resolve(root,"dist/public");
 const live=process.argv.includes("--live");
@@ -21,8 +21,12 @@ const fixtureClient={async search(t){
   {title:t.game+" "+t.platform+" PAL UK black label CIB",itemPrice:24.99,postageEstimate:3},
   {title:t.game+" "+t.platform+" PAL Platinum CIB",itemPrice:19.99,postageEstimate:0},
   {title:t.game+" "+t.platform+" boxed",itemPrice:14.99,postageEstimate:null}
- ].map(r=>({source:"ebay",canonicalUrl:"",imageUrl:"",currency:"GBP",...r}));
+ ].map((r,i)=>({source:"ebay",externalId:"v1|"+String(900000000000+i)+"|0",canonicalUrl:"",imageUrl:"",currency:"GBP",...r}));
  return {rows,total:rows.length};
+},async getItem(id,target){
+ const {rows}=await this.search(target);
+ const row=rows.find(r=>r.externalId===id);
+ return row?{...row,description:"Synthetic fixture description — not a live listing.",images:[]}:null;
 }};
 let client;
 try{
@@ -47,7 +51,7 @@ const server=createServer(async(req,res)=>{
   if(req.headers.host!=="127.0.0.1:"+port||req.method!=="GET")return send(res,403,"Forbidden");
   const url=new URL(req.url,origin);
   if(url.origin!==origin)return send(res,403,"Forbidden");
-  if(url.pathname===EBAY_SEARCH_PATH){
+  if([EBAY_SEARCH_PATH,EBAY_DETAIL_PATH].includes(url.pathname)){
    if(req.headers["x-grailraven-preview"]!=="1"||(req.headers["sec-fetch-site"]&&req.headers["sec-fetch-site"]!=="same-origin"))return send(res,403,"Forbidden");
    if(inflight)return send(res,429,JSON.stringify({error:"search_busy"}),"application/json");
    inflight=true;
