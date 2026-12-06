@@ -384,3 +384,38 @@ body.app-v2 .ocrbar{background:var(--green)}
   .app-page-hero h1{font-size:clamp(40px,12vw,54px)}
   .app-analyze-grid{grid-template-columns:1fr!important}
 }
+
+/* Private eBay preview only. Do not alter US marketplace or example cards. */
+.gr-ebay-summary{display:flex;flex-wrap:wrap;gap:8px 20px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;font-size:12px;color:#c5cbd1}
+.v2-card.gr-ebay-card{grid-template-columns:136px minmax(0,1fr) 128px;align-items:start;gap:14px;padding:12px}
+.gr-ebay-card .gr-ebay-photo{min-height:0;height:136px;display:block;padding:0;background:#111821;border-radius:7px}
+.gr-ebay-photo a{display:block;width:100%;height:100%}
+.gr-ebay-photo img{width:100%;height:100%;display:block;object-fit:contain}
+.gr-ebay-photo .v2-cover-main{height:100%;box-sizing:border-box;display:flex;align-items:center;justify-content:center;font-size:16px;text-align:center}
+.gr-ebay-card .v2-pricecol{grid-column:auto;display:flex;align-items:flex-start;justify-content:flex-start;gap:4px;border-top:0;border-left:1px solid rgba(255,255,255,.09);padding:0 0 0 12px;min-width:0}
+.gr-ebay-card .v2-pricecol .v2-price{font-size:22px;padding:0;border:0;background:none}
+.gr-ebay-card .v2-pricecol p{margin:0;font-size:11px;color:#a7b0b9;overflow-wrap:anywhere}
+.gr-ebay-card .v2-title{font-size:16px;line-height:1.35}
+.gr-ebay-card .v2-meta-line{margin:4px 0;font-size:12px;line-height:1.45}
+.gr-ebay-card .gr-ebay-likely{color:#8ec9a5;border-color:#476c55;background:#14241a;font-weight:700}
+.gr-ebay-evidence{margin:8px 0;color:#c5cbd1;font-size:12px;line-height:1.5}
+.gr-ebay-evidence summary{cursor:pointer;text-decoration:underline;text-underline-offset:3px;margin-bottom:5px}
+.gr-ebay-evidence-list{padding-left:19px;margin:4px 0 8px}
+.gr-ebay-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin-top:9px;font-size:12px}
+.gr-ebay-actions a{font-weight:650;text-decoration:underline}
+.gr-ebay-inspect button{min-height:32px;padding:6px 10px;font-size:11px}
+.gr-ebay-inspect p{margin:4px 0;color:#a7b0b9;font-size:11px}
+.gr-ebay-inspect p:empty{display:none}
+.gr-ebay-detail{margin-top:10px;padding:10px 0 0;border-top:1px solid var(--line);font-size:12px;line-height:1.5;overflow-wrap:anywhere}
+.gr-ebay-card .v2-provider-attribution{margin:8px 0 0;font-size:11px}
+@media(max-width:900px){
+ .v2-card.gr-ebay-card{grid-template-columns:112px minmax(0,1fr);gap:10px}
+ .gr-ebay-card .gr-ebay-photo{height:112px}
+ .gr-ebay-card .v2-pricecol{grid-column:1/-1;flex-direction:row;flex-wrap:wrap;align-items:baseline;border-left:0;border-top:1px solid rgba(255,255,255,.09);padding:8px 0 0;gap:5px 10px}
+ .gr-ebay-card .v2-pricecol .v2-price{font-size:19px}
+}
+@media(max-width:420px){
+ .v2-card.gr-ebay-card{grid-template-columns:88px minmax(0,1fr);padding:10px;gap:10px}
+ .gr-ebay-card .gr-ebay-photo{height:88px}
+ .gr-ebay-card .v2-title{font-size:14px}
+}
