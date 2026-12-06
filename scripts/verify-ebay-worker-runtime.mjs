@@ -38,7 +38,7 @@ const bundle=await build({entryPoints:["backend/alerts-worker.js"],bundle:true,w
 assert.equal(bundle.outputFiles.length,1);
 const mf=new Miniflare(convertV4MiniflareOptions({
   cf:false,workers:[{name:"grailraven-runtime-fixture",modules:[{type:"ESModule",path:"worker.mjs",contents:bundle.outputFiles[0].text}],
-  compatibilityDate:"2026-09-23",compatibilityFlags:["nodejs_compat"],
+  compatibilityDate:"2026-09-23",compatibilityFlags:["nodejs_compat","fetch_redirect_error"],
   outboundService,d1Databases:["DB"],
   bindings:{EBAY_DELETION_VERIFICATION_TOKEN:token,EBAY_PRODUCTION_CLIENT_ID:"fixture-id",EBAY_PRODUCTION_CLIENT_SECRET:"fixture-secret",MARKETPLACE_PROVIDER:"disabled"}
   }]
