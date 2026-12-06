@@ -11,11 +11,28 @@ import {handleEbaySearch,EBAY_SEARCH_PATH,EBAY_DETAIL_PATH} from "../backend/eba
 const root=fileURLToPath(new URL("../",import.meta.url));
 const directory=resolve(root,"dist/public");
 const live=process.argv.includes("--live");
+const artworkDemo=process.argv.includes("--artwork-demo");
+const approvedArtwork=process.env.CATALOGUE_ARTWORK_ENABLED==="true";
 const port=8789,origin="http://127.0.0.1:"+port;
 const document=JSON.parse(await readFile(resolve(root,"catalogue/base-catalogue.json"),"utf8"));
 const aliases=JSON.parse(await readFile(resolve(root,"catalogue/search-aliases.json"),"utf8"));
-const identityResolver=createCatalogueIdentityResolver(buildCatalogueSearchIndex(document,aliases.aliases||{},aliases.suppressAliases||{}));
-const runtime="window.APP_CONFIG=Object.freeze({accountSyncEnabled:false,catalogueArtworkEnabled:false,apiBase:'',ebayPreviewEnabled:true,ebayPreviewFixture:"+(!live)+"});window.RETRONOMAD_CONFIG=window.APP_CONFIG;";
+const catalogueIndex=buildCatalogueSearchIndex(document,aliases.aliases||{},aliases.suppressAliases||{},{includeArtwork:approvedArtwork});
+const identityResolver=createCatalogueIdentityResolver(catalogueIndex);
+// Original geometric design samples, not publisher artwork or release evidence.
+// Never change the canonical dataset or emit these in a production build.
+const sampleTitles=new Map([["PS1|Final Fantasy VII","#456b79"],["PS1|Silent Hill","#78645a"],["PS1|Metal Gear Solid","#56715b"],["Dreamcast|Shenmue","#8b6a48"],["PS1|Resident Evil 2","#75444e"],["PS1|Castlevania: Symphony of the Night","#65587e"]]);
+const samplePaths=new Map();
+const previewIndex=catalogueIndex.map(game=>{
+ const color=sampleTitles.get(game.platform+"|"+game.title);
+ if(!artworkDemo||!color||game.artwork)return game;
+ const path="/__artwork_demo/"+encodeURIComponent(game.id)+".svg";
+ samplePaths.set(path,color);
+ return {...game,artwork:{kind:"DESIGN_FIXTURE",source:"GrailRaven private design sample",rightsStatus:"APPROVED",assetUrl:path,backdropAllowed:true}};
+});
+function sampleSvg(color){
+ return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 640"><rect width="640" height="640" fill="#10151c"/><circle cx="320" cy="270" r="230" fill="'+color+'"/><path d="M0 490L190 220 345 430 470 185 640 490V640H0Z" fill="#161e27"/><circle cx="320" cy="270" r="188" stroke="#e7dfcf" stroke-opacity=".7" stroke-width="2" fill="none"/><path d="M80 515H560" stroke="#e7dfcf" stroke-opacity=".7"/><text x="320" y="565" text-anchor="middle" font-size="24" font-family="sans-serif" fill="#e7dfcf">DESIGN SAMPLE</text></svg>';
+}
+const runtime="window.APP_CONFIG=Object.freeze({accountSyncEnabled:false,catalogueArtworkEnabled:"+(artworkDemo||approvedArtwork)+",artworkFixture:"+artworkDemo+",apiBase:'',ebayPreviewEnabled:true,ebayPreviewFixture:"+(!live)+"});window.RETRONOMAD_CONFIG=window.APP_CONFIG;";
 const fixtureClient={async search(t,{offset=0}={}){
  const rows=[
   {title:t.game+" "+t.platform+" PAL UK black label CIB",itemPrice:24.99,postageEstimate:3},
@@ -61,6 +78,8 @@ const server=createServer(async(req,res)=>{
     return send(res,result.status,await result.text(),"application/json; charset=utf-8");
    }finally{inflight=false;}
   }
+  if(artworkDemo&&samplePaths.has(url.pathname))return send(res,200,sampleSvg(samplePaths.get(url.pathname)),"image/svg+xml");
+  if((artworkDemo||approvedArtwork)&&url.pathname==="/catalogue-index.js")return send(res,200,"window.BASE_CATALOGUE_INDEX="+JSON.stringify(previewIndex)+";",mime[".js"]);
   if(url.pathname==="/runtime-config.js")return send(res,200,runtime,mime[".js"]);
   if(url.pathname==="/health")return send(res,200,JSON.stringify({preview:true,fixture:!live,catalogueRecords:identityResolver.size}),mime[".json"]);
   if(url.pathname.startsWith("/api/")||url.pathname.startsWith("/internal/"))return send(res,404,"Not available in preview");
