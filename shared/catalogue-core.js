@@ -60,6 +60,9 @@ export function validateCatalogueGame(game) {
     if (!ARTWORK_RIGHTS_STATUS.includes(rightsStatus)) errors.push(`invalid artwork rights status: ${rightsStatus || "(missing)"}`);
     if (!String(game.artwork.source || "").trim()) errors.push("artwork source is required");
     if (!String(game.artwork.assetUrl || "").trim()) errors.push("artwork assetUrl is required");
+    if (game.artwork.backdropAllowed != null && typeof game.artwork.backdropAllowed !== "boolean") errors.push("artwork backdropAllowed must be boolean");
+    if (game.artwork.backdropUrl != null && (typeof game.artwork.backdropUrl !== "string" || !game.artwork.backdropUrl.trim() || game.artwork.backdropAllowed !== true)) errors.push("artwork backdropUrl requires explicit backdrop permission");
+    if (game.artwork.kind === "DESIGN_FIXTURE") errors.push("design fixtures are private preview data, not canonical artwork");
   }
   if (game.externalRefs != null && typeof game.externalRefs !== "object") errors.push("externalRefs must be an object");
   if (!Array.isArray(game.provenance)) errors.push("provenance must be an array");
@@ -111,7 +114,8 @@ export function publicCatalogueArtwork(game, { includeArtwork = false } = {}) {
     sourceRef: artwork.sourceRef == null ? null : String(artwork.sourceRef),
     assetUrl,
     rightsStatus: "APPROVED",
-    attribution: artwork.attribution == null ? null : String(artwork.attribution)
+    attribution: artwork.attribution == null ? null : String(artwork.attribution),
+    ...(artwork.backdropAllowed === true ? {backdropAllowed:true,...(artwork.backdropUrl ? {backdropUrl:artwork.backdropUrl.trim()} : {})} : {})
   };
 }
 
