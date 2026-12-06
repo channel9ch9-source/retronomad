@@ -63,3 +63,14 @@ test("base selection and bounded enrichment remain separate",()=>{
  assert.deepEqual(joinEnrichment(base,[],["Q2"]),[]);
  assert.throws(()=>joinEnrichment(base,meta,["Q2"]),/Unexpected enrichment/);
 });
+
+test("default multilingual labels and aliases are accepted with source language provenance",()=>{
+ assert.match(makeQuery("Dreamcast"),/LANG\(\?label\) = "mul"/);
+ assert.match(makeQuery("Dreamcast"),/NOT EXISTS/);
+ const f=fixture();const entry=row("Q99","Jet Set Radio","Jet Grind Radio");entry.label["xml:lang"]="mul";entry.alias["xml:lang"]="mul";f.Dreamcast.push(entry);
+ const {document,index}=buildCandidate(f,at);
+ const game=document.games.find(g=>g.id==="dreamcast:wd-q99");
+ assert.deepEqual(game.provenance[0].labelLanguages,["mul"]);
+ assert.equal(findCatalogueMatches(index,"Jet Grind Radio","Dreamcast")[0].id,game.id);
+ assert.deepEqual(joinEnrichment([entry],[{game:entry.game,alias:entry.alias}],["Q99"])[0].label,entry.label);
+});
