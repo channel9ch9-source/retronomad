@@ -72,15 +72,22 @@
 
 <div class="v2-demo-banner" id="demoBanner"><strong>EXAMPLE RESULTS:</strong> listings, prices, artwork blocks and result counts below illustrate the matching states while live marketplace discovery is not connected.</div>
 
-<header class="v2-hero" id="search">
+<header class="v2-hero gr-artwork-hero" id="search">
   <div class="v2-hero-art" id="heroArt" aria-hidden="true">
-    <img id="heroArtImage" class="v2-hero-art-image" alt="" decoding="async" hidden>
-    <span id="heroArtTitle">Silent Hill</span>
-    <small id="heroArtFallbackNote">game cover art area</small>
-    <div id="heroArtworkCredit" class="v2-hero-art-credit" hidden></div>
+    <img id="heroBackdropImage" class="gr-hero-backdrop" alt="" decoding="async" hidden>
   </div>
-  <div class="v2-shell v2-hero-inner">
-    <div>
+  <div class="v2-shell v2-hero-inner gr-artwork-layout">
+    <figure class="gr-hero-cover-panel">
+      <div class="gr-hero-cover-frame">
+        <img id="heroArtImage" alt="" decoding="async" hidden>
+        <div class="gr-hero-cover-placeholder">
+          <span id="heroArtTitle">Silent Hill</span>
+          <small id="heroArtFallbackNote">Artwork unavailable</small>
+        </div>
+      </div>
+      <figcaption id="heroArtworkCredit" hidden></figcaption>
+    </figure>
+    <div class="gr-hero-search-content">
       <div class="v2-eyebrow">Collector intelligence · Exact-copy search</div>
       <h1>Find the exact copy.</h1>
       <p>Define the game and physical edition you want. Live US PriceCharting Marketplace candidates are available; UK/PAL searches continue using PALScout release intelligence while further marketplace coverage develops.</p>
@@ -267,6 +274,7 @@
 <script src="runtime-config.js"></script>
 <script src="listing-handoff.js"></script>
 <script src="marketplace-us-public.js"></script>
+<script src="hero-artwork.js"></script>
 <script src="saved-hunts.js"></script>
 <script src="account-sync.js"></script>
 <script>
@@ -295,32 +303,9 @@ function coverageLabel(value){
  if(value==="PALSCOUT_PARTIAL")return "PALScout partial evidence";
  return "Catalogue metadata";
 }
-function approvedCatalogueArtwork(game){
- const art=game?.artwork;
- return catalogueArtworkEnabled&&art?.rightsStatus==="APPROVED"&&String(art.assetUrl||"").trim()?art:null;
-}
+const heroArtwork=window.GrailRavenHeroArtwork.create(document);
 function setHeroArtwork(game,fallbackTitle=""){
- const frame=document.querySelector("#heroArt");
- const image=document.querySelector("#heroArtImage");
- const title=document.querySelector("#heroArtTitle");
- const note=document.querySelector("#heroArtFallbackNote");
- const credit=document.querySelector("#heroArtworkCredit");
- const art=approvedCatalogueArtwork(game);
- const fallback=String(fallbackTitle||game?.title||document.querySelector("#game")?.value||"Silent Hill").trim()||"Silent Hill";
- const restoreFallback=()=>{
-   image.hidden=true;image.removeAttribute("src");image.alt="";
-   title.hidden=false;title.textContent=fallback;
-   note.hidden=false;credit.hidden=true;credit.textContent="";
-   frame.setAttribute("aria-hidden","true");
- };
- if(!art){restoreFallback();return;}
- image.src=art.assetUrl;
- image.alt=game.title+" cover artwork";
- image.hidden=false;title.hidden=true;note.hidden=true;
- credit.textContent=art.attribution?String(art.attribution):"";
- credit.hidden=!art.attribution;
- frame.removeAttribute("aria-hidden");
- image.addEventListener("error",restoreFallback,{once:true});
+ heroArtwork.show(game,fallbackTitle||game?.title||document.querySelector("#game")?.value||"Select a game");
 }
 function matchLabel(row,resolution){
  const reason=row?.reason||resolution?.top?.reason||"";
@@ -643,6 +628,8 @@ const platformButtons=[...document.querySelectorAll(".v2-platform")];
 platformButtons.forEach(button=>button.addEventListener("click",()=>{
  setSelectedPlatform(button.dataset.platform);
  markResultsNeedRefresh();
+ const selectedArtGame=catalogueIndex.find(g=>g.platform===button.dataset.platform&&g.title.toLowerCase()===String(gameInput.value||"").trim().toLowerCase())||null;
+ setHeroArtwork(selectedArtGame,gameInput.value);
  if(gameInput.value.trim().length>=2)scheduleCatalogueSuggestions(gameInput.value);
 }));
 
@@ -763,7 +750,7 @@ document.querySelector("#saveBtn").addEventListener("click",async()=>{
 })();
 syncLegacyFields();
 window.GrailRavenUSMarketplace?.init();
-if(catalogueArtworkEnabled&&!new URLSearchParams(location.search).get("hunt")&&!new URLSearchParams(location.search).get("game")){
+if(!new URLSearchParams(location.search).get("hunt")&&!new URLSearchParams(location.search).get("game")){
  const initial=catalogueIndex.find(g=>g.title==="Silent Hill"&&g.platform==="PS1")||null;
  setHeroArtwork(initial,"Silent Hill");
 }
