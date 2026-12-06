@@ -25,7 +25,7 @@
  }
  async function inspect(row,button,notice){
   const snapshot=active;
-  if(!snapshot||!row.itemId||detailController)return;
+  if(!snapshot||!row.itemId||detailController||controller)return;
   const ctrl=new AbortController();detailController=ctrl;
   button.disabled=true;notice.textContent="Retrieving current listing details…";
   const params=targetParams(snapshot.target);params.set("itemId",row.itemId);
@@ -51,12 +51,31 @@
    button.disabled=false;
   }
  }
+ async function more(button,notice){
+  const snapshot=active;
+  if(!snapshot||controller||detailController||!Number.isInteger(snapshot.data.nextOffset))return;
+  const ctrl=new AbortController();controller=ctrl;button.disabled=true;notice.textContent="Checking more listings…";
+  const params=targetParams(snapshot.target);params.set("offset",String(snapshot.data.nextOffset));
+  try{
+   const response=await fetch(route+"?"+params,{signal:ctrl.signal,cache:"no-store",headers:{accept:"application/json","x-grailraven-preview":"1"}});
+   const data=await response.json().catch(()=>({}));
+   if(ctrl.signal.aborted||active!==snapshot)return;
+   if(!response.ok||!Array.isArray(data.candidates)){notice.textContent=response.status===429?"Preview request limit reached.":"More listings unavailable.";return;}
+   const seen=new Set(snapshot.data.candidates.map(r=>r.itemId).filter(Boolean));
+   for(const row of data.candidates){if(!row.itemId||seen.has(row.itemId))continue;seen.add(row.itemId);snapshot.data.candidates.push(row);}
+   snapshot.data.nextOffset=Number.isInteger(data.nextOffset)&&data.nextOffset>snapshot.data.nextOffset?data.nextOffset:null;
+   render();
+   $("searchStatus").textContent="Additional page checked. Best-match ranking updated.";
+  }catch{if(!ctrl.signal.aborted&&active===snapshot)notice.textContent="Could not retrieve more listings.";}
+  finally{if(controller===ctrl)controller=null;button.disabled=false;}
+ }
  function render(){
   if(!active)return;
   const {data,target}=active;
   const rows=Array.isArray(data.candidates)?data.candidates:[];
   const visible=rows.filter(r=>["LIKELY_MATCH","NEEDS_REVIEW"].includes(r.tier));
   if($("sortResults").selectedIndex===1)visible.sort((a,b)=>(a.itemPrice??Infinity)-(b.itemPrice??Infinity));
+  else visible.sort((a,b)=>(a.tier==="LIKELY_MATCH"?0:1)-(b.tier==="LIKELY_MATCH"?0:1)||(b.rank||0)-(a.rank||0));
   const output=$("liveResults");output.replaceChildren();hideExamples();
   $("resultsHeading").textContent=visible.length+" "+(fixture()?"simulated":"eBay UK")+" candidates for “"+target.game+"”";
   $("resultNote").textContent=(fixture()?"PRIVATE FIXTURE PREVIEW — no live listings. ":"Private eBay UK preview. ")+rows.filter(r=>r.tier==="EXCLUDED").length+" excluded by your filters. Seller evidence only; photos are not independently verified. Item price is not a confirmed delivered total. Results expire after 5 minutes.";
@@ -103,7 +122,12 @@
    if(row.postageEstimate!=null)append(price,"p","","Postage estimate: "+money(row.postageEstimate));
    append(price,"p","","Delivered total unconfirmed");
   }
-  if(!visible.length)append(output,"p","v2-preview-note","No candidates in this search page meet the selected filters. Try broader criteria; other listings may exist.");
+  if(!visible.length)append(output,"p","v2-preview-note","No candidates in the pages checked meet the selected filters. Try broader criteria or check more listings.");
+  if(Number.isInteger(data.nextOffset)){
+   const controls=append(output,"div","v2-desc");
+   const button=append(controls,"button","v2-search-submit","Check more eBay listings");button.type="button";
+   const notice=append(controls,"p","","");notice.setAttribute("role","status");button.addEventListener("click",()=>more(button,notice));
+  }else append(output,"p","v2-preview-note","End of this bounded search. Other listings may exist; refine your search to find more.");
  }
  async function run(target,status){
   stop();hideExamples();$("resultsHeading").textContent="Searching eBay UK…";
