@@ -1,0 +1,39 @@
+// Owner-only live QA. No files written, no raw payloads or credentials printed.
+// Node 20+; obtain credentials locally, never pass them as command-line arguments.
+import {createEbayBrowseClient,searchEbayCandidates} from "../backend/ebay-browse-provider.js";
+const targets=[
+ {game:"Final Fantasy VII",platform:"PS1",releasePreference:"uk-preferred"},
+ {game:"Metal Gear Solid 3: Snake Eater",platform:"PS2",releasePreference:"uk-preferred"},
+ {game:"Shenmue",platform:"Dreamcast",releasePreference:"uk-preferred"}
+];
+let client;
+try {
+ client=createEbayBrowseClient({clientId:process.env.EBAY_PRODUCTION_CLIENT_ID,clientSecret:process.env.EBAY_PRODUCTION_CLIENT_SECRET});
+ delete process.env.EBAY_PRODUCTION_CLIENT_ID;
+ delete process.env.EBAY_PRODUCTION_CLIENT_SECRET;
+ console.log("Private UK Browse QA — live listings; no storage or automatic alerts.");
+ for(const target of targets){
+   // Fetch a small page; enrich the first two available rows without a second search.
+   const result=await client.search(target,{limit:8});
+   const chosen=result.rows.slice(0,2).map(row=>row.externalId);
+   const report=await searchEbayCandidates(target,{
+     client:{search:async()=>result,getItem:id=>client.getItem(id)},limit:8,detailIds:chosen
+   });
+   const counts={MATCH:0,REVIEW:0,FILTERED:0};
+   for(const row of report.rows)counts[row.match.state]++;
+   console.log("\n"+target.platform+" — "+target.game);
+   console.log(JSON.stringify({returned:result.rows.length,evaluated:report.rows.length,...counts,detailRequests:chosen.length}));
+   // Local inspection only. Never export or share seller information or raw listing records.
+   for(const row of report.rows){
+     const c=row.classification;
+     console.log(JSON.stringify({status:row.match.state,title:row.title,url:row.canonicalUrl,game:c.game,platform:c.platform,market:c.marketBucket,edition:c.edition,completeness:c.completeness,reasons:row.match.reasons}));
+   }
+ }
+ console.log("\nQA requests completed. Review listing photos manually before judging accuracy. No MATCH is expected from seller claims alone.");
+}catch(error){
+ console.error("QA failed:",typeof error?.code==="string"&&/^[a-z_]+$/.test(error.code)?error.code:"unexpected_error",Number.isInteger(error?.status)?error.status:"");
+ process.exitCode=1;
+}finally{
+ delete process.env.EBAY_PRODUCTION_CLIENT_ID;
+ delete process.env.EBAY_PRODUCTION_CLIENT_SECRET;
+}
