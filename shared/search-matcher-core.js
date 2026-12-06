@@ -38,6 +38,7 @@ export function createSearchMatcher() {
  }
  function gameCheck(target,c){
   if(!c.game)return{state:"review",reason:"Game identity is not confirmed."};
+  if(norm(c.game)!==norm(target.game)&&norm(c.titleGame)===norm(target.game)&&Array.isArray(c.conflicts)&&c.conflicts.includes("Identifier evidence conflicts with the listing title game."))return{state:"review",reason:"Title matches the target but its identifier points to a different game."};
   return norm(c.game)===norm(target.game)?{state:"ok"}:{state:"filter",reason:"Different game."};
  }
  function platformCheck(target,c){
