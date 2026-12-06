@@ -9,7 +9,8 @@ test("Search provides one visible explicit listing action without automatic prov
  assert.equal((page.match(/id="searchBtn"/g)||[]).length,1);
  assert.match(page,/<button id="searchBtn" class="v2-search-submit" type="button">Search listings<\/button>/);
  assert.doesNotMatch(page,/<button id="searchBtn" class="gr-hidden"/);
- assert.match(page,/addEventListener\("click",runSearch\)/);
+ assert.match(page,/addEventListener\("click",\(\)=>runSearch\(\{liveEbay:true\}\)\)/);
+ assert.match(page,/if\(options\.liveEbay===true\)\{await window\.GrailRavenEbayPreview\.run\(t,status\);\}/);
  assert.match(page,/if\(button\.disabled\)return;/);
  assert.match(page,/button\.disabled=true;[\s\S]*?finally\{\s*button\.disabled=false;/);
  assert.match(page,/id="searchStatus"[^>]*role="status" aria-live="polite"/);
