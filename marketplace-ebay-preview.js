@@ -82,32 +82,43 @@
   else visible.sort((a,b)=>(a.tier==="LIKELY_MATCH"?0:1)-(b.tier==="LIKELY_MATCH"?0:1)||(b.rank||0)-(a.rank||0));
   const output=$("liveResults");output.replaceChildren();hideExamples();
   $("resultsHeading").textContent=visible.length+" "+(fixture()?"simulated":"eBay UK")+" candidates for “"+target.game+"”";
+  const summary=append(output,"div","gr-ebay-summary");
+  const likely=visible.filter(r=>r.tier==="LIKELY_MATCH").length;
+  append(summary,"span","",""+likely+" likely");
+  append(summary,"span","",""+(visible.length-likely)+" need review");
+  append(summary,"span","",""+rows.filter(r=>r.tier==="EXCLUDED").length+" excluded");
   $("resultNote").textContent=(fixture()?"PRIVATE FIXTURE PREVIEW — no live listings. ":"Private eBay UK preview. ")+rows.filter(r=>r.tier==="EXCLUDED").length+" excluded by your filters. Seller evidence only; photos are not independently verified. Item price is not a confirmed delivered total. Results expire after 5 minutes.";
   for(const row of visible){
-   const card=append(output,"article","v2-card"),cover=append(card,"div","v2-cover");
+   const card=append(output,"article","v2-card gr-ebay-card"),cover=append(card,"div","v2-cover gr-ebay-photo");
    const photo=!fixture()&&safeUrl(row.imageUrl,true);
-   if(photo){const img=append(cover,"img");img.src=photo;img.alt="Seller listing photograph";img.loading="lazy";img.referrerPolicy="no-referrer";img.style.cssText="max-width:100%;max-height:165px;object-fit:contain;display:block";}
+   if(photo){const link=append(cover,"a");link.href=photo;link.target="_blank";link.rel="noopener noreferrer";const img=append(link,"img");img.src=photo;img.alt="Seller listing photograph — open full size";img.loading="lazy";img.referrerPolicy="no-referrer";}
    else append(cover,"div","v2-cover-main",target.game.slice(0,24));
    const body=append(card,"div","v2-cardbody"),chips=append(body,"div","v2-chips");
-   append(chips,"span","v2-chip review",row.tier==="LIKELY_MATCH"?"Likely match — seller evidence":"Needs review");
+   append(chips,"span",row.tier==="LIKELY_MATCH"?"v2-chip gr-ebay-likely":"v2-chip review",row.tier==="LIKELY_MATCH"?"Likely match — seller evidence":"Needs review");
    append(body,"h3","v2-title",row.title||"Untitled candidate");
-   append(body,"p","v2-meta-line",[row.edition,row.completeness,row.market,row.condition].filter(Boolean).join(" · "));
+   const marketLabels={UK_EXACT:"UK reference match",UK_SHARED_PAL:"Shared UK/PAL",UK_VISUAL_REQUIRED:"UK claimed; check packaging",PAL_EUROPE:"European PAL",PAL_SHARED:"Shared PAL",UK_COMPATIBLE_EU_ENGLISH:"European English release",NON_UK_EXACT:"Non-UK release"};
+   const contentsLabels={complete:"Complete (claimed)",no_manual:"No manual",disc_only:"Disc only",incomplete:"Incomplete",unknown:"Contents unconfirmed"};
+   append(body,"p","v2-meta-line",[row.edition,contentsLabels[row.completeness]||row.completeness,marketLabels[row.market]||row.market,row.condition].filter(Boolean).join(" · "));
+   const evidenceBox=append(body,"details","gr-ebay-evidence");
+   evidenceBox.open=row.detailLoaded===true;
+   append(evidenceBox,"summary","","Matching evidence and checks");
    if(Array.isArray(row.evidence)&&row.evidence.length){
-    append(body,"strong","","Supporting evidence");const ul=append(body,"ul","v2-desc");row.evidence.forEach(v=>append(ul,"li","",v));
+    append(evidenceBox,"strong","","Supporting evidence");const ul=append(evidenceBox,"ul","gr-ebay-evidence-list");row.evidence.forEach(v=>append(ul,"li","",v));
    }
    if(Array.isArray(row.cautions)&&row.cautions.length){
-    append(body,"strong","","Checks still needed");const ul=append(body,"ul","v2-desc");row.cautions.forEach(v=>append(ul,"li","",v));
+    append(evidenceBox,"strong","","Checks still needed");const ul=append(evidenceBox,"ul","gr-ebay-evidence-list");row.cautions.forEach(v=>append(ul,"li","",v));
    }
+   const actions=append(body,"div","gr-ebay-actions");
    const href=!fixture()&&safeUrl(row.url);
-   if(href){const a=append(body,"a","","View original listing on eBay ↗");a.href=href;a.target="_blank";a.rel="noopener noreferrer";}
+   if(href){const a=append(actions,"a","","View on eBay ↗");a.href=href;a.target="_blank";a.rel="noopener noreferrer";}
    if(row.itemId){
-    const controls=append(body,"div","v2-desc");
+    const controls=append(actions,"div","gr-ebay-inspect");
     const button=append(controls,"button","v2-search-submit",row.detailLoaded?"Refresh listing details":"Inspect listing details");button.type="button";
     const notice=append(controls,"p","","");notice.setAttribute("role","status");
     button.addEventListener("click",()=>inspect(row,button,notice));
    }
    if(row.detailLoaded){
-    const detail=append(body,"section","v2-desc");
+    const detail=append(body,"section","gr-ebay-detail");
     append(detail,"strong","","Fresh listing details — seller supplied");
     if(row.description)append(detail,"p","",row.description);
     const photos=Array.isArray(row.gallery)?row.gallery.filter(v=>!fixture()&&safeUrl(v,true)).slice(0,12):[];
@@ -125,7 +136,7 @@
    const price=append(card,"div","v2-pricecol");append(price,"div","v2-price",money(row.itemPrice));
    append(price,"p","","Item price");
    if(row.postageEstimate!=null)append(price,"p","","Postage estimate: "+money(row.postageEstimate));
-   append(price,"p","","Delivered total unconfirmed");
+   append(price,"p","","Delivery unconfirmed");
   }
   if(!visible.length)append(output,"p","v2-preview-note","No candidates in the pages checked meet the selected filters. Try broader criteria or check more listings.");
   if(Number.isInteger(data.nextOffset)){
