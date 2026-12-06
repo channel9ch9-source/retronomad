@@ -20,13 +20,14 @@ try {
      client:{search:async()=>result,getItem:id=>client.getItem(id)},limit:8,detailIds:chosen
    });
    const counts={MATCH:0,REVIEW:0,FILTERED:0};
-   for(const row of report.rows)counts[row.match.state]++;
+   const tiers={LIKELY_MATCH:0,NEEDS_REVIEW:0,EXCLUDED:0};
+   for(const row of report.rows){counts[row.match.state]++;tiers[row.presentation.tier]++;}
    console.log("\n"+target.platform+" — "+target.game);
-   console.log(JSON.stringify({returned:result.rows.length,evaluated:report.rows.length,...counts,detailRequests:chosen.length}));
+   console.log(JSON.stringify({returned:result.rows.length,evaluated:report.rows.length,...counts,...tiers,detailRequests:chosen.length}));
    // Local inspection only. Never export or share seller information or raw listing records.
    for(const row of report.rows){
      const c=row.classification;
-     console.log(JSON.stringify({status:row.match.state,title:row.title,url:row.canonicalUrl,game:c.game,platform:c.platform,market:c.marketBucket,edition:c.edition,completeness:c.completeness,reasons:row.match.reasons}));
+     console.log(JSON.stringify({status:row.match.state,tier:row.presentation.tier,evidence:row.presentation.evidence,cautions:row.presentation.cautions,title:row.title,url:row.canonicalUrl,game:c.game,platform:c.platform,market:c.marketBucket,edition:c.edition,completeness:c.completeness,reasons:row.match.reasons}));
    }
  }
  console.log("\nQA requests completed. Review listing photos manually before judging accuracy. No MATCH is expected from seller claims alone.");
