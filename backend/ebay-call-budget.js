@@ -4,16 +4,16 @@
 // D1 executes each conditional UPSERT atomically. Fail closed on DB errors.
 export const EBAY_BUDGET_SCHEMA=`
 CREATE TABLE IF NOT EXISTS ebay_api_budget (
- day_utc TEXT NOT NULL,
+ hour_utc INTEGER NOT NULL,
  lane TEXT NOT NULL CHECK(lane IN ('interactive','monitor')),
  used INTEGER NOT NULL CHECK(used >= 0),
- PRIMARY KEY(day_utc,lane)
+ PRIMARY KEY(lane,hour_utc)
 );
 `;
 const RESERVE_SQL=`
-INSERT INTO ebay_api_budget(day_utc,lane,used)
-SELECT ?,?,1 WHERE ? > 0
-ON CONFLICT(day_utc,lane) DO UPDATE SET used=used+1 WHERE used < ?
+INSERT INTO ebay_api_budget(hour_utc,lane,used)
+SELECT ?,?,1 WHERE COALESCE((SELECT SUM(used) FROM ebay_api_budget WHERE lane=? AND hour_utc>=?),0) < ?
+ON CONFLICT(lane,hour_utc) DO UPDATE SET used=used+1
 RETURNING used
 `;
 const VALID_LANES=new Set(["interactive","monitor"]);
@@ -29,16 +29,20 @@ export function createEbayCallBudget(db,{interactiveLimit=3000,monitorLimit=1000
    if(!VALID_LANES.has(lane))return false;
    try{
     const date=now();
-    const day=date.toISOString().slice(0,10),limit=limits[lane];
+    const hour=Math.floor(date.getTime()/3600000),limit=limits[lane];
+    if(!Number.isSafeInteger(hour)||hour<0)return false;
+    // Include 25 hourly buckets, conservatively covering every rolling 24h
+    // window without assuming eBay resets its quota at UTC midnight.
     if(!limit)return false;
-    const row=await db.prepare(RESERVE_SQL).bind(day,lane,limit,limit).first();
+    const row=await db.prepare(RESERVE_SQL).bind(hour,lane,lane,hour-24,limit).first();
     return Number.isInteger(row?.used)&&row.used>0&&row.used<=limit;
    }catch{return false;}
   },
   async prune(){
    try{
-    const cutoff=new Date(now().getTime()-7*86400000).toISOString().slice(0,10);
-    await db.prepare("DELETE FROM ebay_api_budget WHERE day_utc < ?").bind(cutoff).run();return true;
+    const cutoff=Math.floor(now().getTime()/3600000)-7*24;
+    if(!Number.isSafeInteger(cutoff))return false;
+    await db.prepare("DELETE FROM ebay_api_budget WHERE hour_utc < ?").bind(cutoff).run();return true;
    }catch{return false;}
   }
  };
