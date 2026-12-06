@@ -25,7 +25,8 @@ export function describeEbayCandidate(target,row){
  const c=row.classification||{},m=row.match||{},evidence=[],cautions=[];
  if(m.state==="FILTERED")return {tier:"EXCLUDED",label:"Excluded",evidence,cautions:[...(m.reasons||[])],rank:0};
  let rank=0;
- const game=norm(c.game)===norm(target.game)&&norm(c.titleGame)===norm(target.game)&&titleSupportsGame(target,row);
+ const identity=c.catalogueIdentity;
+ const game=norm(c.game)===norm(target.game)&&norm(c.titleGame)===norm(target.game)&&(identity?identity.status==="UNIQUE"&&(!target.catalogueId||identity.id===target.catalogueId):titleSupportsGame(target,row));
  const platformText=[row.title,...(Array.isArray(row.itemSpecifics?.platform)?row.itemSpecifics.platform:[])].join(" ");
  const platformSignal=classifier.detectPlatformSignal(platformText);
  const platform=c.platform===target.platform&&platformSignal.value===target.platform&&platformSignal.confidence!=="Conflict";
@@ -33,6 +34,7 @@ export function describeEbayCandidate(target,row){
  if(game){evidence.push("Listing title names the requested game.");rank+=30;}else cautions.push("Exact game title is not established.");
  if(platform){evidence.push("Listing explicitly names the requested platform.");rank+=15;}else cautions.push("Platform wording is missing or conflicting.");
  if(conflict)cautions.push(...c.conflicts);
+ if(identity?.status==="UNIQUE"&&identity.coverage!=="PALSCOUT_DEEP")cautions.push("Catalogue title recognized; detailed physical-release reference coverage is limited.");
  const pref=target.releasePreference;
  const market=c.marketBucket||"";
  const genericPal=c.regionSignal?.kind==="pal_generic"&&c.compatibility?.state==="review"&&["uk-preferred","pal-compatible"].includes(pref);
