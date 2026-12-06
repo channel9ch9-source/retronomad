@@ -419,3 +419,35 @@ body.app-v2 .ocrbar{background:var(--green)}
  .gr-ebay-card .gr-ebay-photo{height:88px}
  .gr-ebay-card .v2-title{font-size:14px}
 }
+
+/* Search-only selected game art; background is separate from cover and controls. */
+.v2-hero.gr-artwork-hero{overflow:visible;isolation:isolate;z-index:2}
+.gr-artwork-hero .v2-hero-art{overflow:hidden;z-index:-2}
+.gr-artwork-hero .v2-hero-art:before{display:none}
+.gr-artwork-hero .gr-hero-backdrop{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:60% 45%;filter:blur(12px);opacity:.65;transform:scale(1.06)}
+.gr-artwork-hero:after{z-index:-1;background:linear-gradient(90deg,rgba(0,0,0,.86) 0%,rgba(0,0,0,.75) 38%,rgba(0,0,0,.45) 100%),linear-gradient(0deg,rgba(0,0,0,.65),transparent)}
+.gr-artwork-hero .gr-artwork-layout{grid-template-columns:172px minmax(0,1fr);align-items:center;gap:25px;padding-top:35px;padding-bottom:27px}
+.gr-hero-search-content{min-width:0}
+.gr-hero-cover-panel{width:172px;margin:0;min-width:0;text-align:center}
+.gr-hero-cover-frame{position:relative;display:grid;place-items:center;width:100%;height:172px;border:1px solid #41403d;border-radius:9px;background:#0c0c0e;overflow:hidden}
+.gr-hero-cover-frame img{width:100%;height:100%;object-fit:contain;display:block}
+.gr-hero-cover-frame [hidden],.gr-hero-backdrop[hidden],#heroArtworkCredit[hidden]{display:none}
+.gr-hero-cover-placeholder{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:14px}
+.gr-hero-cover-placeholder:has(#heroArtTitle[hidden]){display:none}
+#heroArtTitle{font:600 20px/1.1 Georgia,serif;color:#c3bbae;overflow-wrap:anywhere;max-width:100%}
+#heroArtFallbackNote{font-size:10px;color:#969da4}
+#heroArtworkCredit{color:#bec3c8;font-size:10px;line-height:1.4;margin-top:6px;overflow-wrap:anywhere}
+@media(min-width:1850px){
+ .gr-artwork-hero .gr-artwork-layout{grid-template-columns:minmax(0,1fr)}
+ .gr-hero-cover-panel{position:absolute;right:calc(100% + 23px);width:170px}
+}
+@media(max-width:900px){
+ .gr-artwork-hero .gr-artwork-layout{grid-template-columns:112px minmax(0,1fr);gap:16px}
+ .gr-hero-cover-panel{width:112px}.gr-hero-cover-frame{height:112px}
+ #heroArtTitle{font-size:15px}
+}
+@media(max-width:560px){
+ .gr-artwork-hero .gr-artwork-layout{grid-template-columns:minmax(0,1fr);gap:12px;padding:20px 0}
+ .gr-hero-cover-panel{width:96px}.gr-hero-cover-frame{height:96px}
+ .gr-artwork-hero .gr-hero-backdrop{opacity:.45}
+}
