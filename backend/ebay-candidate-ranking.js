@@ -1,0 +1,87 @@
+// Private eBay search presentation only. No change to the monitor's MATCH gate.
+// A likely match describes agreement with seller claims, not verified authenticity,
+// packaging, condition, or delivered price. Ranking is ordinal, not a probability.
+import {classifierForDiagnostics} from "./search-engine.js";
+
+const classifier=classifierForDiagnostics();
+const norm=s=>String(s||"").toLowerCase().replace(/[’']/g,"").replace(/[^a-z0-9]+/g," ").trim()
+ .replace(/\bviii\b/g,"8").replace(/\bvii\b/g,"7").replace(/\bix\b/g,"9").replace(/\biii\b/g,"3").replace(/\bii\b/g,"2");
+const phrase=(text,part)=>Boolean(norm(part))&&(" "+norm(text)+" ").includes(" "+norm(part)+" ");
+const PAL_MARKETS=new Set(["UK_EXACT","UK_SHARED_PAL","PAL_SHARED","UK_COMPATIBLE_EU_ENGLISH","UK_VISUAL_REQUIRED","PAL_EUROPE","EUROPEAN_ENGLISH_MATERIALS"]);
+const CLAIM_ONLY=new Set(["The seller's physical copy has not been independently verified.","Physical copy evidence is not independently verified."]);
+const PAL_REVIEW=new Set(["PAL/UK hardware compatibility is not confirmed.","Exact release market is not confirmed.","PAL-family release is not confirmed."]);
+const UK_VISUAL="UK package/release still requires visual confirmation.";
+const KNOWN_EDITION=new Set(["original","original / black label","platinum","budget","budget / reissue","greatest hits","essentials","director's cut","special / limited edition"]);
+const KNOWN_CONTENTS=new Set(["complete","no_manual","disc_only"]);
+const TIER_ORDER={LIKELY_MATCH:0,NEEDS_REVIEW:1,EXCLUDED:2};
+
+function titleSupportsGame(target,row){
+ const game=norm(target.game);
+ if(phrase(row.title,target.game))return true;
+ // Only explicit aliases already in the reference catalogue, not fuzzy matching.
+ return Object.entries(classifier.aliases()).some(([alias,title])=>norm(title)===game&&phrase(row.title,alias));
+}
+export function describeEbayCandidate(target,row){
+ const c=row.classification||{},m=row.match||{},evidence=[],cautions=[];
+ if(m.state==="FILTERED")return {tier:"EXCLUDED",label:"Excluded",evidence,cautions:[...(m.reasons||[])],rank:0};
+ let rank=0;
+ const game=norm(c.game)===norm(target.game)&&norm(c.titleGame)===norm(target.game)&&titleSupportsGame(target,row);
+ const platformText=[row.title,...(Array.isArray(row.itemSpecifics?.platform)?row.itemSpecifics.platform:[])].join(" ");
+ const platformSignal=classifier.detectPlatformSignal(platformText);
+ const platform=c.platform===target.platform&&platformSignal.value===target.platform&&platformSignal.confidence!=="Conflict";
+ const conflict=Array.isArray(c.conflicts)&&c.conflicts.length>0;
+ if(game){evidence.push("Listing title names the requested game.");rank+=30;}else cautions.push("Exact game title is not established.");
+ if(platform){evidence.push("Listing explicitly names the requested platform.");rank+=15;}else cautions.push("Platform wording is missing or conflicting.");
+ if(conflict)cautions.push(...c.conflicts);
+ const pref=target.releasePreference;
+ const market=c.marketBucket||"";
+ const genericPal=c.regionSignal?.kind==="pal_generic"&&c.compatibility?.state==="review"&&["uk-preferred","pal-compatible"].includes(pref);
+ const marketPal=PAL_MARKETS.has(market)&&c.compatibility?.state==="compatible";
+ const pal=genericPal||marketPal;
+ if(pal){
+  if(marketPal&&c.identifier){evidence.push("Seller-supplied identifier matches a reference release.");rank+=25;}
+  else if(marketPal){evidence.push("Seller wording indicates a European PAL release.");rank+=15;}
+  else {evidence.push("Seller describes the copy as PAL; country is not established.");rank+=8;}
+ }else cautions.push("Required region or compatibility is not established.");
+ if(pref==="uk-preferred"){
+  if(market==="UK_EXACT")rank+=10;
+  else if(market==="UK_SHARED_PAL")rank+=6;
+  else if(market==="UK_VISUAL_REQUIRED")rank+=3;
+ }
+ const edition=String(c.edition||"").toLowerCase();
+ const editionKnown=KNOWN_EDITION.has(edition);
+ if(editionKnown){evidence.push("Edition evidence: "+c.edition+".");rank+=10;}
+ else if(target.editionPreference!=="any")cautions.push("Edition remains unclear.");
+ const contentsKnown=KNOWN_CONTENTS.has(c.completeness);
+ if(contentsKnown){
+  evidence.push("Seller-described contents: "+({complete:"complete",no_manual:"manual missing",disc_only:"disc only"}[c.completeness])+".");
+  rank+=c.completeness==="complete"?10:5;
+ }else if(target.completeness!=="any"||c.completeness==="incomplete")cautions.push("Contents are incomplete or unclear.");
+ if(c.majorDamage===true)cautions.push("Condition evidence indicates damage.");
+ if(c.isBundle===true)cautions.push("Multiple games are indicated.");
+ if(c.isPromo===true||c.itemType!=="GAME"||c.missingGameDisc===true)cautions.push("Listing may not contain the requested usable retail copy.");
+ // Retain all existing target checks. Only relax the mandatory evidence caveat,
+ // and provisional region wording when the user's region preference permits it.
+ const softReasons=new Set(CLAIM_ONLY);
+ if(genericPal)for(const reason of PAL_REVIEW)softReasons.add(reason);
+ if(market==="UK_VISUAL_REQUIRED"&&marketPal&&["uk-preferred","pal-compatible","europe-pal"].includes(pref))softReasons.add(UK_VISUAL);
+ for(const reason of m.reasons||[])if(!softReasons.has(reason)&&!cautions.includes(reason))cautions.push(reason);
+ // Never treat unknown match state as a likely match.
+ const likely=m.state==="REVIEW"&&game&&platform&&pal&&!conflict&&cautions.length===0;
+ if(likely&&market==="UK_VISUAL_REQUIRED")cautions.push("Exact UK package still needs visual confirmation.");
+ if(likely&&genericPal)cautions.push("Generic PAL wording is not independent proof of hardware compatibility.");
+ cautions.push("Physical copy and seller claims are not independently verified.");
+ if(row.deliveredGbp==null)cautions.push("Delivered price is unconfirmed.");
+ return {tier:likely?"LIKELY_MATCH":"NEEDS_REVIEW",label:likely?"Likely match — seller evidence":"Needs review",evidence,cautions:[...new Set(cautions)],rank};
+}
+export function rankEbayCandidates(target,rows){
+ return rows.map(row=>({...row,presentation:describeEbayCandidate(target,row)})).sort((a,b)=>{
+  const tier=TIER_ORDER[a.presentation.tier]-TIER_ORDER[b.presentation.tier];
+  if(tier)return tier;
+  const strength=b.presentation.rank-a.presentation.rank;
+  if(strength)return strength;
+  // Preserve original provider order for ties; never compare unknown delivery
+  // costs as zero or claim that a lower price is a better physical copy.
+  return 0;
+ });
+}
