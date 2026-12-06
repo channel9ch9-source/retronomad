@@ -1,0 +1,26 @@
+# eBay marketplace account deletion — initial compliance listener
+
+## Scope
+
+Owner has created both Sandbox and Production keysets as an individual. Production remains disabled pending account-deletion compliance. No exemption requested. This branch starts from main, not the unrelated draft Wikidata PR #11. Do not change the catalogue, IGDB gates, marketplace provider, alert delivery, D1 schema or production deployment as part of this PR.
+
+References: [eBay marketplace account deletion guide](https://developer.ebay.com/develop/guides/buy/marketplace-user-account-deletion), [eBay official Node notification SDK](https://github.com/eBay/event-notification-nodejs-sdk), [Cloudflare crypto support](https://developers.cloudflare.com/workers/runtime-apis/nodejs/crypto/).
+
+## Endpoint and current data boundary
+
+Canonical URL: https://grailraven.com/api/ebay/account-deletion (not live until approved deployment).
+GET challenge: SHA-256 of challenge code + verification token + exact canonical URL; JSON response, no caching.
+POST: bounded input, ECC signature verification using the key from the authenticated eBay production Notification API, limited in-memory public key cache for one hour and application token cache until expiry. Invalid signatures rejected; upstream verification failures return 503, never acknowledge unverified notices. The trusted key digest is used (SHA1/SHA256; SHA1 default follows official Node SDK). A real eBay notification test is still needed to confirm interoperability. No notification payload or personal identifiers persisted or logged by the listener.
+
+The existing Worker has no active eBay API adapter or linked eBay identities, and marketplace monitoring is disabled. The existing D1 hunt_matches and notification_queue tables are checked for eBay sources before acknowledging a valid deletion notice. The handler returns 503 if provider monitoring is enabled, either table has eBay records, or the check fails. It does not delete unrelated GrailRaven user accounts or blindly erase other providers' listings. This is a zero-eBay-user-data implementation, NOT a general-purpose deletion engine. Before activating any eBay API inventory retention, caches, seller data, account linkage, history or notifications: implement targeted deletion across all stores, logs and backups as appropriate, review retention and prevent reintroduction. Confirm production has no eBay API user data and review other storage/logging before registering. Keep eBay search and monitoring disabled until separate approvals and privacy review.
+
+## Configuration (owner only, after CI and deployment review)
+
+Use Cloudflare Worker retronomad-app secrets (Settings > Variables and Secrets; never plaintext variables, GitHub files, chat or screenshots):
+- EBAY_DELETION_VERIFICATION_TOKEN — privately generated 32–80 chars matching [A-Za-z0-9_-]; e.g. generate 32 random bytes as 64 hex chars in a local password manager or PowerShell.
+- EBAY_PRODUCTION_CLIENT_ID — production App ID.
+- EBAY_PRODUCTION_CLIENT_SECRET — production Cert ID.
+
+Production OAuth is expected to be disabled until eBay validates the GET challenge; the GET does not require OAuth. POST verification needs active production credentials; don't bypass failed verification. Save the secrets privately, deploy reviewed code using existing controlled deployment workflow, verify the challenge against a locally computed digest without exposing token, and confirm production storage boundary. Do not submit the eBay endpoint until ready to receive real notifications. In eBay Alerts & Notifications, select Marketplace Account Deletion, exemption off, contact@grailraven.com for failure notices, exact URL above and matching token. Save; then send test notification and confirm verified POST and compliance status. If test fails, diagnose without disabling validation or disclosing payloads. Production keyset activation is separate from Buy Browse production access.
+
+CI: run existing full app suite plus new six fixture tests with synthetic ECC keypairs/mock eBay API, no secrets/live calls. Worker Node compatibility flag explicitly set in deployment config; no changes to production configuration have been made. Before any merge/deployment, review CI and verify Worker bundle compatibility. No automated production deployment is authorised by this PR.
