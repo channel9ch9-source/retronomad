@@ -107,9 +107,12 @@ export function createEbayBrowseClient({clientId,clientSecret,fetcher=fetch,now=
 }
 // Caller explicitly selects at most three summary IDs for additional evidence.
 // No automatic detail fan-out; no scheduled hunts or public routing yet.
-export async function searchEbayCandidates(target,{client,limit=20,detailIds=[]}={}){
+export async function searchEbayCandidates(target,{client,limit=20,detailIds=[],identityResolver}={}){
   targetInput(target);
   if(!client||!Array.isArray(detailIds)||detailIds.length>3||detailIds.some(x=>!idOk(x)))throw fail("invalid_search_options");
+  const selectedGame=identityResolver?.resolveTarget(target);
+  if(identityResolver&&!selectedGame)throw fail("catalogue_target_unresolved");
+  if(selectedGame)target={...target,game:selectedGame.title,catalogueId:selectedGame.id};
   const result=await client.search(target,{limit});
   const selected=new Set(detailIds);
   const rows=[];
@@ -121,6 +124,6 @@ export async function searchEbayCandidates(target,{client,limit=20,detailIds=[]}
   }
   // The existing engine treats seller claims as unverified; do not allow a
   // marketplace-only candidate to become a verified match or trigger alerts.
-  const evaluated=evaluateNormalizedCandidates(target,rows).map(row=>row.match.state==="MATCH"?{...row,match:{...row.match,state:"REVIEW",reasons:["Physical copy evidence is not independently verified."]}}:row);
+  const evaluated=evaluateNormalizedCandidates(target,rows,{identityResolver}).map(row=>row.match.state==="MATCH"?{...row,match:{...row.match,state:"REVIEW",reasons:["Physical copy evidence is not independently verified."]}}:row);
   return {provider:"ebay",marketplace:"EBAY_GB",total:result.total,rows:rankEbayCandidates(target,evaluated)};
 }
