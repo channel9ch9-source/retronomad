@@ -1,0 +1,35 @@
+name: Validate and generate Wikidata candidate
+on:
+  pull_request:
+    paths:
+      - scripts/import-wikidata-candidate.mjs
+      - scripts/audit-wikidata-candidate.mjs
+      - tests/wikidata-audit.test.mjs
+      - tests/wikidata-candidate.test.mjs
+      - .github/workflows/import-wikidata-candidate.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  candidate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Run importer fixture tests
+        run: node --test tests/wikidata-candidate.test.mjs tests/wikidata-audit.test.mjs
+      - name: Generate isolated live candidate
+        id: candidate
+        run: node scripts/import-wikidata-candidate.mjs
+      - name: Audit independent catalogue
+        run: node scripts/audit-wikidata-candidate.mjs "${{ steps.candidate.outputs.candidate_dir }}"
+      - name: Upload candidate and quality report
+        uses: actions/upload-artifact@v4
+        with:
+          name: wikidata-candidate
+          path: ${{ steps.candidate.outputs.candidate_dir }}/*.json
+          if-no-files-found: error
+          retention-days: 7
