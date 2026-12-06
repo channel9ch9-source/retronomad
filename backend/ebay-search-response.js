@@ -26,7 +26,7 @@ export function parseEbaySearchTarget(url){
 }
 function publicCandidate(row,{detail=false}={}){
  return {
-  itemId:row.externalId||null,title:row.title,url:row.canonicalUrl,imageUrl:row.imageUrl,itemPrice:row.itemPrice,postageEstimate:row.postageEstimate,
+  fetchedAt:new Date().toISOString(),itemId:row.externalId||null,title:row.title,url:row.canonicalUrl,imageUrl:row.imageUrl,itemPrice:row.itemPrice,postageEstimate:row.postageEstimate,
   rank:row.presentation.rank,currency:row.currency,condition:row.conditionText||"",tier:row.presentation.tier,evidence:row.presentation.evidence,cautions:row.presentation.cautions,
   edition:row.classification?.edition||"",completeness:row.classification?.completeness||"",market:row.classification?.marketBucket||"",
   ...(detail?{gallery:(row.images||[]).slice(0,12),description:row.description||""}:{})
