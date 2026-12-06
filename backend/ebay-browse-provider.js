@@ -2,6 +2,7 @@
 // Only fixed production endpoints; no persistence, raw payload logging, or seller identities.
 import {Buffer} from "node:buffer";
 import {evaluateNormalizedCandidates} from "./search-engine.js";
+import {rankEbayCandidates} from "./ebay-candidate-ranking.js";
 
 const ROOT="https://api.ebay.com";
 const PLATFORM={PS1:"PS1",PS2:"PS2",Dreamcast:"Dreamcast"};
@@ -121,5 +122,5 @@ export async function searchEbayCandidates(target,{client,limit=20,detailIds=[]}
   // The existing engine treats seller claims as unverified; do not allow a
   // marketplace-only candidate to become a verified match or trigger alerts.
   const evaluated=evaluateNormalizedCandidates(target,rows).map(row=>row.match.state==="MATCH"?{...row,match:{...row.match,state:"REVIEW",reasons:["Physical copy evidence is not independently verified."]}}:row);
-  return {provider:"ebay",marketplace:"EBAY_GB",total:result.total,rows:evaluated};
+  return {provider:"ebay",marketplace:"EBAY_GB",total:result.total,rows:rankEbayCandidates(target,evaluated)};
 }
