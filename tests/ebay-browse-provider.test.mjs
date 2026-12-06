@@ -123,3 +123,20 @@ test("live QA regression: incomplete Shenmue set and sequel remain distinct",asy
  const sequel=classifyCandidate(t,{title:"Shenmue II Dreamcast PAL"});
  assert.equal(sequel.match.state,"FILTERED");
 });
+
+test("page requests use bounded numeric offsets and never follow a provider next URL",async()=>{
+ const requests=[];
+ const client=createEbayBrowseClient({clientId:"fixture-id",clientSecret:"fixture-secret",fetcher:async(url,init)=>{
+  requests.push(url);
+  if(url.endsWith("/oauth2/token"))return Response.json({access_token:"fixture-token",expires_in:7200});
+  return Response.json({total:100,itemSummaries:[fixture()],next:"https://example.invalid/untrusted"});
+ }});
+ await assert.rejects(client.search(target,{limit:20,offset:19}),{code:"invalid_offset"});
+ await assert.rejects(client.search(target,{limit:20,offset:10000}),{code:"invalid_offset"});
+ assert.equal(requests.length,0);
+ const page=await client.search(target,{limit:20,offset:20});
+ assert.equal(page.hasMore,true);
+ assert.equal(new URL(requests[1]).searchParams.get("offset"),"20");
+ assert.equal(new URL(requests[1]).hostname,"api.ebay.com");
+ assert.equal(requests.length,2);
+});
