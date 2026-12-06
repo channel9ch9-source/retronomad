@@ -3,6 +3,8 @@ on:
   pull_request:
     paths:
       - scripts/import-wikidata-candidate.mjs
+      - scripts/audit-wikidata-candidate.mjs
+      - tests/wikidata-audit.test.mjs
       - tests/wikidata-candidate.test.mjs
       - .github/workflows/import-wikidata-candidate.yml
   workflow_dispatch:
@@ -18,10 +20,12 @@ jobs:
         with:
           node-version: "22"
       - name: Run importer fixture tests
-        run: node --test tests/wikidata-candidate.test.mjs
+        run: node --test tests/wikidata-candidate.test.mjs tests/wikidata-audit.test.mjs
       - name: Generate isolated live candidate
         id: candidate
         run: node scripts/import-wikidata-candidate.mjs
+      - name: Audit independent catalogue
+        run: node scripts/audit-wikidata-candidate.mjs "${{ steps.candidate.outputs.candidate_dir }}"
       - name: Upload candidate and quality report
         uses: actions/upload-artifact@v4
         with:
