@@ -37,6 +37,8 @@ export function createSearchMatcher() {
   return{state:"ok"};
  }
  function gameCheck(target,c){
+  if(c.catalogueIdentity?.status==="AMBIGUOUS")return{state:"review",reason:"Catalogue title identity is ambiguous."};
+  if(target.catalogueId&&c.catalogueIdentity?.status==="UNIQUE"&&c.catalogueIdentity.id!==target.catalogueId)return{state:"filter",reason:"Different catalogue game identity."};
   if(!c.game)return{state:"review",reason:"Game identity is not confirmed."};
   if(norm(c.game)!==norm(target.game)&&norm(c.titleGame)===norm(target.game)&&Array.isArray(c.conflicts)&&c.conflicts.includes("Identifier evidence conflicts with the listing title game."))return{state:"review",reason:"Title matches the target but its identifier points to a different game."};
   return norm(c.game)===norm(target.game)?{state:"ok"}:{state:"filter",reason:"Different game."};
