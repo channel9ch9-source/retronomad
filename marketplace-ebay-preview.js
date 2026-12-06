@@ -59,7 +59,7 @@
   const params=new URLSearchParams();
   for(const k of ["catalogueId","game","platform","releasePreference","editionPreference","completeness","condition","englishRequired","excludeBundles","excludePromo","maxDeliveredGbp"])if(target[k]!=null)params.set(k,String(target[k]));
   try{
-   const response=await fetch(route+"?"+params,{signal:ctrl.signal,cache:"no-store",headers:{accept:"application/json"}});
+   const response=await fetch(route+"?"+params,{signal:ctrl.signal,cache:"no-store",headers:{accept:"application/json","x-grailraven-preview":"1"}});
    const data=await response.json().catch(()=>({}));
    if(ctrl.signal.aborted)return;
    if(!response.ok)throw Object.assign(new Error("unavailable"),{status:response.status});
@@ -74,9 +74,14 @@
  }
  function init(){
   if(!enabled())return;
+  $("regionUs").checked=false;$("regionUs").disabled=true;
   $("maxPrice").value="";$("maxPrice").placeholder="Optional — delivery unconfirmed";
   $("sortResults").options[1].text="Item price: Low to high";$("sortResults").options[2].disabled=true;
   $("sortResults").addEventListener("change",()=>{if(active)render();});
+  $("demoBanner").hidden=true;
+  $("demoResults").style.display="none";
+  $("resultsHeading").textContent="Private eBay preview — choose a game";
+  $("resultNote").textContent=fixture()?"Synthetic test data only.":"Live eBay UK search; results are not independently verified.";
   window.addEventListener("pagehide",stop);
  }
  window.GrailRavenEbayPreview={enabled,init,stop,run};
