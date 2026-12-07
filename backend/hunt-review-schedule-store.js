@@ -29,6 +29,26 @@ const safeId=s=>typeof s==="string"&&/^[A-Za-z0-9_-]{1,100}$/.test(s);
 export function createHuntScheduleStore(db,{now=()=>new Date(),newLeaseId=()=>crypto.randomUUID()}={}){
  if(!db||typeof db.prepare!=="function")throw Error("schedule_database_required");
  return {
+  // Server-internal selection only. Select the oldest due account first,
+  // not an account supplied by a browser. Ignore live leases.
+  async listDueOwners({limit=5}={}){
+   if(!Number.isInteger(limit)||limit<1||limit>10)throw Error("invalid_due_owner_limit");
+   const stamp=now().toISOString();
+   const result=await db.prepare(`
+    SELECT h.owner_id AS ownerId,MIN(CASE WHEN s.hunt_revision=h.client_updated_at THEN s.next_due_at ELSE h.client_updated_at END) AS oldest
+    FROM saved_hunts h
+    JOIN users u ON u.id=h.owner_id
+    JOIN hunt_review_consent c ON c.hunt_id=h.id AND c.owner_id=h.owner_id
+    LEFT JOIN hunt_review_schedule s ON s.hunt_id=h.id AND s.owner_id=h.owner_id
+    WHERE h.status='ACTIVE' AND h.deleted_at IS NULL AND h.alert_requested=1
+      AND c.opted_in=1 AND c.hunt_revision=h.client_updated_at
+      AND (s.lease_until IS NULL OR s.lease_until<=?)
+      AND (s.hunt_revision IS NULL OR s.hunt_revision<>h.client_updated_at OR s.next_due_at<=?)
+    GROUP BY h.owner_id ORDER BY oldest,h.owner_id LIMIT ?
+   `).bind(stamp,stamp,limit).all();
+   if(!Array.isArray(result.results))throw Error("due_owner_list_unavailable");
+   return result.results.map(row=>row.ownerId).filter(safeId);
+  },
   async claimDue(ownerId,{limit=25,leaseMinutes=5}={}){
    if(!safeId(ownerId)||!Number.isInteger(limit)||limit<1||limit>50||!Number.isInteger(leaseMinutes)||leaseMinutes<1||leaseMinutes>10)throw Error("invalid_schedule_claim");
    const time=now(),stamp=time.toISOString(),until=new Date(time.getTime()+leaseMinutes*60000).toISOString(),leaseId=newLeaseId();

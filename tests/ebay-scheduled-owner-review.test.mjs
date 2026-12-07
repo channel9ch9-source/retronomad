@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {DatabaseSync} from "node:sqlite";
 import {readFile} from "node:fs/promises";
-import {runScheduledOwnerReview} from "../backend/ebay-scheduled-owner-review.js";
+import {runScheduledOwnerReview,runScheduledReviewBatch} from "../backend/ebay-scheduled-owner-review.js";
 import {createReviewNoticeStore} from "../backend/hunt-review-notice-store.js";
 import {createCatalogueIdentityResolver} from "../backend/catalogue-identity.js";
 import {evaluateEbayHuntPlan} from "../backend/ebay-hunt-evaluation.js";
@@ -62,4 +62,35 @@ test("withdrawal while reserving quota suppresses upstream search",async()=>{
   identityResolver,client:{search:async()=>{calls++;return {rows:[]};}},reserve:async()=>{active=false;return true;},isEligible:async()=>active
  });
  assert.equal(calls,0);assert.equal(result.requests,0);assert.equal(result.outcomes[0].status,"CONSENT_CHANGED");
+});
+
+test("bounded batch shares game searches across accounts and returns only aggregate counts",async()=>{
+ const f=await fixture();try{
+  let calls=0;
+  const args={identityResolver,client:{search:async query=>{calls++;assert.equal(query.catalogueId,target.catalogueId);assert.equal(query.maxDeliveredGbp,undefined);return {total:1,rows:[listing]};}},now:f.now};
+  assert.equal((await runScheduledReviewBatch(f.db,args)).status,"DISABLED");
+  assert.equal(f.sql.prepare("SELECT COUNT(*) AS n FROM hunt_review_schedule").get().n,0);
+  const result=await runScheduledReviewBatch(f.db,{...args,enabled:true});
+  assert.deepEqual(result,{status:"SCHEDULE_BATCH_EXERCISE",requests:1,claimed:3,evaluated:3});
+  assert.equal(calls,1);assert.ok(!JSON.stringify(result).includes("other-hunt"));
+  assert.equal(f.sql.prepare("SELECT COUNT(*) AS n FROM hunt_review_schedule").get().n,3);
+  assert.equal((await runScheduledReviewBatch(f.db,{...args,enabled:true})).claimed,0);
+  for(const table of ["hunt_matches","notification_queue","monitor_runs","hunt_review_dispatch"])assert.equal(f.sql.prepare("SELECT COUNT(*) AS n FROM "+table).get().n,0);
+ }finally{f.sql.close();}
+});
+test("oldest due account selection and per-account bounds give another account a turn",async()=>{
+ const f=await fixture();try{
+  let calls=0;
+  const args={enabled:true,identityResolver,client:{search:async()=>{calls++;return {rows:[]};}},now:f.now,maxOwners:1,perOwner:1};
+  // Give the other account an earlier eligible revision.
+  const earlier="2026-12-07T19:00:00.000Z";
+  f.sql.prepare("UPDATE saved_hunts SET client_updated_at=? WHERE id='other-hunt'").run(earlier);
+  await f.store.setConsent({huntId:"other-hunt",ownerId:"other",revision:earlier,optedIn:true});
+  assert.equal((await runScheduledReviewBatch(f.db,args)).claimed,1);
+  assert.equal(f.sql.prepare("SELECT owner_id FROM hunt_review_schedule").get().owner_id,"other");
+  assert.equal((await runScheduledReviewBatch(f.db,args)).claimed,1);
+  assert.equal(f.sql.prepare("SELECT COUNT(*) AS n FROM hunt_review_schedule WHERE owner_id='owner'").get().n,1);
+  assert.equal(calls,2);
+  await assert.rejects(runScheduledReviewBatch(f.db,{...args,maxOwners:10,perOwner:10}),/invalid_scheduled_batch/);
+ }finally{f.sql.close();}
 });
