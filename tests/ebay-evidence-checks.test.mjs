@@ -22,3 +22,28 @@ test("item price exceeding ceiling excludes even with unknown delivery",()=>{
  const cheap=check("Final Fantasy VII PS1 PAL UK black label CIB",{currency:"GBP",itemPrice:49},{...target,maxDeliveredGbp:50});
  assert.equal(cheap.match.state,"REVIEW");assert.ok(cheap.match.reasons.some(x=>x.includes("Delivered GBP")));
 });
+
+test("non-game merchandise is excluded from eBay search and inspection",()=>{
+ for(const title of ["Final Fantasy VII game-themed mug PS1","Final Fantasy VII cover art cup PlayStation","Final Fantasy VII PS1 poster","Final Fantasy VII PS1 hoodie"]){
+  const row=check(title);
+  assert.equal(row.match.state,"FILTERED");
+  assert.equal(row.classification.itemType,"MERCHANDISE");
+  assert.ok(row.match.reasons.some(x=>x.includes("merchandise")));
+ }
+ const gift=check("Final Fantasy VII PS1 PAL complete with free mug");
+ assert.notEqual(gift.classification.itemType,"MERCHANDISE");
+});
+test("numbered Final Fantasy sets respect bundle preference without confusing bonus discs",()=>{
+ const t={...target,excludeBundles:true};
+ for(const title of ["Final Fantasy VII, VIII, IX trilogy set PS1","Final Fantasy 7 8 9 PS1 bundle","Final Fantasy VII / VIII PS1 set","Final Fantasy VII & IX PS1 PAL"]){
+  const row=check(title,{},t);
+  assert.equal(row.match.state,"FILTERED",title);
+  assert.equal(row.classification.isBundle,true,title);
+ }
+ for(const title of ["Final Fantasy VII PS1 complete 3 discs","Final Fantasy VII PS1 PAL with Final Fantasy VIII demo","Final Fantasy VII & VIII demo PS1 PAL CIB"]){
+  assert.equal(check(title,{},t).classification.isBundle,false,title);
+ }
+ const allowed=check("Final Fantasy VII, VIII, IX PS1 trilogy",{}, {...t,excludeBundles:false});
+ assert.equal(allowed.classification.isBundle,true);
+ assert.notEqual(allowed.match.state,"MATCH");
+});
