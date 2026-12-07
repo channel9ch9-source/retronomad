@@ -94,3 +94,15 @@ test("oldest due account selection and per-account bounds give another account a
   await assert.rejects(runScheduledReviewBatch(f.db,{...args,maxOwners:10,perOwner:10}),/invalid_scheduled_batch/);
  }finally{f.sql.close();}
 });
+
+test("recent-listing exercise uses origin time, excludes old, missing and future dates, and never makes alerts eligible",async()=>{
+ const plan=planEbayHuntChecks([{id:"a",status:"ACTIVE",alertRequested:true,target}],{identityResolver});
+ const window={start:"2026-12-07T19:00:00.000Z",end:"2026-12-07T20:00:00.000Z"};
+ const run=async rows=>evaluateEbayHuntPlan(plan,{identityResolver,recentWindow:window,reserve:async()=>true,client:{search:async(q,options)=>{assert.equal(options.newlyListed,true);return {rows};}}});
+ const old=await run([listing,{...listing,itemOriginDate:window.start},{...listing,itemOriginDate:"2026-12-07T20:00:00.001Z"}]);
+ assert.equal(old.outcomes[0].status,"NO_CANDIDATE_IN_PAGE");
+ const fresh=await run([{...listing,itemOriginDate:"2026-12-07T19:59:00.000Z"}]);
+ assert.equal(fresh.outcomes[0].status,"POSSIBLE_COPY");
+ assert.equal(fresh.outcomes[0].notificationEligible,false);
+ assert.ok(!JSON.stringify(fresh).includes("PRIVATE_"));
+});

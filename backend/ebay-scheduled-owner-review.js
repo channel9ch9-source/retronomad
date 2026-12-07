@@ -11,7 +11,9 @@ function validate({identityResolver,client,maxGroups,monitorLimit}){
  !Number.isInteger(maxGroups)||maxGroups<1||maxGroups>3||
  !Number.isInteger(monitorLimit)||monitorLimit<1||monitorLimit>5)throw Error("invalid_scheduled_review");
 }
-async function evaluateClaims(db,store,claims,{identityResolver,client,now,maxGroups,monitorLimit}){
+async function evaluateClaims(db,store,claims,{identityResolver,client,now,maxGroups,monitorLimit,recentOnly=false}){
+ const end=now().getTime();
+ const recentWindow=recentOnly?{start:new Date(end-3600000).toISOString(),end:new Date(end).toISOString()}:null;
  const budget=createEbayCallBudget(db,{interactiveLimit:30,monitorLimit,now});
  const byId=new Map();
  for(const {ownerId,claim} of claims){
@@ -24,7 +26,7 @@ async function evaluateClaims(db,store,claims,{identityResolver,client,now,maxGr
   if(hunt)hunts.push(hunt);
  }
  const plan=planEbayHuntChecks(hunts,{identityResolver,now:now(),maxGroups,maxHunts:Math.max(1,byId.size)});
- const result=await evaluateEbayHuntPlan(plan,{identityResolver,client,reserve:lane=>budget.reserve(lane),isEligible});
+ const result=await evaluateEbayHuntPlan(plan,{identityResolver,client,reserve:lane=>budget.reserve(lane),isEligible,recentWindow});
  const byOutcome=new Map(result.outcomes.map(row=>[row.huntId,row]));
  const outcomes=[];
  // Advance only an exact still-valid lease. Deferred/unplanned cases retry
@@ -50,10 +52,10 @@ export async function runScheduledOwnerReview(db,ownerId,{enabled=false,identity
 // Trusted internal batch only. Bounded owner discovery + per-owner leases.
 // Share catalogue game/platform requests, NOT individual target preferences.
 // Return only aggregate counts, never cross-account hunt or user identifiers.
-export async function runScheduledReviewBatch(db,{enabled=false,identityResolver,client,now=()=>new Date(),maxOwners=5,perOwner=5,maxGroups=3,monitorLimit=5}={}){
+export async function runScheduledReviewBatch(db,{enabled=false,identityResolver,client,now=()=>new Date(),maxOwners=5,perOwner=5,maxGroups=3,monitorLimit=5,recentOnly=false}={}){
  if(enabled!==true)return {status:"DISABLED",requests:0,claimed:0,evaluated:0};
  validate({identityResolver,client,maxGroups,monitorLimit});
- if(!Number.isInteger(maxOwners)||maxOwners<1||maxOwners>10||!Number.isInteger(perOwner)||perOwner<1||perOwner>10||maxOwners*perOwner>50)throw Error("invalid_scheduled_batch");
+ if(typeof recentOnly!=="boolean"||!Number.isInteger(maxOwners)||maxOwners<1||maxOwners>10||!Number.isInteger(perOwner)||perOwner<1||perOwner>10||maxOwners*perOwner>50)throw Error("invalid_scheduled_batch");
  const store=createHuntScheduleStore(db,{now});
  const owners=await store.listDueOwners({limit:maxOwners});
  const claims=[];
@@ -61,6 +63,6 @@ export async function runScheduledReviewBatch(db,{enabled=false,identityResolver
   const claim=await store.claimDue(ownerId,{limit:perOwner});
   if(claim.hunts.length)claims.push({ownerId,claim});
  }
- const result=await evaluateClaims(db,store,claims,{identityResolver,client,now,maxGroups,monitorLimit});
+ const result=await evaluateClaims(db,store,claims,{identityResolver,client,now,maxGroups,monitorLimit,recentOnly});
  return {status:"SCHEDULE_BATCH_EXERCISE",requests:result.requests,claimed:result.claimed,evaluated:result.outcomes.length};
 }

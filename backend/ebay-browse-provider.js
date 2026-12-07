@@ -44,7 +44,8 @@ export function normalizeEbayItem(item){
     if(ASPECTS.has(name)&&value)itemSpecifics[name]=[...(itemSpecifics[name]||[]),value];
   }
   const images=[...new Set([item.image,...(Array.isArray(item.additionalImages)?item.additionalImages:[])].slice(0,12).map(x=>urlFor(x?.imageUrl,"image")).filter(Boolean))];
-  return {source:"ebay",externalId:item.itemId,canonicalUrl,title,currency:item.price?.currency==="GBP"?"GBP":null,
+  const originDate=typeof item.itemOriginDate==="string"&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/.test(item.itemOriginDate)&&Number.isFinite(Date.parse(item.itemOriginDate))?new Date(item.itemOriginDate).toISOString():null;
+  return {source:"ebay",externalId:item.itemId,canonicalUrl,title,...(originDate?{itemOriginDate:originDate}:{}),currency:item.price?.currency==="GBP"?"GBP":null,
     itemPrice:fixed?itemPrice:null,postage:null,total:null,deliveredGbp:null,
     postageEstimate:postageEstimates.length?Math.min(...postageEstimates):null,
     buyingOptions:fixed?["FIXED_PRICE"]:[],conditionText:plain(item.condition,120),
@@ -85,11 +86,13 @@ export function createEbayBrowseClient({clientId,clientSecret,fetcher=fetch,now=
     catch(error){if(error.status===401)cached=null;throw error;}
   }
   return {
-    async search(target,{limit=20,offset=0}={}){
+    async search(target,{limit=20,offset=0,newlyListed=false}={}){
       const {game,platform}=targetInput(target);
       if(!Number.isInteger(limit)||limit<1||limit>50)throw fail("invalid_limit");
       if(!Number.isInteger(offset)||offset<0||offset%limit!==0||offset+limit>10000)throw fail("invalid_offset");
       const params=new URLSearchParams({q:game+" "+PLATFORM[platform],category_ids:"139973",limit:String(limit)});
+      if(typeof newlyListed!=="boolean")throw fail("invalid_sort");
+      if(newlyListed)params.set("sort","newlyListed");
       if(offset)params.set("offset",String(offset));
       const data=await browse("item_summary/search?"+params);
       if(!Array.isArray(data?.itemSummaries)&&data?.total!==0)throw fail("browse_invalid");

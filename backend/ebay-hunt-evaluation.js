@@ -9,8 +9,10 @@ export async function evaluateEbayHuntBatch(hunts,{enabled=false,identityResolve
  return evaluateEbayHuntPlan(plan,{identityResolver,client,reserve,limit});
 }
 // Only trusted, bounded plans produced by our planner enter this executor.
-export async function evaluateEbayHuntPlan(plan,{identityResolver,client,reserve,limit=20,isEligible=async()=>true}={}){
+export async function evaluateEbayHuntPlan(plan,{identityResolver,client,reserve,limit=20,isEligible=async()=>true,recentWindow=null}={}){
  if(!identityResolver||!Array.isArray(plan?.groups)||plan.groups.length>50||!client||typeof client.search!=="function"||typeof reserve!=="function"||!Number.isInteger(limit)||limit<1||limit>50)throw Error("invalid_monitor_configuration");
+ const window=recentWindow===null?null:[Date.parse(recentWindow?.start),Date.parse(recentWindow?.end)];
+ if(window&&(!window.every(Number.isFinite)||window[1]<=window[0]||window[1]-window[0]>3600000))throw Error("invalid_recent_window");
  const outcomes=[];let requests=0;
  const eligible=async h=>{try{return await isEligible(h.huntId)===true;}catch{return false;}};
  const withheld=h=>({huntId:h.huntId,status:"CONSENT_CHANGED",notificationEligible:false});
@@ -35,11 +37,15 @@ export async function evaluateEbayHuntPlan(plan,{identityResolver,client,reserve
   try{
    // Shared query does not include individual user filters. Keep the result
    // only in this group and run each hunt's actual preferences separately.
-   const result=await client.search(group.query,{limit,offset:0});
+   const result=await client.search(group.query,{limit,offset:0,...(window?{newlyListed:true}:{})});
    if(!Array.isArray(result?.rows)||result.rows.length>limit)throw Error("invalid_provider_result");
+   const checked=window?{...result,rows:result.rows.filter(row=>{
+    const ts=Date.parse(row.itemOriginDate);
+    return typeof row.itemOriginDate==="string"&&Number.isFinite(ts)&&ts>window[0]&&ts<=window[1];
+   })}:result;
    for(const hunt of group.hunts){
     if(!await eligible(hunt)){outcomes.push(withheld(hunt));continue;}
-    const evaluated=await searchEbayCandidates(hunt.target,{client:{search:async()=>result},identityResolver,limit});
+    const evaluated=await searchEbayCandidates(hunt.target,{client:{search:async()=>checked},identityResolver,limit});
     const likely=evaluated.rows.some(r=>r.presentation.tier==="LIKELY_MATCH");
     const uncertain=evaluated.rows.some(r=>r.presentation.tier==="NEEDS_REVIEW");
     // Existing alerts promise verified exact matches. Seller-supported
