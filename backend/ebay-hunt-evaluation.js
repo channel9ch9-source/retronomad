@@ -25,6 +25,12 @@ export async function evaluateEbayHuntPlan(plan,{identityResolver,client,reserve
    outcomes.push(...group.hunts.map(h=>({huntId:h.huntId,status:"DEFERRED_BUDGET",notificationEligible:false})));
    continue;
   }
+  // Quota reservation is asynchronous: consent/lease may have changed
+  // since the first check. A reserved slot is conservatively not refunded.
+  const afterReserve=[];
+  for(const h of group.hunts){if(await eligible(h))afterReserve.push(h);else outcomes.push(withheld(h));}
+  group.hunts=afterReserve;
+  if(!group.hunts.length)continue;
   requests++;
   try{
    // Shared query does not include individual user filters. Keep the result

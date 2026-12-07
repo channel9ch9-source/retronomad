@@ -15,6 +15,12 @@ CREATE TABLE IF NOT EXISTS hunt_review_schedule (
 CREATE INDEX IF NOT EXISTS idx_hunt_review_schedule_due ON hunt_review_schedule(owner_id,next_due_at);
 CREATE TRIGGER IF NOT EXISTS invalidate_hunt_review_schedule_on_consent_update
 AFTER UPDATE ON hunt_review_consent
+WHEN OLD.opted_in<>NEW.opted_in OR OLD.hunt_revision<>NEW.hunt_revision OR OLD.owner_id<>NEW.owner_id
+BEGIN
+ DELETE FROM hunt_review_schedule WHERE hunt_id=OLD.hunt_id AND owner_id=OLD.owner_id;
+END;
+CREATE TRIGGER IF NOT EXISTS invalidate_hunt_review_schedule_on_consent_delete
+AFTER DELETE ON hunt_review_consent
 BEGIN
  DELETE FROM hunt_review_schedule WHERE hunt_id=OLD.hunt_id AND owner_id=OLD.owner_id;
 END;

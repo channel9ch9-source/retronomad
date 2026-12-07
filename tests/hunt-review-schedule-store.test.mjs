@@ -90,3 +90,20 @@ test("lease-bound target reads reject foreign owners, wrong leases, expiry and c
   assert.equal(f.sqlite.prepare("SELECT COUNT(*) AS n FROM hunt_review_schedule WHERE owner_id='owner'").get().n,0);
  }finally{f.sqlite.close();}
 });
+
+test("unchanged consent saves preserve leases and completed due times; deletion invalidates",async()=>{
+ const f=await fixture();
+ try{
+  const first=await f.store.claimDue("owner");
+  const args={ownerId:"owner",huntId:"a",revision:stamp,leaseId:first.leaseId};
+  await f.consent.setConsent({huntId:"a",ownerId:"owner",revision:stamp,optedIn:true});
+  assert.ok(await f.store.loadClaimedHunt(args));
+  assert.equal(await f.store.complete(args),true);
+  await f.consent.setConsent({huntId:"a",ownerId:"owner",revision:stamp,optedIn:true});
+  assert.equal((await f.store.claimDue("owner")).hunts.length,0);
+  f.sqlite.exec("DELETE FROM hunt_review_consent WHERE hunt_id='b'");
+  await f.consent.setConsent({huntId:"b",ownerId:"owner",revision:stamp,optedIn:true});
+  assert.equal(await f.store.loadClaimedHunt({...args,huntId:"b"}),null);
+  assert.deepEqual((await f.store.claimDue("owner")).hunts,[{huntId:"b",revision:stamp}]);
+ }finally{f.sqlite.close();}
+});
