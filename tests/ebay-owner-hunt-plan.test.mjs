@@ -27,6 +27,8 @@ test("migration matches consent schema and owner plan excludes legacy, paused, s
   assert.equal(result.moreDue,false);
   assert.equal(result.plan.groups.length,1);
   assert.deepEqual(result.plan.groups[0].hunts.map(h=>h.huntId),["a","b"]);
+  const manual=await loadOwnerHuntPlan(db,"owner",{identityResolver,now,manual:true});
+  assert.deepEqual(manual.plan.groups[0].hunts.map(h=>h.huntId),["a","b","future"]);
   const bounded=await loadOwnerHuntPlan(db,"owner",{identityResolver,now,limit:1});
   assert.equal(bounded.moreDue,true);
   assert.equal(bounded.plan.groups[0].hunts.length,1);
