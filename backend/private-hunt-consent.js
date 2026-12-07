@@ -1,5 +1,6 @@
-// Owner-only development consent and explicitly requested dry-run API. Never sends email.
+// Owner-only consent, dry-run and separately enabled synthetic email test. No scheduled delivery.
 import {normalizeEmail,validEmail} from "./auth-core.js";
+import {deliverHuntReviewNotice} from "./ebay-hunt-email.js";
 import {createReviewNoticeStore} from "./hunt-review-notice-store.js";
 import {runOwnerHuntDryRun} from "./ebay-owner-hunt-dry-run.js";
 import {loadPrivateCatalogue} from "./ebay-private-worker.js";
@@ -12,7 +13,7 @@ async function readInput(request){
  try{for(;;){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>4096)throw Error("body_limit");text+=decoder.decode(value,{stream:true});}
  return JSON.parse(text+decoder.decode());}finally{await reader.cancel().catch(()=>{});}
 }
-export async function handlePrivateHuntConsent(request,env,{loadSession,storeFactory=createReviewNoticeStore,loadCatalogue=loadPrivateCatalogue,clientFactory=createEbayBrowseClient,runDryRun=runOwnerHuntDryRun}={}){
+export async function handlePrivateHuntConsent(request,env,{loadSession,storeFactory=createReviewNoticeStore,loadCatalogue=loadPrivateCatalogue,clientFactory=createEbayBrowseClient,runDryRun=runOwnerHuntDryRun,deliver=deliverHuntReviewNotice}={}){
  const owner=normalizeEmail(env.EBAY_PRIVATE_OWNER_EMAIL),domain=String(env.PUBLIC_BRAND_DOMAIN||"");
  const url=new URL(request.url),origin="https://"+domain;
  if(env.HUNT_REVIEW_PRIVATE_ENABLED!=="true"||!validEmail(owner)||!/^[a-z0-9.-]+\.[a-z]{2,}$/i.test(domain)||!env.DB||typeof loadSession!=="function"||
@@ -26,10 +27,11 @@ export async function handlePrivateHuntConsent(request,env,{loadSession,storeFac
   let input;try{input=await readInput(request);}catch{return response({error:"invalid_request"},400);}
   if(!input||typeof input!=="object"||Array.isArray(input)||Object.keys(input).some(k=>!["action","huntId","revision","optedIn"].includes(k)))return response({error:"invalid_request"},400);
   const dryRunAvailable=env.HUNT_REVIEW_DRY_RUN_ENABLED==="true"&&Boolean(env.EBAY_PRODUCTION_CLIENT_ID&&env.EBAY_PRODUCTION_CLIENT_SECRET&&env.ASSETS);
+  const emailTestAvailable=env.HUNT_REVIEW_EMAIL_TEST_ENABLED==="true"&&Boolean(env.RESEND_API_KEY&&env.AUTH_EMAIL_FROM)&&env.NOTIFICATION_PROVIDER==="disabled";
   const store=storeFactory(env.DB);
   if(input.action==="capability"&&Object.keys(input).length===1){
    await env.DB.prepare("SELECT opted_in FROM hunt_review_consent LIMIT 1").first();
-   return response({available:true,monitoringEnabled:false,deliveryEnabled:false,dryRunAvailable});
+   return response({available:true,monitoringEnabled:false,deliveryEnabled:false,dryRunAvailable,...(emailTestAvailable?{emailTestAvailable:true}:{})});
   }
   if(input.action==="dry-run"&&Object.keys(input).length===1){
    if(!dryRunAvailable)return response({error:"not_found"},404);
@@ -42,6 +44,20 @@ export async function handlePrivateHuntConsent(request,env,{loadSession,storeFac
    return response(result);
   }
   if(typeof input.huntId!=="string"||!/^[A-Za-z0-9_-]{1,100}$/.test(input.huntId))return response({error:"invalid_request"},400);
+  if(input.action==="test-email"&&Object.keys(input).length===3&&typeof input.revision==="string"&&input.revision.length<=100){
+   if(!emailTestAvailable)return response({error:"not_found"},404);
+   const notice={id:crypto.randomUUID(),huntId:input.huntId,ownerId:session.userId,huntRevision:input.revision,kind:"OWNER_SYNTHETIC_TEST",notificationEligible:true,createdAt:new Date().toISOString()};
+   // Derive recipient exclusively from the authenticated owner and current DB
+   // consent. Recheck session each time the sender checks consent.
+   const result=await deliver(notice,{enabled:true,allowSyntheticTest:true,apiKey:env.RESEND_API_KEY,from:env.AUTH_EMAIL_FROM,loadConsent:async(huntId,ownerId)=>{
+    const current=await loadSession(request,env);
+    if(!current||current.userId!==session.userId||normalizeEmail(current.emailNorm)!==owner)return null;
+    const consent=await store.loadConsent(huntId,ownerId);
+    return consent&&normalizeEmail(consent.email)===owner?consent:null;
+   },claimSend:args=>store.claimSend(args)});
+   // Never return provider IDs, address, secret or upstream response.
+   return response({status:["ACCEPTED","BLOCKED","DELIVERY_UNCONFIRMED"].includes(result?.status)?result.status:"DELIVERY_UNCONFIRMED"});
+  }
   if(input.action==="read"&&Object.keys(input).length===2){
    const state=await store.getConsentState(input.huntId,session.userId);
    return state?response(state):response({error:"hunt_unavailable"},404);
