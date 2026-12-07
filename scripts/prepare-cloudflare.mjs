@@ -62,6 +62,7 @@ const vars={
   // Private eBay preview requires a separately authorised release decision.
   EBAY_PRIVATE_SEARCH_ENABLED:"false",
   HUNT_REVIEW_PRIVATE_ENABLED:"false",
+  HUNT_REVIEW_DRY_RUN_ENABLED:"false",
   // Independent from PALScout scheduled hunts. Explicit user opt-in to a limited
   // public REVIEW-only US inventory source; requires a separate Worker secret.
   PRICECHARTING_PUBLIC_ENABLED:"true",
