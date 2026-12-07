@@ -72,7 +72,7 @@ function esc(s){return String(s||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&l
 function fmtDate(v){if(!v)return"Never";try{return new Date(v).toLocaleString();}catch(e){return v;}}
 // Private development controls. Consent is separate from legacy alert
 // preferences and does not enable a scheduler or email delivery.
-let privateReviewAvailable=false,privateEmailTestAvailable=false;
+let privateReviewAvailable=false,privateEmailTestAvailable=false,privateRecurringAvailable=false,privateRecurringMonitoring=false,privateRecurringDelivery=false;
 async function reviewConsentRequest(body){
  const result=await fetch("/api/private/hunts/review-consent",{method:"POST",credentials:"same-origin",cache:"no-store",headers:{"content-type":"application/json","x-grailraven-preview":"1"},body:JSON.stringify(body),signal:AbortSignal.timeout(body.action==="dry-run"?75000:body.action==="test-email"?20000:8000)});
  if(!result.ok)throw Error("Review settings unavailable. Sync your hunt and try again.");
@@ -82,7 +82,7 @@ async function initPrivateReview(){
  if(location.protocol!=="https:"||new URLSearchParams(location.search).get("privatePreview")!=="1"||!RetroNomadAccount.state().enabled)return;
  try{
   const capability=await reviewConsentRequest({action:"capability"});
-  if(capability.available===true&&capability.monitoringEnabled===false&&capability.deliveryEnabled===false){privateReviewAvailable=true;privateEmailTestAvailable=capability.emailTestAvailable===true;render();if(capability.dryRunAvailable===true)addPrivateDryRunPanel();}
+  if(capability.available===true&&capability.monitoringEnabled===false&&capability.deliveryEnabled===false){privateReviewAvailable=true;privateEmailTestAvailable=capability.emailTestAvailable===true;privateRecurringAvailable=capability.recurringTrialAvailable===true;privateRecurringMonitoring=capability.recurringMonitoringConfigured===true;privateRecurringDelivery=capability.recurringDeliveryConfigured===true;render();if(capability.dryRunAvailable===true)addPrivateDryRunPanel();}
  }catch{}
 }
 function addPrivateDryRunPanel(){
@@ -118,7 +118,7 @@ function addPrivateReviewControls(el,h){
  if(!privateReviewAvailable)return;
  const section=document.createElement("div");section.className="box";section.style.margin="12px";
  const heading=document.createElement("b");heading.textContent="Private possible-copy alert test";
- const note=document.createElement("p");note.className="meta";note.textContent="Optional email about a possible copy, not a verified match. No automatic checks or emails are running. Future test notices are limited to one per account per day.";
+ const note=document.createElement("p");note.className="meta";note.textContent=privateRecurringAvailable?"Owner-only possible-copy trial. Monitoring configured: "+(privateRecurringMonitoring?"yes":"no")+". Email configured: "+(privateRecurringDelivery?"yes":"no")+". A separate, expiring opt-in is required.":"Optional email about a possible copy, not a verified match. No automatic checks or emails are running. Future test notices are limited to one per account per day.";
  const state=document.createElement("div");state.className="meta";state.setAttribute("role","status");
  const open=document.createElement("button");open.type="button";open.className="btn small";open.textContent="Review alert settings";
  const actions=document.createElement("div");actions.className="huntbuttons";
@@ -126,7 +126,7 @@ function addPrivateReviewControls(el,h){
   for(const button of actions.querySelectorAll("button"))button.disabled=true;
   try{
    const result=await reviewConsentRequest({action:"set",huntId:h.id,revision:h.updatedAt,optedIn});
-   state.textContent=result.optedIn?"Test consent saved — delivery remains disabled.":"Consent withdrawn.";
+   state.textContent=result.optedIn?(privateRecurringAvailable?"Preview consent saved. Recurring consent is separate.":"Test consent saved — delivery remains disabled."):"Consent withdrawn.";
    show(result);
   }catch(e){state.textContent=e.message;actions.replaceChildren();}
  };
@@ -156,11 +156,40 @@ function addPrivateReviewControls(el,h){
   open.disabled=true;actions.replaceChildren();state.textContent="Checking saved settings…";
   try{
    const result=await reviewConsentRequest({action:"read",huntId:h.id});
-   state.textContent=result.optedIn?"Test consent saved — delivery remains disabled.":"Not opted in.";
+   state.textContent=result.optedIn?(privateRecurringAvailable?"Preview consent saved. Recurring consent is separate.":"Test consent saved — delivery remains disabled."):"Not opted in.";
    show(result);
   }catch(e){state.textContent=e.message;}finally{open.disabled=false;}
  });
- section.append(heading,note,open,state,actions);el.appendChild(section);
+ section.append(heading,note,open,state,actions);
+ if(privateRecurringAvailable){
+  const pilot=document.createElement("div");pilot.className="meta";
+  const pilotState=document.createElement("p");pilotState.setAttribute("role","status");
+  const pilotButton=document.createElement("button");pilotButton.type="button";pilotButton.className="btn small";pilotButton.textContent="Review recurring trial consent";
+  const details=document.createElement("div");details.className="huntbuttons";
+  function renderPilot(result){
+   details.replaceChildren();
+   pilotState.textContent=result.optedIn?"Recurring trial consent expires "+fmtDate(result.expiresAt)+".":"Not enrolled in the recurring trial.";
+   const action=document.createElement("button");action.type="button";action.className="btn small";
+   action.textContent=result.hasGrant?"Withdraw or clear recurring consent":"Opt in to 24-hour recurring trial";
+   action.disabled=!result.hasGrant&&(h.status!=="ACTIVE"||!h.alerts.requested||result.revision!==h.updatedAt);
+   action.addEventListener("click",async()=>{
+    const optedIn=!result.hasGrant;
+    if(optedIn&&!confirm("Allow GrailRaven to check recent eBay listings for this hunt automatically during a private trial lasting up to 24 hours, if monitoring is enabled? If email is enabled, you may receive at most one possible-copy review email per account per rolling day. Results are limited, are not verified matches, and may be missed. You can withdraw consent here at any time."))return;
+    action.disabled=true;
+    try{renderPilot(await reviewConsentRequest({action:"recurring-set",huntId:h.id,optedIn,...(optedIn?{revision:h.updatedAt,policyVersion:"possible-copy-review-v1"}:{})}));}
+    catch(e){pilotState.textContent="Recurring consent unavailable. Confirm current preview consent and sync this hunt first.";action.disabled=false;}
+   });
+   details.appendChild(action);
+  }
+  pilotButton.addEventListener("click",async()=>{
+   pilotButton.disabled=true;details.replaceChildren();
+   try{renderPilot(await reviewConsentRequest({action:"recurring-read",huntId:h.id}));}
+   catch(e){pilotState.textContent=e.message;}
+   finally{pilotButton.disabled=false;}
+  });
+  pilot.append(pilotButton,pilotState,details);section.appendChild(pilot);
+ }
+ el.appendChild(section);
 }
 
 function render(){

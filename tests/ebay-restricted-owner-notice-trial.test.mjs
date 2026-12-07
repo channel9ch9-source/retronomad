@@ -81,3 +81,17 @@ test("withdrawal during lookup blocks scheduled email even if consent is regrant
   assert.equal(f.sql.prepare("SELECT COUNT(*) AS n FROM hunt_review_dispatch").get().n,0);
  }finally{f.sql.close();}
 });
+
+test("expired recurring grants and mismatched designated recipient cannot dispatch",async()=>{
+ const f=await fixture();try{
+  await f.grant();
+  const state=await f.recurring.getState({huntId:"a",ownerId:"owner"});
+  assert.equal(state.optedIn,true);
+  assert.equal((await runRestrictedOwnerNoticeTrial(f.db,"owner",{...f.options,expectedOwnerEmail:"other@example.com"})).requests,0);
+  assert.equal(f.counts().sends,0);
+  f.advance(86400001);
+  assert.equal((await f.recurring.getState({huntId:"a",ownerId:"owner"})).optedIn,false);
+  assert.equal((await runRestrictedOwnerNoticeTrial(f.db,"owner",f.options)).claimed,0);
+  assert.equal(f.counts().sends,0);
+ }finally{f.sql.close();}
+});
