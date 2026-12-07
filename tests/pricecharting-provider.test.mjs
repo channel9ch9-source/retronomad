@@ -5,6 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
+import { fileURLToPath } from "node:url";
 
 const execFileAsync=promisify(execFile);
 const benchmarkScript=new URL("../scripts/pricecharting-benchmark.mjs",import.meta.url);
@@ -172,19 +173,21 @@ test("PriceCharting attribution linkback is deterministic and never contains an 
 async function runBenchmarkFixture(mode){
   const dir=await fs.mkdtemp(path.join(os.tmpdir(),"grailraven-pricecharting-"));
   const out=path.join(dir,mode+".json");
-  await execFileAsync(process.execPath,[
-    benchmarkScript.pathname,
-    "--mode="+mode,
-    "--fixture=true",
-    "--out="+out
-  ],{
-    cwd:new URL("..",import.meta.url).pathname,
-    env:{...process.env,PRICECHARTING_TOKEN:""}
-  });
-  const raw=await fs.readFile(out,"utf8");
-  const report=JSON.parse(raw);
-  await fs.rm(dir,{recursive:true,force:true});
-  return {report,raw};
+  try{
+    await execFileAsync(process.execPath,[
+      fileURLToPath(benchmarkScript),
+      "--mode="+mode,
+      "--fixture=true",
+      "--out="+out
+    ],{
+      cwd:fileURLToPath(new URL("..",import.meta.url)),
+      env:{...process.env,PRICECHARTING_TOKEN:""}
+    });
+    const raw=await fs.readFile(out,"utf8");
+    return {report:JSON.parse(raw),raw};
+  }finally{
+    await fs.rm(dir,{recursive:true,force:true});
+  }
 }
 
 test("offline PriceCharting pricing benchmark covers the pinned 100-game launch population",async()=>{
