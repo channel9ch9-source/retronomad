@@ -43,7 +43,7 @@ export function createHuntScheduleStore(db,{now=()=>new Date(),newLeaseId=()=>cr
     RETURNING hunt_id AS huntId,hunt_revision AS revision
    `).bind(stamp,leaseId,until,ownerId,stamp,stamp,limit,stamp).all();
    if(!Array.isArray(result.results))throw Error("schedule_claim_unavailable");
-   return {leaseId,expiresAt:until,hunts:result.results};
+   return {leaseId,expiresAt:until,hunts:result.results.map(row=>({huntId:row.huntId,revision:row.revision}))};
   },
   async complete({ownerId,huntId,revision,leaseId,delayMinutes=60}={}){
    if(!safeId(ownerId)||!safeId(huntId)||!safeId(leaseId)||typeof revision!=="string"||!revision||
