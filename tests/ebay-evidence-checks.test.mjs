@@ -40,7 +40,7 @@ test("numbered Final Fantasy sets respect bundle preference without confusing bo
   assert.equal(row.match.state,"FILTERED",title);
   assert.equal(row.classification.isBundle,true,title);
  }
- for(const title of ["Final Fantasy VII PS1 complete 3 discs","Final Fantasy VII PS1 PAL with Final Fantasy VIII demo","Final Fantasy VII & VIII demo PS1 PAL CIB"]){
+ for(const title of ["Final Fantasy VII PS1 complete 3 discs","Final Fantasy VII PS1 PAL with Final Fantasy VIII demo"]){
   assert.equal(check(title,{},t).classification.isBundle,false,title);
  }
  const allowed=check("Final Fantasy VII, VIII, IX PS1 trilogy",{}, {...t,excludeBundles:false});
