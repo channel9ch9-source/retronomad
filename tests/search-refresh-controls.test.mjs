@@ -64,3 +64,13 @@ test("markResultsNeedRefresh clears stale visible offers without automatically q
  assert.equal(stops,1);
  assert.equal(clears,1);
 });
+
+test("primary action is directly below the platform pills with responsive grid and accessible status",()=>{
+ const cluster=page.match(/<div class="v2-search-controls">([\s\S]*?)<\/div>\s*<div id="searchStatus"/);
+ assert.ok(cluster,"platform/action cluster must precede the status");
+ assert.match(cluster[1],/<div class="v2-platforms"[^>]*>[\s\S]*?<\/div>\s*<button id="searchBtn"/);
+ assert.match(page,/\.v2-search-controls\{grid-column:2;grid-row:1 \/ span 2/);
+ assert.match(page,/@media\(max-width:900px\)\{\s*\.v2-search-controls\{grid-column:1;grid-row:2/);
+ assert.match(page,/\.v2-search-submit\{width:100%;[^}]*min-height:46px/);
+ assert.match(page,/\.v2-search-submit:focus-visible\{outline:2px solid/);
+});
