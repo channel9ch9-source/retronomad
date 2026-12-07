@@ -9,9 +9,18 @@ import {EBAY_BUDGET_SCHEMA} from "../backend/ebay-call-budget.js";
 const origin="https://grailraven.com",path="/api/private/ebay/search",detailPath="/api/private/ebay/item";
 const target={catalogueId:"ps1:fixture",game:"Example Game",platform:"PS1",releasePreference:"uk-preferred",editionPreference:"any",completeness:"any",condition:"any",englishRequired:false,excludeBundles:true,excludePromo:true};
 const item={itemId:"v1|123456789012|0",itemWebUrl:"https://www.ebay.co.uk/itm/123456789012",title:"Example Game PS1 PAL",price:{currency:"GBP",value:"20.00"},buyingOptions:["FIXED_PRICE"],seller:{username:"PRIVATE_SELLER"},image:{imageUrl:"https://i.ebayimg.com/images/test.jpg"}};
-const calls=[];
+const calls=[],emailCalls=[];
 const outboundService=async request=>{
- const u=new URL(request.url);calls.push(u.origin+u.pathname);
+ const u=new URL(request.url);
+ if(u.origin==="https://api.resend.com"){
+  assert.equal(u.pathname,"/emails");assert.equal(request.method,"POST");
+  assert.equal(request.headers.get("authorization"),"Bearer fixture-resend");
+  const body=await request.json();assert.deepEqual(body.to,["owner@example.com"]);
+  assert.match(body.subject,/TEST notification/);assert.match(body.text,/No marketplace match was detected or claimed/);
+  assert.ok(!JSON.stringify(body).includes(item.itemId));assert.ok(!JSON.stringify(body).includes("PRIVATE_SELLER"));
+  emailCalls.push(body.subject);return Response.json({id:"fixture-email"});
+ }
+ calls.push(u.origin+u.pathname);
  assert.equal(u.origin,"https://api.ebay.com");
  if(u.pathname==="/identity/v1/oauth2/token")return Response.json({access_token:"fixture-token",expires_in:7200});
  assert.equal(request.headers.get("authorization"),"Bearer fixture-token");
@@ -45,7 +54,7 @@ const bundle=await build({stdin:{contents:`
 const mf=new Miniflare(convertV4MiniflareOptions({cf:false,workers:[{
  name:"private-search-fixture",modules:[{type:"ESModule",path:"worker.mjs",contents:bundle.outputFiles[0].text}],
  compatibilityDate:"2026-09-23",compatibilityFlags:["nodejs_compat","fetch_redirect_error"],outboundService,serviceBindings:{ASSETS:assets},d1Databases:["DB"],
- bindings:{PUBLIC_BRAND_DOMAIN:"grailraven.com",APP_ORIGIN:"self",MARKETPLACE_PROVIDER:"disabled",NOTIFICATION_PROVIDER:"disabled",EBAY_PRIVATE_SEARCH_ENABLED:"true",HUNT_REVIEW_PRIVATE_ENABLED:"true",HUNT_REVIEW_DRY_RUN_ENABLED:"true",EBAY_PRIVATE_OWNER_EMAIL:"owner@example.com",EBAY_PRODUCTION_CLIENT_ID:"fixture-id",EBAY_PRODUCTION_CLIENT_SECRET:"fixture-secret"}
+ bindings:{PUBLIC_BRAND_DOMAIN:"grailraven.com",APP_ORIGIN:"self",MARKETPLACE_PROVIDER:"disabled",NOTIFICATION_PROVIDER:"disabled",EBAY_PRIVATE_SEARCH_ENABLED:"true",HUNT_REVIEW_PRIVATE_ENABLED:"true",HUNT_REVIEW_DRY_RUN_ENABLED:"true",HUNT_REVIEW_EMAIL_TEST_ENABLED:"true",RESEND_API_KEY:"fixture-resend",AUTH_EMAIL_FROM:"Test <test@example.com>",EBAY_PRIVATE_OWNER_EMAIL:"owner@example.com",EBAY_PRODUCTION_CLIENT_ID:"fixture-id",EBAY_PRODUCTION_CLIENT_SECRET:"fixture-secret"}
 }]}));
 try{
  const db=await mf.getD1Database("DB","private-search-fixture");
@@ -81,7 +90,7 @@ try{
  assert.equal((await consent(null,{action:"capability"})).status,404);
  assert.equal((await consent("other-token",{action:"capability"})).status,404);
  assert.equal((await consent("owner-token",{action:"capability"},{"x-fixture-origin":"https://other.invalid"})).status,404);
- assert.deepEqual(await (await consent("owner-token",{action:"capability"})).json(),{available:true,monitoringEnabled:false,deliveryEnabled:false,dryRunAvailable:true});
+ assert.deepEqual(await (await consent("owner-token",{action:"capability"})).json(),{available:true,monitoringEnabled:false,deliveryEnabled:false,dryRunAvailable:true,emailTestAvailable:true});
  assert.equal((await consent("owner-token",{action:"read",huntId:"hunt-other"})).status,404);
  assert.equal((await consent("owner-token",{action:"set",huntId:"hunt-other",revision:stamp,optedIn:true})).status,409);
  assert.equal((await (await consent("owner-token",{action:"read",huntId:"hunt-owner"})).json()).optedIn,false);
@@ -126,10 +135,24 @@ try{
  const reserved=await db.prepare("SELECT SUM(used) AS n FROM ebay_api_budget WHERE lane=\'interactive\'").first();assert.equal(reserved.n,2);
  await db.prepare("UPDATE ebay_api_budget SET used=30").run();
  assert.equal((await post("owner-token")).status,429);assert.equal(calls.length,6);
+ const emailBody={action:"test-email",huntId:"hunt-owner",revision:stamp};
+ assert.equal((await consent(null,emailBody)).status,404);
+ assert.equal((await consent("other-token",emailBody)).status,404);
+ assert.equal((await consent("owner-token",{...emailBody,recipient:"other@example.com"})).status,400);
+ assert.equal((await (await consent("owner-token",{...emailBody,huntId:"hunt-other"})).json()).status,"BLOCKED");
+ assert.equal((await (await consent("owner-token",{...emailBody,revision:"stale"})).json()).status,"BLOCKED");
+ assert.equal(emailCalls.length,0);
+ const two=await Promise.all([consent("owner-token",emailBody),consent("owner-token",emailBody)]);
+ const statuses=await Promise.all(two.map(async x=>(await x.json()).status));
+ assert.deepEqual(statuses.sort(),["ACCEPTED","BLOCKED"]);assert.equal(emailCalls.length,1);
+ assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM hunt_review_dispatch").first()).n,1);
+ assert.equal(calls.length,6);
+ console.log("Actual isolated Worker/D1 synthetic email: owner consent, fixed recipient, concurrent daily cap and mock Resend acceptance passed.");
  await db.prepare("UPDATE sessions SET revoked_at=? WHERE user_id='owner'").bind(stamp).run();
  assert.equal((await post("owner-token")).status,404);
  assert.equal((await post("owner-token",{route:capability,body:{}})).status,404);
  assert.equal((await consent("owner-token",{action:"capability"})).status,404);
+ assert.equal((await consent("owner-token",emailBody)).status,404);assert.equal(emailCalls.length,1);
  for(const table of ["hunt_matches","notification_queue","monitor_runs"]){
   assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM "+table).first()).n,0);
  }

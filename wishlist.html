@@ -72,9 +72,9 @@ function esc(s){return String(s||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&l
 function fmtDate(v){if(!v)return"Never";try{return new Date(v).toLocaleString();}catch(e){return v;}}
 // Private development controls. Consent is separate from legacy alert
 // preferences and does not enable a scheduler or email delivery.
-let privateReviewAvailable=false;
+let privateReviewAvailable=false,privateEmailTestAvailable=false;
 async function reviewConsentRequest(body){
- const result=await fetch("/api/private/hunts/review-consent",{method:"POST",credentials:"same-origin",cache:"no-store",headers:{"content-type":"application/json","x-grailraven-preview":"1"},body:JSON.stringify(body),signal:AbortSignal.timeout(body.action==="dry-run"?75000:8000)});
+ const result=await fetch("/api/private/hunts/review-consent",{method:"POST",credentials:"same-origin",cache:"no-store",headers:{"content-type":"application/json","x-grailraven-preview":"1"},body:JSON.stringify(body),signal:AbortSignal.timeout(body.action==="dry-run"?75000:body.action==="test-email"?20000:8000)});
  if(!result.ok)throw Error("Review settings unavailable. Sync your hunt and try again.");
  return result.json();
 }
@@ -82,7 +82,7 @@ async function initPrivateReview(){
  if(location.protocol!=="https:"||new URLSearchParams(location.search).get("privatePreview")!=="1"||!RetroNomadAccount.state().enabled)return;
  try{
   const capability=await reviewConsentRequest({action:"capability"});
-  if(capability.available===true&&capability.monitoringEnabled===false&&capability.deliveryEnabled===false){privateReviewAvailable=true;render();if(capability.dryRunAvailable===true)addPrivateDryRunPanel();}
+  if(capability.available===true&&capability.monitoringEnabled===false&&capability.deliveryEnabled===false){privateReviewAvailable=true;privateEmailTestAvailable=capability.emailTestAvailable===true;render();if(capability.dryRunAvailable===true)addPrivateDryRunPanel();}
  }catch{}
 }
 function addPrivateDryRunPanel(){
@@ -136,6 +136,20 @@ function addPrivateReviewControls(el,h){
   button.textContent=result.optedIn?"Withdraw possible-copy alert consent":"Opt in to possible-copy alerts";
   button.disabled=!result.optedIn&&(h.status!=="ACTIVE"||!h.alerts.requested||result.revision!==h.updatedAt);
   button.addEventListener("click",()=>set(!result.optedIn));actions.appendChild(button);
+  if(privateEmailTestAvailable&&result.optedIn&&result.revision===h.updatedAt){
+   const email=document.createElement("button");email.type="button";email.className="btn small";email.textContent="Send one test email";
+   email.addEventListener("click",async()=>{
+    if(!confirm("Send a clearly labelled test notification to your signed-in owner email? No marketplace search is involved. One test attempt per account per rolling day."))return;
+    email.disabled=true;button.disabled=true;open.disabled=true;
+    state.textContent="Requesting test email…";
+    try{
+     const reply=await reviewConsentRequest({action:"test-email",huntId:h.id,revision:h.updatedAt});
+     state.textContent=reply.status==="ACCEPTED"?"Test email accepted by delivery provider. Check your inbox or spam folder.":reply.status==="BLOCKED"?"Test blocked by consent or daily limit. No new delivery was requested.":"Delivery unconfirmed. Check your inbox; do not retry repeatedly.";
+    }catch{state.textContent="Delivery unconfirmed. Check your inbox; do not retry repeatedly.";}
+    finally{button.disabled=false;open.disabled=false;}
+   });
+   actions.appendChild(email);
+  }
   if(button.disabled)state.textContent="Enable the existing alert preference on an active hunt and sync before opting in.";
  }
  open.addEventListener("click",async()=>{
