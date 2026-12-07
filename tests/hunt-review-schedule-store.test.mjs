@@ -58,11 +58,35 @@ test("withdrawal, edited revision, pause and deletion prevent stale completion",
   f.sqlite.exec("UPDATE saved_hunts SET client_updated_at='new' WHERE id='b'");
   assert.equal(await f.store.complete(args("b")),false);
   await f.consent.setConsent({huntId:"b",ownerId:"owner",revision:"new",optedIn:true});
-  assert.equal((await f.store.claimDue("owner")).hunts.length,0);
-  f.advance(5*60000+1);
   const next=await f.store.claimDue("owner");assert.deepEqual(next.hunts,[{huntId:"b",revision:"new"}]);
   f.sqlite.exec("DELETE FROM saved_hunts WHERE id='b'");
   assert.equal(await f.store.complete({ownerId:"owner",huntId:"b",revision:"new",leaseId:next.leaseId}),false);
   assert.equal(f.sqlite.prepare("SELECT COUNT(*) AS n FROM hunt_review_schedule WHERE hunt_id='b'").get().n,0);
+ }finally{f.sqlite.close();}
+});
+
+test("lease-bound target reads reject foreign owners, wrong leases, expiry and consent re-opt-in",async()=>{
+ const f=await fixture();
+ try{
+  const first=await f.store.claimDue("owner");
+  const args={ownerId:"owner",huntId:"a",revision:stamp,leaseId:first.leaseId};
+  assert.deepEqual(await f.store.loadClaimedHunt(args),{id:"a",target:{},status:"ACTIVE",alertRequested:true,nextCheckAt:null});
+  assert.equal(await f.store.loadClaimedHunt({...args,ownerId:"other"}),null);
+  assert.equal(await f.store.loadClaimedHunt({...args,leaseId:"wrong"}),null);
+  await f.consent.setConsent({huntId:"a",ownerId:"owner",optedIn:false});
+  assert.equal(await f.store.loadClaimedHunt(args),null);
+  await f.consent.setConsent({huntId:"a",ownerId:"owner",revision:stamp,optedIn:true});
+  assert.equal(await f.store.loadClaimedHunt(args),null);
+  assert.equal(await f.store.complete(args),false);
+  const next=await f.store.claimDue("owner");
+  assert.deepEqual(next.hunts,[{huntId:"a",revision:stamp}]);
+  const current={...args,leaseId:next.leaseId};
+  assert.ok(await f.store.loadClaimedHunt(current));
+  f.sqlite.exec("UPDATE saved_hunts SET status='PAUSED' WHERE id='a'");
+  assert.equal(await f.store.loadClaimedHunt(current),null);
+  f.advance(5*60000+1);
+  assert.equal(await f.store.loadClaimedHunt({...args,huntId:"b"}),null);
+  f.sqlite.exec("DELETE FROM users WHERE id='owner'");
+  assert.equal(f.sqlite.prepare("SELECT COUNT(*) AS n FROM hunt_review_schedule WHERE owner_id='owner'").get().n,0);
  }finally{f.sqlite.close();}
 });

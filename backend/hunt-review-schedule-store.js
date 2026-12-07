@@ -13,6 +13,11 @@ CREATE TABLE IF NOT EXISTS hunt_review_schedule (
  CHECK ((lease_id IS NULL AND lease_until IS NULL) OR (lease_id IS NOT NULL AND lease_until IS NOT NULL))
 );
 CREATE INDEX IF NOT EXISTS idx_hunt_review_schedule_due ON hunt_review_schedule(owner_id,next_due_at);
+CREATE TRIGGER IF NOT EXISTS invalidate_hunt_review_schedule_on_consent_update
+AFTER UPDATE ON hunt_review_consent
+BEGIN
+ DELETE FROM hunt_review_schedule WHERE hunt_id=OLD.hunt_id AND owner_id=OLD.owner_id;
+END;
 `;
 const safeId=s=>typeof s==="string"&&/^[A-Za-z0-9_-]{1,100}$/.test(s);
 export function createHuntScheduleStore(db,{now=()=>new Date(),newLeaseId=()=>crypto.randomUUID()}={}){
@@ -44,6 +49,25 @@ export function createHuntScheduleStore(db,{now=()=>new Date(),newLeaseId=()=>cr
    `).bind(stamp,leaseId,until,ownerId,stamp,stamp,limit,stamp).all();
    if(!Array.isArray(result.results))throw Error("schedule_claim_unavailable");
    return {leaseId,expiresAt:until,hunts:result.results.map(row=>({huntId:row.huntId,revision:row.revision}))};
+  },
+  // Load first-party target only while this exact lease is current and eligible.
+  // Reuse before an outbound lookup and before consuming its result.
+  async loadClaimedHunt({ownerId,huntId,revision,leaseId}={}){
+   if(!safeId(ownerId)||!safeId(huntId)||!safeId(leaseId)||typeof revision!=="string"||!revision)return null;
+   const stamp=now().toISOString();
+   const row=await db.prepare(`
+    SELECT h.id,h.target_json FROM hunt_review_schedule s
+    JOIN saved_hunts h ON h.id=s.hunt_id AND h.owner_id=s.owner_id
+    JOIN hunt_review_consent c ON c.hunt_id=h.id AND c.owner_id=h.owner_id
+    JOIN users u ON u.id=h.owner_id
+    WHERE s.owner_id=? AND s.hunt_id=? AND s.hunt_revision=? AND s.lease_id=? AND s.lease_until>?
+      AND h.client_updated_at=s.hunt_revision AND c.hunt_revision=h.client_updated_at
+      AND c.opted_in=1 AND h.alert_requested=1 AND h.status='ACTIVE' AND h.deleted_at IS NULL
+   `).bind(ownerId,huntId,revision,leaseId,stamp).first();
+   if(!row)return null;
+   let target;try{target=JSON.parse(row.target_json);}catch{return null;}
+   if(!target||typeof target!=="object"||Array.isArray(target))return null;
+   return {id:row.id,target,status:"ACTIVE",alertRequested:true,nextCheckAt:null};
   },
   async complete({ownerId,huntId,revision,leaseId,delayMinutes=60}={}){
    if(!safeId(ownerId)||!safeId(huntId)||!safeId(leaseId)||typeof revision!=="string"||!revision||
