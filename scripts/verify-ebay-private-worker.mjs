@@ -8,7 +8,7 @@ import {build} from "esbuild";
 import {EBAY_BUDGET_SCHEMA} from "../backend/ebay-call-budget.js";
 const origin="https://grailraven.com",path="/api/private/ebay/search",detailPath="/api/private/ebay/item";
 const target={catalogueId:"ps1:fixture",game:"Example Game",platform:"PS1",releasePreference:"uk-preferred",editionPreference:"any",completeness:"any",condition:"any",englishRequired:false,excludeBundles:true,excludePromo:true};
-const item={itemId:"v1|123456789012|0",itemWebUrl:"https://www.ebay.co.uk/itm/123456789012",title:"Example Game PS1 PAL",price:{currency:"GBP",value:"20.00"},buyingOptions:["FIXED_PRICE"],seller:{username:"PRIVATE_SELLER"},image:{imageUrl:"https://i.ebayimg.com/images/test.jpg"}};
+const item={itemId:"v1|123456789012|0",itemWebUrl:"https://www.ebay.co.uk/itm/123456789012",title:"Example Game PS1 PAL",price:{currency:"GBP",value:"20.00"},buyingOptions:["FIXED_PRICE"],itemOriginDate:new Date(Date.now()-60000).toISOString(),seller:{username:"PRIVATE_SELLER"},image:{imageUrl:"https://i.ebayimg.com/images/test.jpg"}};
 const calls=[],emailCalls=[];
 const outboundService=async request=>{
  const u=new URL(request.url);
@@ -40,6 +40,12 @@ const bundle=await build({stdin:{contents:`
  import app from "./backend/alerts-worker.js";
  export default {
   async fetch(request,env,ctx){
+   // Fixture-only entry invokes the actual application scheduled handler.
+   if(request.headers.get("x-fixture-cron")==="1"){
+    const jobs=[];
+    await app.scheduled({scheduledTime:Date.now(),cron:"0 * * * *"},{...env,HUNT_REVIEW_RECURRING_TRIAL_ENABLED:"true",HUNT_REVIEW_TRIAL_UNTIL:new Date(Date.now()+3600000).toISOString(),HUNT_REVIEW_RECURRING_EMAIL_ENABLED:"false"},{waitUntil(p){jobs.push(p);}});
+    await Promise.all(jobs);return Response.json({ok:true});
+   }
    const headers=new Headers(request.headers);
    for(const name of ["origin","sec-fetch-site"]){
     const fixture=headers.get("x-fixture-"+name);
@@ -114,6 +120,16 @@ try{
  assert.equal((await consent("owner-token",recurringBody)).status,409);
  assert.equal((await (await consent("owner-token",{action:"set",huntId:"hunt-owner",revision:stamp,optedIn:true})).json()).optedIn,true);
  const grant=await (await consent("owner-token",recurringBody)).json();assert.equal(grant.optedIn,true);assert.ok(grant.expiresAt);
+ // Invoke actual scheduled handler through fixture-only dispatch. Owner has
+ // recurring consent and synthetic listing data; email gate remains off.
+ const fixtureCron=await worker.fetch(origin+"/",{headers:{"x-fixture-cron":"1"}});
+ assert.equal(fixtureCron.status,200);assert.equal(calls.length,2);assert.equal(emailCalls.length,0);
+ assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM hunt_review_schedule WHERE owner_id='owner'").first()).n,1);
+ assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM hunt_review_schedule WHERE owner_id='other'").first()).n,0);
+ assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM hunt_review_dispatch").first()).n,0);
+ await db.prepare("DELETE FROM ebay_api_budget").run();calls.length=0;
+ console.log("Actual application scheduled handler: designated-owner recurring lookup with delivery disabled passed.");
+
  assert.equal((await (await consent("owner-token",{action:"recurring-read",huntId:"hunt-owner"})).json()).optedIn,true);
  assert.equal((await (await consent("owner-token",{action:"recurring-set",huntId:"hunt-owner",optedIn:false})).json()).optedIn,false);
  await consent("owner-token",{action:"set",huntId:"hunt-owner",optedIn:false});

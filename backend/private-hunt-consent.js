@@ -86,7 +86,7 @@ export async function handlePrivateHuntConsent(request,env,{loadSession,storeFac
    const state=await store.getConsentState(input.huntId,session.userId);
    return state?response(state):response({error:"hunt_unavailable"},404);
   }
-  if(input.action==="set"&&typeof input.optedIn==="boolean"&&(!input.optedIn||typeof input.revision==="string")){
+  if(input.action==="set"&&!Object.hasOwn(input,"policyVersion")&&typeof input.optedIn==="boolean"&&(!input.optedIn||typeof input.revision==="string")){
    const state=await store.setConsent({huntId:input.huntId,ownerId:session.userId,revision:input.revision,optedIn:input.optedIn});
    return state?response(state):response({error:"hunt_changed_or_unavailable"},409);
   }

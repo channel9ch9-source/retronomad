@@ -40,7 +40,9 @@ export async function runRestrictedOwnerNoticeTrial(db,ownerId,{enabled=false,de
    if(result.status==="ACCEPTED")accepted++;
    else if(result.status==="DELIVERY_UNCONFIRMED")unconfirmed++;
   }
-  const delayMinutes=row&&["POSSIBLE_COPY","REVIEW_REQUIRED","NO_CANDIDATE_IN_PAGE"].includes(row.status)?60:15;
+  // The hourly cron must not skip every second tick because completion took
+  // a few seconds. A 45-minute due delay leaves room for hourly invocation.
+  const delayMinutes=row&&["POSSIBLE_COPY","REVIEW_REQUIRED","NO_CANDIDATE_IN_PAGE"].includes(row.status)?45:15;
   await schedule.complete({...args,delayMinutes});
  }
  return {status:"RESTRICTED_TRIAL_EXERCISE",requests:evaluated.requests,claimed:claim.hunts.length,accepted,unconfirmed};
