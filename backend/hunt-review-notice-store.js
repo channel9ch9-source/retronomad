@@ -12,7 +12,6 @@ CREATE TABLE IF NOT EXISTS hunt_review_consent (
 );
 CREATE TABLE IF NOT EXISTS hunt_review_dispatch (
  notice_id TEXT PRIMARY KEY,
- hunt_id TEXT NOT NULL REFERENCES saved_hunts(id) ON DELETE CASCADE,
  owner_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
  reserved_at TEXT NOT NULL
 );
@@ -73,10 +72,12 @@ export function createReviewNoticeStore(db,{now=()=>new Date()}={}){
    try{
     const time=now(),ts=time.toISOString(),cutoff=new Date(time.getTime()-86400000).toISOString();
     // Single SQL statement rechecks consent/revision and atomically reserves
-    // at most one review notice per owner in a rolling day.
+    // at most one review notice per owner in a rolling day. The ledger
+    // intentionally retains only opaque notice ID, owner ID and time, so
+    // deleting a hunt cannot reset the account's cooldown.
     const row=await db.prepare(`
-      INSERT INTO hunt_review_dispatch(notice_id,hunt_id,owner_id,reserved_at)
-      SELECT ?,h.id,h.owner_id,?`+ACTIVE_JOIN+`
+      INSERT INTO hunt_review_dispatch(notice_id,owner_id,reserved_at)
+      SELECT ?,h.owner_id,?`+ACTIVE_JOIN+`
       AND h.client_updated_at=?
       AND NOT EXISTS (SELECT 1 FROM hunt_review_dispatch d WHERE d.owner_id=h.owner_id AND d.reserved_at>?)
       ON CONFLICT(notice_id) DO NOTHING RETURNING notice_id
