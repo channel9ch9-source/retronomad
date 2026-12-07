@@ -41,21 +41,23 @@ async function evaluateClaims(db,store,claims,{identityResolver,client,now,maxGr
  }
  return {status:"SCHEDULE_EXERCISE",requests:result.requests,claimed:byId.size,outcomes};
 }
-export async function runScheduledOwnerReview(db,ownerId,{enabled=false,identityResolver,client,now=()=>new Date(),limit=25,maxGroups=3,monitorLimit=5}={}){
+export async function runScheduledOwnerReview(db,ownerId,{enabled=false,identityResolver,client,now=()=>new Date(),limit=6,maxGroups=3,monitorLimit=5}={}){
  if(enabled!==true)return {status:"DISABLED",requests:0,claimed:0,outcomes:[]};
  validate({identityResolver,client,maxGroups,monitorLimit});
- if(!Number.isInteger(limit)||limit<1||limit>50)throw Error("invalid_scheduled_review");
+ if(!Number.isInteger(limit)||limit<1||limit>6)throw Error("invalid_scheduled_review");
  const store=createHuntScheduleStore(db,{now});
  const claim=await store.claimDue(ownerId,{limit});
  return evaluateClaims(db,store,[{ownerId,claim}],{identityResolver,client,now,maxGroups,monitorLimit});
 }
 // Trusted internal batch only. Bounded owner discovery + per-owner leases.
+// At most six hunts: worst-case 5 D1 operations each, plus owner discovery,
+// claims and budget reservation. Leave room under Workers Free 50 queries.
 // Share catalogue game/platform requests, NOT individual target preferences.
 // Return only aggregate counts, never cross-account hunt or user identifiers.
-export async function runScheduledReviewBatch(db,{enabled=false,identityResolver,client,now=()=>new Date(),maxOwners=5,perOwner=5,maxGroups=3,monitorLimit=5,recentOnly=false}={}){
+export async function runScheduledReviewBatch(db,{enabled=false,identityResolver,client,now=()=>new Date(),maxOwners=3,perOwner=2,maxGroups=3,monitorLimit=5,recentOnly=false}={}){
  if(enabled!==true)return {status:"DISABLED",requests:0,claimed:0,evaluated:0};
  validate({identityResolver,client,maxGroups,monitorLimit});
- if(typeof recentOnly!=="boolean"||!Number.isInteger(maxOwners)||maxOwners<1||maxOwners>10||!Number.isInteger(perOwner)||perOwner<1||perOwner>10||maxOwners*perOwner>50)throw Error("invalid_scheduled_batch");
+ if(typeof recentOnly!=="boolean"||!Number.isInteger(maxOwners)||maxOwners<1||maxOwners>3||!Number.isInteger(perOwner)||perOwner<1||perOwner>6||maxOwners*perOwner>6)throw Error("invalid_scheduled_batch");
  const store=createHuntScheduleStore(db,{now});
  const owners=await store.listDueOwners({limit:maxOwners});
  const claims=[];

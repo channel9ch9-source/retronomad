@@ -34,3 +34,15 @@ test("withdrawal or account address change after reservation blocks delivery",as
   assert.equal(result.reason,"consent_changed_after_claim");assert.equal(claims,1);assert.equal(sends,0);
  }
 });
+
+test("synthetic test email is independently enabled and never claims a match",async()=>{
+ const sample={...notice,kind:"OWNER_SYNTHETIC_TEST"};
+ let sends=0;
+ const options={enabled:true,apiKey:"fixture",from:"Test <test@example.com>",now,loadConsent:async()=>consent,claimSend:async()=>true,fetcher:async(url,init)=>{
+  sends++;const data=JSON.parse(init.body);assert.match(data.subject,/TEST notification/);assert.match(data.text,/No marketplace match was detected or claimed/);assert.doesNotMatch(data.text,/A recent check found/);assert.deepEqual(data.to,[consent.email]);return Response.json({id:"fixture"});
+ }};
+ assert.equal((await deliverHuntReviewNotice(sample,options)).reason,"invalid_notice");
+ assert.equal(sends,0);
+ assert.equal((await deliverHuntReviewNotice(sample,{...options,allowSyntheticTest:true})).status,"ACCEPTED");
+ assert.equal(sends,1);
+});

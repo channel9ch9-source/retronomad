@@ -5,18 +5,18 @@ import {readFile} from "node:fs/promises";
 import {Miniflare,convertV4MiniflareOptions} from "miniflare";
 import {build} from "esbuild";
 const bundle=await build({stdin:{contents:`
- import {runScheduledOwnerReview} from "./backend/ebay-scheduled-owner-review.js";
+ import {runScheduledOwnerReview,runScheduledReviewBatch} from "./backend/ebay-scheduled-owner-review.js";
  import {createReviewNoticeStore} from "./backend/hunt-review-notice-store.js";
  import {createCatalogueIdentityResolver} from "./backend/catalogue-identity.js";
  const target={game:"Final Fantasy VII",catalogueId:"ps1:ff7",platform:"PS1"};
  const identityResolver=createCatalogueIdentityResolver([{id:target.catalogueId,title:target.game,platform:target.platform,coverage:"PALSCOUT_DEEP"}]);
  const listing={source:"ebay",externalId:"PRIVATE_FIXTURE_ITEM",title:"Final Fantasy VII PS1 PAL UK black label CIB SCES-00867",currency:"GBP",itemPrice:50,canonicalUrl:"PRIVATE_FIXTURE_URL"};
  export default {async fetch(request,env){
-  const {owner,stamp,enabled,withdraw=false}=await request.json();
+  const {owner,stamp,enabled,withdraw=false,batch=false}=await request.json();
   const now=()=>new Date(stamp);
   const store=createReviewNoticeStore(env.DB,{now});
   let calls=0;
-  const result=await runScheduledOwnerReview(env.DB,owner,{enabled,identityResolver,now,monitorLimit:2,client:{search:async()=>{
+  const options={enabled,identityResolver,now,monitorLimit:2,client:{search:async()=>{
    calls++;
    if(withdraw){
     const old=await store.getConsentState("a",owner);
@@ -24,7 +24,8 @@ const bundle=await build({stdin:{contents:`
     await store.setConsent({huntId:"a",ownerId:owner,revision:old.revision,optedIn:true});
    }
    return {total:1,rows:[listing]};
-  }}});
+  }}};
+  const result=batch?await runScheduledReviewBatch(env.DB,options):await runScheduledOwnerReview(env.DB,owner,options);
   return Response.json({calls,...result});
  }};
  `,resolveDir:process.cwd(),sourcefile:"schedule-fixture.mjs",loader:"js"},bundle:true,write:false,format:"esm",platform:"neutral",external:["node:*","cloudflare:*"]});
@@ -74,8 +75,15 @@ try{
  assert.equal(quota.calls,0);assert.equal(quota.outcomes[0].status,"DEFERRED_BUDGET");
  assert.equal((await db.prepare("SELECT SUM(used) AS n FROM ebay_api_budget WHERE lane='monitor'").first()).n,2);
  for(const table of ["hunt_matches","notification_queue","monitor_runs","hunt_review_dispatch"])assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM "+table).first()).n,0);
+ // Reset first-party schedule/budget fixture only, then exercise a cross-account batch.
+ await db.prepare("DELETE FROM hunt_review_schedule").run();
+ await db.prepare("DELETE FROM ebay_api_budget").run();
+ const multi=await run({batch:true});
+ assert.deepEqual(multi,{calls:1,status:"SCHEDULE_BATCH_EXERCISE",requests:1,claimed:3,evaluated:3});
+ assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM hunt_review_schedule WHERE owner_id='other'").first()).n,1);
+ for(const table of ["hunt_matches","notification_queue","monitor_runs","hunt_review_dispatch"])assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM "+table).first()).n,0);
  // Verify D1's foreign-key cascades on the real proposed schedule table.
  await db.prepare("DELETE FROM users WHERE id='owner'").run();
- assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM hunt_review_schedule").first()).n,0);
+ assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM hunt_review_schedule WHERE owner_id=\'owner\'").first()).n,0);
  console.log("Actual isolated Worker/D1 schedule exercise: atomic concurrent claims, shared search, filters, due timing, withdrawal/re-opt-in, quota and erasure passed; no network or email.");
 }finally{await mf.dispose();}

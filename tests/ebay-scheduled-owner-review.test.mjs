@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import {DatabaseSync} from "node:sqlite";
 import {readFile} from "node:fs/promises";
 import {runScheduledOwnerReview,runScheduledReviewBatch} from "../backend/ebay-scheduled-owner-review.js";
+import {createHuntScheduleStore} from "../backend/hunt-review-schedule-store.js";
+import {deliverHuntReviewNotice} from "../backend/ebay-hunt-email.js";
 import {createReviewNoticeStore} from "../backend/hunt-review-notice-store.js";
 import {createCatalogueIdentityResolver} from "../backend/catalogue-identity.js";
 import {evaluateEbayHuntPlan} from "../backend/ebay-hunt-evaluation.js";
@@ -105,4 +107,53 @@ test("recent-listing exercise uses origin time, excludes old, missing and future
  assert.equal(fresh.outcomes[0].status,"POSSIBLE_COPY");
  assert.equal(fresh.outcomes[0].notificationEligible,false);
  assert.ok(!JSON.stringify(fresh).includes("PRIVATE_"));
+});
+
+test("free-plan sized exercise rejects oversized requests and stays below D1 query ceiling",async()=>{
+ const f=await fixture();try{
+  let queries=0;
+  const db={prepare(sql){queries++;return f.db.prepare(sql);}};
+  const args={enabled:true,identityResolver,client:{search:async()=>({rows:[]})},now:f.now};
+  await assert.rejects(runScheduledReviewBatch(db,{...args,maxOwners:3,perOwner:3}),/invalid_scheduled_batch/);
+  await assert.rejects(runScheduledOwnerReview(db,"owner",{...args,limit:7}),/invalid_scheduled_review/);
+  for(let i=0;i<3;i++){
+   const id="extra-"+i,owner=i===0?"other":"owner";
+   f.sql.prepare("INSERT INTO saved_hunts(id,owner_id,label,target_json,status,alert_requested,created_at,client_updated_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?)").run(id,owner,"Fixture",JSON.stringify(target),"ACTIVE",1,revision,revision,revision);
+   await f.store.setConsent({huntId:id,ownerId:owner,revision,optedIn:true});
+  }
+  const result=await runScheduledReviewBatch(db,{...args,maxOwners:2,perOwner:3});
+  assert.equal(result.claimed,5);assert.ok(queries<45,"query count: "+queries);
+ }finally{f.sql.close();}
+});
+test("TEST ONLY: a fresh candidate can reach mock transport once, while withdrawal invalidates the old lease",async()=>{
+ const f=await fixture();try{
+  const schedule=createHuntScheduleStore(f.db,{now:f.now});
+  const claim=await schedule.claimDue("owner",{limit:2});
+  const byId=new Map(claim.hunts.map(h=>[h.huntId,{...h,ownerId:"owner",leaseId:claim.leaseId}]));
+  const hunts=[];for(const args of byId.values())hunts.push(await schedule.loadClaimedHunt(args));
+  const plan=planEbayHuntChecks(hunts,{identityResolver,now:f.now()});
+  const result=await evaluateEbayHuntPlan(plan,{identityResolver,recentWindow:{start:"2026-12-07T19:00:00.000Z",end:revision},
+   client:{search:async()=>({rows:[{...listing,itemOriginDate:"2026-12-07T19:59:00.000Z"}]})},
+   reserve:async()=>true,isEligible:async id=>Boolean(await schedule.loadClaimedHunt(byId.get(id)))});
+  const candidate=result.outcomes.find(x=>x.status==="POSSIBLE_COPY");
+  assert.equal(candidate.huntId,"a");assert.equal(candidate.notificationEligible,false);
+  const args=byId.get(candidate.huntId);
+  // Synthetic notice exists ONLY in this test. No production bridge grants
+  // notification eligibility or treats preview opt-in as recurring consent.
+  const notice={id:"notice-fixture",huntId:args.huntId,ownerId:args.ownerId,huntRevision:args.revision,kind:"POSSIBLE_COPY_REVIEW",notificationEligible:true,createdAt:revision};
+  let sends=0;
+  const options={enabled:true,apiKey:"synthetic",from:"Test <test@example.com>",now:f.now(),
+   loadConsent:async(huntId,ownerId)=>await schedule.loadClaimedHunt(args)?f.store.loadConsent(huntId,ownerId):null,
+   claimSend:async input=>Boolean(await schedule.loadClaimedHunt(args))&&await f.store.claimSend(input),
+   fetcher:async(url,init)=>{sends++;assert.equal(url,"https://api.resend.com/emails");assert.deepEqual(JSON.parse(init.body).to,["owner@example.com"]);assert.ok(!init.body.includes("PRIVATE_"));return Response.json({id:"synthetic"});}
+  };
+  const attempts=await Promise.all([deliverHuntReviewNotice(notice,options),deliverHuntReviewNotice({...notice,id:"notice-duplicate"},options)]);
+  assert.deepEqual(attempts.map(x=>x.status).sort(),["ACCEPTED","BLOCKED"]);assert.equal(sends,1);
+  await f.store.setConsent({huntId:"a",ownerId:"owner",optedIn:false});
+  await f.store.setConsent({huntId:"a",ownerId:"owner",revision,optedIn:true});
+  assert.equal((await deliverHuntReviewNotice({...notice,id:"notice-replay"},options)).status,"BLOCKED");
+  assert.equal(sends,1);
+  for(const table of ["hunt_matches","notification_queue","monitor_runs"])assert.equal(f.sql.prepare("SELECT COUNT(*) AS n FROM "+table).get().n,0);
+  assert.equal(f.sql.prepare("SELECT COUNT(*) AS n FROM hunt_review_dispatch").get().n,1);
+ }finally{f.sql.close();}
 });
