@@ -22,5 +22,5 @@ export async function loadOwnerHuntPlan(db,ownerId,{identityResolver,now=new Dat
   return {id:row.id,target,status:"ACTIVE",alertRequested:true,nextCheckAt:row.next_check_at};
  });
  const plan=planEbayHuntChecks(hunts,{identityResolver,now,maxGroups,maxHunts:limit});
- return {plan,moreDue:query.results.length>limit};
+ return {plan,moreDue:query.results.length>limit,revisions:new Map(rows.map(row=>[row.id,row.client_updated_at]))};
 }
