@@ -10,7 +10,7 @@ export async function runOwnerHuntDryRun(db,ownerId,{enabled=false,identityResol
  if(!identityResolver||!client||typeof client.search!=="function"||
  !Number.isInteger(limit)||limit<1||limit>50||!Number.isInteger(maxGroups)||maxGroups<1||maxGroups>3||
  !Number.isInteger(monitorLimit)||monitorLimit<1||monitorLimit>5)throw Error("invalid_owner_dry_run");
- const {plan,revisions,moreDue}=await loadOwnerHuntPlan(db,ownerId,{identityResolver,now,limit,maxGroups});
+ const {plan,revisions,moreDue}=await loadOwnerHuntPlan(db,ownerId,{identityResolver,now,limit,maxGroups,manual:true});
  const store=createReviewNoticeStore(db);
  const budget=createEbayCallBudget(db,{interactiveLimit:30,monitorLimit});
  const isEligible=async id=>{
