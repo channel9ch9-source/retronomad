@@ -30,6 +30,37 @@ const ACTIVE_JOIN=`
 export function createReviewNoticeStore(db,{now=()=>new Date()}={}){
  if(!db||typeof db.prepare!=="function")throw Error("review_store_required");
  return {
+  // Explicit opt-in belongs to the signed-in owner and a specific saved
+  // target revision. Never infer consent from legacy alert_requested.
+  async getConsentState(huntId,ownerId){
+   if(!identity(huntId,ownerId))return null;
+   const row=await db.prepare(`
+    SELECT h.id AS huntId,h.client_updated_at AS revision,
+      CASE WHEN c.opted_in=1 AND c.hunt_revision=h.client_updated_at
+        AND h.status='ACTIVE' AND h.alert_requested=1 THEN 1 ELSE 0 END AS optedIn
+    FROM saved_hunts h LEFT JOIN hunt_review_consent c ON c.hunt_id=h.id AND c.owner_id=h.owner_id
+    WHERE h.id=? AND h.owner_id=? AND h.deleted_at IS NULL
+   `).bind(huntId,ownerId).first();
+   return row?{huntId:row.huntId,revision:row.revision,optedIn:row.optedIn===1}:null;
+  },
+  async setConsent({huntId,ownerId,revision,optedIn}={}){
+   if(!identity(huntId,ownerId)||typeof optedIn!=="boolean"||
+      (optedIn&&(typeof revision!=="string"||!revision||revision.length>100)))return null;
+   // Opt-out remains possible for paused hunts and stale clients. Opt-in
+   // must match the current active revision; the SQL check is atomic.
+   const row=await db.prepare(`
+    INSERT INTO hunt_review_consent(hunt_id,owner_id,hunt_revision,opted_in,changed_at)
+    SELECT h.id,h.owner_id,h.client_updated_at,?,?
+    FROM saved_hunts h JOIN users u ON u.id=h.owner_id
+    WHERE h.id=? AND h.owner_id=? AND h.deleted_at IS NULL
+      AND (?=0 OR (h.status='ACTIVE' AND h.alert_requested=1 AND h.client_updated_at=?))
+    ON CONFLICT(hunt_id) DO UPDATE SET hunt_revision=excluded.hunt_revision,
+      opted_in=excluded.opted_in,changed_at=excluded.changed_at
+    WHERE hunt_review_consent.owner_id=excluded.owner_id
+    RETURNING hunt_id AS huntId,hunt_revision AS revision,opted_in AS optedIn
+   `).bind(optedIn?1:0,now().toISOString(),huntId,ownerId,optedIn?1:0,revision||"").first();
+   return row?{huntId:row.huntId,revision:row.revision,optedIn:row.optedIn===1}:null;
+  },
   async loadConsent(huntId,ownerId){
    if(!identity(huntId,ownerId))return null;
    try{
