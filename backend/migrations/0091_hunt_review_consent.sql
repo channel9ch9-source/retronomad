@@ -9,7 +9,6 @@ CREATE TABLE IF NOT EXISTS hunt_review_consent (
 );
 CREATE TABLE IF NOT EXISTS hunt_review_dispatch (
  notice_id TEXT PRIMARY KEY,
- hunt_id TEXT NOT NULL REFERENCES saved_hunts(id) ON DELETE CASCADE,
  owner_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
  reserved_at TEXT NOT NULL
 );
