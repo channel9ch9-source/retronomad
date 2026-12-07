@@ -26,3 +26,11 @@ test("email contains only first-party messaging, fixed destination and stable id
  const error=await deliverHuntReviewNotice(notice,{...args,fetcher:async()=>{throw Error("PRIVATE_SECRET");}});
  assert.equal(error.status,"DELIVERY_UNCONFIRMED");assert.ok(!JSON.stringify(error).includes("PRIVATE_SECRET"));
 });
+
+test("withdrawal or account address change after reservation blocks delivery",async()=>{
+ for(const change of [null,{...consent,reviewAlertOptIn:false},{...consent,email:"new@example.com"},{...consent,revision:"changed"}]){
+  let loads=0,claims=0,sends=0;
+  const result=await deliverHuntReviewNotice(notice,{enabled:true,apiKey:"fixture",from:"Test <test@example.com>",now,loadConsent:async()=>++loads===1?consent:change,claimSend:async()=>{claims++;return true;},fetcher:async()=>{sends++;throw Error("unexpected");}});
+  assert.equal(result.reason,"consent_changed_after_claim");assert.equal(claims,1);assert.equal(sends,0);
+ }
+});

@@ -6,8 +6,19 @@ export async function evaluateEbayHuntBatch(hunts,{enabled=false,identityResolve
  if(!enabled)return {status:"DISABLED",outcomes:[],requests:0};
  if(!client||typeof client.search!=="function"||typeof reserve!=="function"||!Number.isInteger(limit)||limit<1||limit>50)throw Error("invalid_monitor_configuration");
  const plan=planEbayHuntChecks(hunts,{identityResolver,now,maxGroups,maxHunts});
+ return evaluateEbayHuntPlan(plan,{identityResolver,client,reserve,limit});
+}
+// Only trusted, bounded plans produced by our planner enter this executor.
+export async function evaluateEbayHuntPlan(plan,{identityResolver,client,reserve,limit=20,isEligible=async()=>true}={}){
+ if(!identityResolver||!Array.isArray(plan?.groups)||plan.groups.length>50||!client||typeof client.search!=="function"||typeof reserve!=="function"||!Number.isInteger(limit)||limit<1||limit>50)throw Error("invalid_monitor_configuration");
  const outcomes=[];let requests=0;
- for(const group of plan.groups){
+ const eligible=async h=>{try{return await isEligible(h.huntId)===true;}catch{return false;}};
+ const withheld=h=>({huntId:h.huntId,status:"CONSENT_CHANGED",notificationEligible:false});
+ for(const original of plan.groups){
+  const current=[];
+  for(const h of original.hunts){if(await eligible(h))current.push(h);else outcomes.push(withheld(h));}
+  if(!current.length)continue;
+  const group={...original,hunts:current};
   let allowed=false;
   try{allowed=await reserve("monitor")===true;}catch{}
   if(!allowed){
@@ -21,6 +32,7 @@ export async function evaluateEbayHuntBatch(hunts,{enabled=false,identityResolve
    const result=await client.search(group.query,{limit,offset:0});
    if(!Array.isArray(result?.rows)||result.rows.length>limit)throw Error("invalid_provider_result");
    for(const hunt of group.hunts){
+    if(!await eligible(hunt)){outcomes.push(withheld(hunt));continue;}
     const evaluated=await searchEbayCandidates(hunt.target,{client:{search:async()=>result},identityResolver,limit});
     const likely=evaluated.rows.some(r=>r.presentation.tier==="LIKELY_MATCH");
     const uncertain=evaluated.rows.some(r=>r.presentation.tier==="NEEDS_REVIEW");

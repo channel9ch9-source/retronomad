@@ -38,8 +38,42 @@ test("claim deduplicates across hunts and respects pause and deletion",async()=>
   assert.equal(await claim(f,"hunt-2","notice-4"),false);
   f.sqlite.exec("DELETE FROM saved_hunts WHERE id='hunt-1'");
   assert.equal(f.sqlite.prepare("SELECT COUNT(*) AS n FROM hunt_review_consent WHERE hunt_id='hunt-1'").get().n,0);
-  assert.equal(f.sqlite.prepare("SELECT COUNT(*) AS n FROM hunt_review_dispatch WHERE hunt_id='hunt-1'").get().n,0);
+  assert.equal(f.sqlite.prepare("SELECT COUNT(*) AS n FROM hunt_review_dispatch").get().n,2);
   f.advance(8*86400000);assert.equal(await f.store.prune(),true);
   assert.equal(f.sqlite.prepare("SELECT COUNT(*) AS n FROM hunt_review_dispatch").get().n,0);
+ }finally{f.sqlite.close();}
+});
+
+test("explicit consent is revision-bound and owner-only; stale opt-out still works",async()=>{
+ const f=fixture();
+ try{
+  assert.deepEqual(await f.store.getConsentState("hunt-1","user-1"),{huntId:"hunt-1",revision:f.t,optedIn:false});
+  assert.equal(await f.store.getConsentState("hunt-1","other"),null);
+  assert.equal(await f.store.setConsent({huntId:"hunt-1",ownerId:"other",revision:f.t,optedIn:true}),null);
+  assert.equal(await f.store.setConsent({huntId:"hunt-1",ownerId:"user-1",revision:"stale",optedIn:true}),null);
+  assert.equal((await f.store.setConsent({huntId:"hunt-1",ownerId:"user-1",revision:f.t,optedIn:true})).optedIn,true);
+  assert.equal((await f.store.getConsentState("hunt-1","user-1")).optedIn,true);
+  f.sqlite.exec("UPDATE saved_hunts SET client_updated_at='changed',status='PAUSED' WHERE id='hunt-1'");
+  assert.equal((await f.store.getConsentState("hunt-1","user-1")).optedIn,false);
+  assert.equal(await f.store.setConsent({huntId:"hunt-1",ownerId:"user-1",revision:"changed",optedIn:true}),null);
+  assert.equal((await f.store.setConsent({huntId:"hunt-1",ownerId:"user-1",revision:f.t,optedIn:false})).optedIn,false);
+  f.sqlite.exec("UPDATE saved_hunts SET status='ACTIVE' WHERE id='hunt-1'");
+  assert.equal(await f.store.loadConsent("hunt-1","user-1"),null);
+  assert.equal(await claim(f),false);
+ }finally{f.sqlite.close();}
+});
+
+test("deleting a hunt cannot bypass the owner cooldown; deleting an account clears its ledger",async()=>{
+ const f=fixture();
+ try{
+  f.consent("hunt-1");f.consent("hunt-2");
+  assert.equal(await claim(f),true);
+  f.sqlite.exec("DELETE FROM saved_hunts WHERE id='hunt-1'");
+  assert.equal(await claim(f,"hunt-2","notice-2"),false);
+  f.advance(86400001);
+  assert.equal(await claim(f,"hunt-2","notice-2"),true);
+  f.sqlite.exec("DELETE FROM saved_hunts WHERE owner_id='user-1'; DELETE FROM users WHERE id='user-1'");
+  assert.equal(f.sqlite.prepare("SELECT COUNT(*) AS n FROM hunt_review_dispatch").get().n,0);
+  assert.equal(f.sqlite.prepare("SELECT COUNT(*) AS n FROM hunt_review_consent").get().n,0);
  }finally{f.sqlite.close();}
 });

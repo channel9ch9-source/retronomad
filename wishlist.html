@@ -70,6 +70,85 @@ const conditionLabels={"any":"Any usable condition","no-major":"No major damage"
 
 function esc(s){return String(s||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 function fmtDate(v){if(!v)return"Never";try{return new Date(v).toLocaleString();}catch(e){return v;}}
+// Private development controls. Consent is separate from legacy alert
+// preferences and does not enable a scheduler or email delivery.
+let privateReviewAvailable=false;
+async function reviewConsentRequest(body){
+ const result=await fetch("/api/private/hunts/review-consent",{method:"POST",credentials:"same-origin",cache:"no-store",headers:{"content-type":"application/json","x-grailraven-preview":"1"},body:JSON.stringify(body),signal:AbortSignal.timeout(body.action==="dry-run"?75000:8000)});
+ if(!result.ok)throw Error("Review settings unavailable. Sync your hunt and try again.");
+ return result.json();
+}
+async function initPrivateReview(){
+ if(location.protocol!=="https:"||new URLSearchParams(location.search).get("privatePreview")!=="1"||!RetroNomadAccount.state().enabled)return;
+ try{
+  const capability=await reviewConsentRequest({action:"capability"});
+  if(capability.available===true&&capability.monitoringEnabled===false&&capability.deliveryEnabled===false){privateReviewAvailable=true;render();if(capability.dryRunAvailable===true)addPrivateDryRunPanel();}
+ }catch{}
+}
+function addPrivateDryRunPanel(){
+ if(document.querySelector("#privateDryRun"))return;
+ const panel=document.createElement("section");panel.id="privateDryRun";panel.className="notice";
+ const title=document.createElement("b");title.textContent="Private monitoring test";
+ const description=document.createElement("p");description.textContent="Check eligible, explicitly opted-in Saved Hunts once. Up to three shared searches per test and five monitoring requests per rolling day. No automatic checks, stored listing results or emails.";
+ const button=document.createElement("button");button.type="button";button.className="btn primary";button.textContent="Run one monitoring test";
+ const result=document.createElement("div");result.setAttribute("role","status");result.setAttribute("aria-live","polite");
+ button.addEventListener("click",async()=>{
+  button.disabled=true;result.textContent="Checking eligible Saved Hunts…";
+  try{
+   const data=await reviewConsentRequest({action:"dry-run"});
+   if(data.status!=="DRY_RUN"||!Array.isArray(data.outcomes))throw Error("Unexpected test response.");
+   result.replaceChildren();
+   const summary=document.createElement("p");
+   summary.textContent=data.requests+" shared lookup(s). "+(data.outcomes.length?data.outcomes.length+" eligible hunt(s) evaluated.":"No eligible hunts returned.")+(data.moreDue?" Some eligible hunts were deferred.":"")+" No emails sent.";
+   result.appendChild(summary);
+   const labels={POSSIBLE_COPY:"Possible copy — seller evidence only",REVIEW_REQUIRED:"Candidates need review",NO_CANDIDATE_IN_PAGE:"No suitable candidate in the checked page",DEFERRED_BUDGET:"Deferred — test quota unavailable",CHECK_UNAVAILABLE:"Check unavailable",CONSENT_CHANGED:"Consent changed"};
+   const hunts=RetroNomadSavedHunts.list();
+   for(const row of data.outcomes){
+    const hunt=hunts.find(h=>h.id===row.huntId);
+    if(!hunt)continue;
+    const line=document.createElement("p");line.textContent=hunt.label+": "+(Object.hasOwn(labels,row.status)?labels[row.status]:"Check status unavailable");result.appendChild(line);
+   }
+  }catch(e){result.textContent="Monitoring test unavailable. No email was requested. Check your signed-in session or try again later.";}
+  finally{button.disabled=false;}
+ });
+ panel.append(title,description,button,result);
+ document.querySelector("#grid").before(panel);
+}
+function addPrivateReviewControls(el,h){
+ if(!privateReviewAvailable)return;
+ const section=document.createElement("div");section.className="box";section.style.margin="12px";
+ const heading=document.createElement("b");heading.textContent="Private possible-copy alert test";
+ const note=document.createElement("p");note.className="meta";note.textContent="Optional email about a possible copy, not a verified match. No automatic checks or emails are running. Future test notices are limited to one per account per day.";
+ const state=document.createElement("div");state.className="meta";state.setAttribute("role","status");
+ const open=document.createElement("button");open.type="button";open.className="btn small";open.textContent="Review alert settings";
+ const actions=document.createElement("div");actions.className="huntbuttons";
+ const set=async optedIn=>{
+  for(const button of actions.querySelectorAll("button"))button.disabled=true;
+  try{
+   const result=await reviewConsentRequest({action:"set",huntId:h.id,revision:h.updatedAt,optedIn});
+   state.textContent=result.optedIn?"Test consent saved — delivery remains disabled.":"Consent withdrawn.";
+   show(result);
+  }catch(e){state.textContent=e.message;actions.replaceChildren();}
+ };
+ function show(result){
+  actions.replaceChildren();
+  const button=document.createElement("button");button.type="button";button.className="btn small";
+  button.textContent=result.optedIn?"Withdraw possible-copy alert consent":"Opt in to possible-copy alerts";
+  button.disabled=!result.optedIn&&(h.status!=="ACTIVE"||!h.alerts.requested||result.revision!==h.updatedAt);
+  button.addEventListener("click",()=>set(!result.optedIn));actions.appendChild(button);
+  if(button.disabled)state.textContent="Enable the existing alert preference on an active hunt and sync before opting in.";
+ }
+ open.addEventListener("click",async()=>{
+  open.disabled=true;actions.replaceChildren();state.textContent="Checking saved settings…";
+  try{
+   const result=await reviewConsentRequest({action:"read",huntId:h.id});
+   state.textContent=result.optedIn?"Test consent saved — delivery remains disabled.":"Not opted in.";
+   show(result);
+  }catch(e){state.textContent=e.message;}finally{open.disabled=false;}
+ });
+ section.append(heading,note,open,state,actions);el.appendChild(section);
+}
+
 function render(){
  const hunts=RetroNomadSavedHunts.list();
  document.querySelector("#countTitle").textContent=hunts.length+" saved hunt"+(hunts.length===1?"":"s");
@@ -98,6 +177,7 @@ function render(){
    (h.status==="PAUSED"?'<button class="btn small" data-action="resume" data-id="'+esc(h.id)+'">Resume</button>':'')+
    (h.status!=="ARCHIVED"?'<button class="btn small" data-action="archive" data-id="'+esc(h.id)+'">Archive</button>':'')+
    '<button class="btn small danger" data-action="delete" data-id="'+esc(h.id)+'">Delete</button></div></div>';
+  addPrivateReviewControls(el,h);
   grid.appendChild(el);
  }
 }
@@ -191,5 +271,7 @@ initAccountSync();
   button.textContent=open?"Close":"Menu";
  });
 })();
+
+initPrivateReview();
 </script></body>
 </html>

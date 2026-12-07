@@ -45,14 +45,15 @@ const bundle=await build({stdin:{contents:`
 const mf=new Miniflare(convertV4MiniflareOptions({cf:false,workers:[{
  name:"private-search-fixture",modules:[{type:"ESModule",path:"worker.mjs",contents:bundle.outputFiles[0].text}],
  compatibilityDate:"2026-09-23",compatibilityFlags:["nodejs_compat","fetch_redirect_error"],outboundService,serviceBindings:{ASSETS:assets},d1Databases:["DB"],
- bindings:{PUBLIC_BRAND_DOMAIN:"grailraven.com",APP_ORIGIN:"self",MARKETPLACE_PROVIDER:"disabled",NOTIFICATION_PROVIDER:"disabled",EBAY_PRIVATE_SEARCH_ENABLED:"true",EBAY_PRIVATE_OWNER_EMAIL:"owner@example.com",EBAY_PRODUCTION_CLIENT_ID:"fixture-id",EBAY_PRODUCTION_CLIENT_SECRET:"fixture-secret"}
+ bindings:{PUBLIC_BRAND_DOMAIN:"grailraven.com",APP_ORIGIN:"self",MARKETPLACE_PROVIDER:"disabled",NOTIFICATION_PROVIDER:"disabled",EBAY_PRIVATE_SEARCH_ENABLED:"true",HUNT_REVIEW_PRIVATE_ENABLED:"true",HUNT_REVIEW_DRY_RUN_ENABLED:"true",EBAY_PRIVATE_OWNER_EMAIL:"owner@example.com",EBAY_PRODUCTION_CLIENT_ID:"fixture-id",EBAY_PRODUCTION_CLIENT_SECRET:"fixture-secret"}
 }]}));
 try{
  const db=await mf.getD1Database("DB","private-search-fixture");
  const schema=await readFile("backend/migrations/0001_initial.sql","utf8");
  const migration=await readFile("backend/migrations/0090_ebay_api_budget.sql","utf8");
  assert.equal(migration.slice(migration.indexOf("CREATE TABLE")).trim(),EBAY_BUDGET_SCHEMA.trim());
- for(const sql of (schema+"\n"+migration).replace(/^\s*--[^\n]*$/gm,"").split(";").map(s=>s.trim()).filter(Boolean))await db.prepare(sql).run();
+ const consentMigration=await readFile("backend/migrations/0091_hunt_review_consent.sql","utf8");
+ for(const sql of (schema+"\n"+migration+"\n"+consentMigration).replace(/^\s*--[^\n]*$/gm,"").split(";").map(s=>s.trim()).filter(Boolean))await db.prepare(sql).run();
  const stamp=new Date().toISOString(),expiry=new Date(Date.now()+86400000).toISOString();
  for(const [id,email,token] of [["owner","owner@example.com","owner-token"],["other","other@example.com","other-token"]]){
   await db.prepare("INSERT INTO users(id,email_norm,email_display,created_at) VALUES(?,?,?,?)").bind(id,email,email,stamp).run();
@@ -72,17 +73,63 @@ try{
  assert.equal((await post("owner-token",{route:capability,body:{unexpected:true}})).status,400);
  assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM ebay_api_budget").first()).n,0);
  assert.equal(calls.length,0);
+ const consentRoute="/api/private/hunts/review-consent";
+ const consent=(token,body,extra={})=>post(token,{route:consentRoute,body,extra});
+ for(const [id,owner] of [["hunt-owner","owner"],["hunt-other","other"]]){
+  await db.prepare("INSERT INTO saved_hunts(id,owner_id,label,target_json,status,alert_requested,created_at,client_updated_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?)").bind(id,owner,"Example",JSON.stringify(target),"ACTIVE",1,stamp,stamp,stamp).run();
+ }
+ assert.equal((await consent(null,{action:"capability"})).status,404);
+ assert.equal((await consent("other-token",{action:"capability"})).status,404);
+ assert.equal((await consent("owner-token",{action:"capability"},{"x-fixture-origin":"https://other.invalid"})).status,404);
+ assert.deepEqual(await (await consent("owner-token",{action:"capability"})).json(),{available:true,monitoringEnabled:false,deliveryEnabled:false,dryRunAvailable:true});
+ assert.equal((await consent("owner-token",{action:"read",huntId:"hunt-other"})).status,404);
+ assert.equal((await consent("owner-token",{action:"set",huntId:"hunt-other",revision:stamp,optedIn:true})).status,409);
+ assert.equal((await (await consent("owner-token",{action:"read",huntId:"hunt-owner"})).json()).optedIn,false);
+ assert.equal((await consent("owner-token",{action:"set",huntId:"hunt-owner",revision:"stale",optedIn:true})).status,409);
+ assert.equal((await (await consent("owner-token",{action:"set",huntId:"hunt-owner",revision:stamp,optedIn:true})).json()).optedIn,true);
+ assert.equal((await (await consent("owner-token",{action:"read",huntId:"hunt-owner"})).json()).optedIn,true);
+ assert.equal((await (await consent("owner-token",{action:"set",huntId:"hunt-owner",optedIn:false})).json()).optedIn,false);
+ assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM hunt_review_dispatch").first()).n,0);
+ assert.equal(calls.length,0);
+ console.log("Actual isolated Worker/D1 private consent: owner authorization, revision check, opt-in and withdrawal passed without outbound calls.");
+ // Manual dry-run with the same real Worker, isolated D1 and synthetic eBay.
+ assert.equal((await consent(null,{action:"dry-run"})).status,404);
+ assert.equal((await consent("other-token",{action:"dry-run"})).status,404);
+ assert.equal((await consent("owner-token",{action:"dry-run"},{"x-fixture-origin":"https://other.invalid"})).status,404);
+ const empty=await consent("owner-token",{action:"dry-run"});assert.equal(empty.status,200);
+ assert.equal((await empty.json()).requests,0);
+ assert.equal(calls.length,0);
+ await db.prepare("INSERT INTO saved_hunts(id,owner_id,label,target_json,status,alert_requested,created_at,client_updated_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?)").bind("hunt-owner-two","owner","Another example",JSON.stringify({...target,maxDeliveredGbp:10}),"ACTIVE",1,stamp,stamp,stamp).run();
+ for(const id of ["hunt-owner","hunt-owner-two"])assert.equal((await consent("owner-token",{action:"set",huntId:id,revision:stamp,optedIn:true})).status,200);
+ const dry=await consent("owner-token",{action:"dry-run"});assert.equal(dry.status,200,"dry run status: "+await dry.clone().text());
+ const dryResult=await dry.json();
+ assert.equal(dryResult.status,"DRY_RUN");assert.equal(dryResult.requests,1);
+ assert.deepEqual(dryResult.outcomes.map(x=>[x.huntId,x.status]),[["hunt-owner","REVIEW_REQUIRED"],["hunt-owner-two","NO_CANDIDATE_IN_PAGE"]]);
+ assert.ok(dryResult.outcomes.every(x=>x.notificationEligible===false));
+ assert.ok(!JSON.stringify(dryResult).includes("PRIVATE_SELLER"));assert.ok(!JSON.stringify(dryResult).includes(item.itemId));
+ assert.equal(calls.length,2);
+ assert.equal((await db.prepare("SELECT SUM(used) AS n FROM ebay_api_budget WHERE lane='monitor'").first()).n,1);
+ await db.prepare("UPDATE ebay_api_budget SET used=5 WHERE lane='monitor'").run();
+ const blockedDry=await consent("owner-token",{action:"dry-run"});
+ assert.equal(blockedDry.status,200);
+ const blockedResult=await blockedDry.json();assert.equal(blockedResult.requests,0);assert.ok(blockedResult.outcomes.every(x=>x.status==="DEFERRED_BUDGET"));
+ assert.equal(calls.length,2);
+ for(const table of ["hunt_matches","notification_queue","monitor_runs","hunt_review_dispatch"]){
+  assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM "+table).first()).n,0);
+ }
+ console.log("Actual isolated Worker/D1 manual monitoring dry-run: shared lookup, individual filters, quota, owner isolation and no persistence or delivery passed.");
  const search=await post("owner-token");assert.equal(search.status,200,"search status: "+await search.clone().text());assert.equal(search.headers.get("cache-control"),"private, no-store");
  const data=await search.json();assert.equal(data.candidates.length,1);assert.equal(data.candidates[0].tier,"NEEDS_REVIEW");assert.ok(!JSON.stringify(data).includes("PRIVATE_SELLER"));
  const detail=await post("owner-token",{route:detailPath,body:{...target,itemId:item.itemId}});
  assert.equal(detail.status,200);assert.equal((await detail.json()).candidate.itemId,item.itemId);
- assert.equal(calls.length,4);
- const reserved=await db.prepare("SELECT SUM(used) AS n FROM ebay_api_budget").first();assert.equal(reserved.n,2);
+ assert.equal(calls.length,6);
+ const reserved=await db.prepare("SELECT SUM(used) AS n FROM ebay_api_budget WHERE lane=\'interactive\'").first();assert.equal(reserved.n,2);
  await db.prepare("UPDATE ebay_api_budget SET used=30").run();
- assert.equal((await post("owner-token")).status,429);assert.equal(calls.length,4);
+ assert.equal((await post("owner-token")).status,429);assert.equal(calls.length,6);
  await db.prepare("UPDATE sessions SET revoked_at=? WHERE user_id='owner'").bind(stamp).run();
  assert.equal((await post("owner-token")).status,404);
  assert.equal((await post("owner-token",{route:capability,body:{}})).status,404);
+ assert.equal((await consent("owner-token",{action:"capability"})).status,404);
  for(const table of ["hunt_matches","notification_queue","monitor_runs"]){
   assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM "+table).first()).n,0);
  }
