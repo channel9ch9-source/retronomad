@@ -35,7 +35,7 @@ function abbreviatedFinalFantasySet(title,target){
  const raw=String(title||"").toLowerCase();
  // Require a numbered series sequence. Multi-disc games, years and
  // condition scores must not be confused with separate game numbers.
- const m=raw.match(/\bfinal fantasy\s+(viii|vii|ix|[789])\b((?:\s*(?:,|\/|&|\+|\band\b)\s*(?:viii|vii|ix|[789])\b){1,3})/i);
+ const m=raw.match(/\bfinal fantasy\s+(viii|vii|ix|[789])\b((?:\s*(?:,|\/|&|\+|\band\b)\s*(?:viii|vii|ix|[789])\b){1,3})/i)||(/\b(?:bundle|trilogy|set|collection|job lot)\b/i.test(raw)?raw.match(/\bfinal fantasy\s+(viii|vii|ix|[789])\b((?:\s+(?:viii|vii|ix|[789])\b){1,3})/i):null);
  if(!m)return false;
  const nums=[m[1],...(m[2].match(/\b(?:viii|vii|ix|[789])\b/g)||[])].map(n=>({vii:"7",viii:"8",ix:"9"}[n]||n));
  // A named bonus demo does not turn a complete game into a multi-game set.
