@@ -43,3 +43,15 @@ test("monitoring browser preview requires explicit click and displays only trans
  assert.match(page,/button\.addEventListener\("click",async\(\)=>\{\s*button\.disabled=true;result\.textContent="Checking eligible Saved Hunts…"/);
  assert.match(page,/No emails sent/);
 });
+
+test("test email requires separate flag and cannot accept arbitrary recipients or trigger scheduled delivery",async()=>{
+ let deliveries=0;
+ const body={action:"test-email",huntId:"hunt",revision:"rev"};
+ const config={...env,HUNT_REVIEW_EMAIL_TEST_ENABLED:"true",RESEND_API_KEY:"fixture",AUTH_EMAIL_FROM:"Test <test@example.com>",NOTIFICATION_PROVIDER:"disabled"};
+ const options={loadSession:async()=>({emailNorm:"owner@example.com",userId:"owner"}),storeFactory:()=>({loadConsent:async()=>({email:"owner@example.com"}),claimSend:async()=>true}),deliver:async(notice,opts)=>{deliveries++;assert.equal(notice.kind,"OWNER_SYNTHETIC_TEST");assert.equal(opts.allowSyntheticTest,true);assert.equal((await opts.loadConsent("hunt","owner")).email,"owner@example.com");return {status:"ACCEPTED",providerId:"PRIVATE_ID"};}};
+ assert.equal((await handlePrivateHuntConsent(req(body),env,options)).status,404);
+ assert.equal((await handlePrivateHuntConsent(req(body),{...config,NOTIFICATION_PROVIDER:"enabled"},options)).status,404);
+ assert.equal((await handlePrivateHuntConsent(req({...body,recipient:"other@example.com"}),config,options)).status,400);
+ assert.equal(deliveries,0);
+ const response=await handlePrivateHuntConsent(req(body),config,options);assert.deepEqual(await response.json(),{status:"ACCEPTED"});assert.equal(deliveries,1);
+});
