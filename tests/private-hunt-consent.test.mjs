@@ -55,3 +55,12 @@ test("test email requires separate flag and cannot accept arbitrary recipients o
  assert.equal(deliveries,0);
  const response=await handlePrivateHuntConsent(req(body),config,options);assert.deepEqual(await response.json(),{status:"ACCEPTED"});assert.equal(deliveries,1);
 });
+
+test("recurring preview controls are distinct from the synthetic email and require explicit confirmation",async()=>{
+ const page=await readFile(new URL("../wishlist.html",import.meta.url),"utf8");
+ assert.match(page,/recurringTrialAvailable===true/);
+ assert.match(page,/Opt in to 24-hour recurring trial/);
+ assert.match(page,/policyVersion:"possible-copy-review-v1"/);
+ assert.match(page,/if\(optedIn&&!confirm\(/);
+ assert.match(page,/action:"recurring-set"/);
+});

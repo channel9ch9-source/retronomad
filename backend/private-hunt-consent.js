@@ -5,6 +5,8 @@ import {createReviewNoticeStore} from "./hunt-review-notice-store.js";
 import {runOwnerHuntDryRun} from "./ebay-owner-hunt-dry-run.js";
 import {loadPrivateCatalogue} from "./ebay-private-worker.js";
 import {createEbayBrowseClient} from "./ebay-browse-provider.js";
+import {createRecurringReviewStore,RECURRING_POLICY} from "./hunt-review-recurring-store.js";
+import {ownerTrialConfig} from "./ebay-owner-trial-worker.js";
 export const PRIVATE_HUNT_CONSENT_PATH="/api/private/hunts/review-consent";
 const response=(body,status=200)=>Response.json(body,{status,headers:{"cache-control":"private, no-store","x-content-type-options":"nosniff","x-frame-options":"DENY","content-security-policy":"default-src 'none'; frame-ancestors 'none'"}});
 async function readInput(request){
@@ -25,13 +27,14 @@ export async function handlePrivateHuntConsent(request,env,{loadSession,storeFac
   const session=await loadSession(request,env);
   if(!session||normalizeEmail(session.emailNorm)!==owner||!session.userId)return response({error:"not_found"},404);
   let input;try{input=await readInput(request);}catch{return response({error:"invalid_request"},400);}
-  if(!input||typeof input!=="object"||Array.isArray(input)||Object.keys(input).some(k=>!["action","huntId","revision","optedIn"].includes(k)))return response({error:"invalid_request"},400);
+  if(!input||typeof input!=="object"||Array.isArray(input)||Object.keys(input).some(k=>!["action","huntId","revision","optedIn","policyVersion"].includes(k)))return response({error:"invalid_request"},400);
   const dryRunAvailable=env.HUNT_REVIEW_DRY_RUN_ENABLED==="true"&&Boolean(env.EBAY_PRODUCTION_CLIENT_ID&&env.EBAY_PRODUCTION_CLIENT_SECRET&&env.ASSETS);
   const emailTestAvailable=env.HUNT_REVIEW_EMAIL_TEST_ENABLED==="true"&&Boolean(env.RESEND_API_KEY&&env.AUTH_EMAIL_FROM)&&env.NOTIFICATION_PROVIDER==="disabled";
   const store=storeFactory(env.DB);
+  const trial=ownerTrialConfig(env);
   if(input.action==="capability"&&Object.keys(input).length===1){
    await env.DB.prepare("SELECT opted_in FROM hunt_review_consent LIMIT 1").first();
-   return response({available:true,monitoringEnabled:false,deliveryEnabled:false,dryRunAvailable,...(emailTestAvailable?{emailTestAvailable:true}:{})});
+   return response({available:true,monitoringEnabled:false,deliveryEnabled:false,dryRunAvailable,...(emailTestAvailable?{emailTestAvailable:true}:{}),...(trial.controls?{recurringTrialAvailable:true,recurringMonitoringConfigured:trial.monitoring,recurringDeliveryConfigured:trial.delivery}:{})});
   }
   if(input.action==="dry-run"&&Object.keys(input).length===1){
    if(!dryRunAvailable)return response({error:"not_found"},404);
@@ -44,6 +47,27 @@ export async function handlePrivateHuntConsent(request,env,{loadSession,storeFac
    return response(result);
   }
   if(typeof input.huntId!=="string"||!/^[A-Za-z0-9_-]{1,100}$/.test(input.huntId))return response({error:"invalid_request"},400);
+  // Versioned owner pilot consent only; no provider call or email in this route.
+  if(input.action==="recurring-read"&&Object.keys(input).length===2){
+   if(!trial.controls)return response({error:"not_found"},404);
+   const state=await createRecurringReviewStore(env.DB).getState({huntId:input.huntId,ownerId:session.userId});
+   return state?response(state):response({error:"hunt_unavailable"},404);
+  }
+  if(input.action==="recurring-set"&&typeof input.optedIn==="boolean"){
+   if(!trial.controls)return response({error:"not_found"},404);
+   const current=await loadSession(request,env);
+   if(!current||current.userId!==session.userId||normalizeEmail(current.emailNorm)!==owner)return response({error:"not_found"},404);
+   const recurring=createRecurringReviewStore(env.DB);
+   if(input.optedIn){
+    if(Object.keys(input).length!==5||input.policyVersion!==RECURRING_POLICY||typeof input.revision!=="string")return response({error:"invalid_request"},400);
+    if(!await recurring.grant({huntId:input.huntId,ownerId:session.userId,revision:input.revision,policyVersion:input.policyVersion}))return response({error:"hunt_changed_or_unavailable"},409);
+   }else{
+    if(Object.keys(input).length!==3)return response({error:"invalid_request"},400);
+    if(!await recurring.withdraw({huntId:input.huntId,ownerId:session.userId}))return response({error:"hunt_unavailable"},404);
+   }
+   const state=await recurring.getState({huntId:input.huntId,ownerId:session.userId});
+   return state?response(state):response({error:"hunt_unavailable"},404);
+  }
   if(input.action==="test-email"&&Object.keys(input).length===3&&typeof input.revision==="string"&&input.revision.length<=100){
    if(!emailTestAvailable)return response({error:"not_found"},404);
    const notice={id:crypto.randomUUID(),huntId:input.huntId,ownerId:session.userId,huntRevision:input.revision,kind:"OWNER_SYNTHETIC_TEST",notificationEligible:true,createdAt:new Date().toISOString()};
@@ -62,7 +86,7 @@ export async function handlePrivateHuntConsent(request,env,{loadSession,storeFac
    const state=await store.getConsentState(input.huntId,session.userId);
    return state?response(state):response({error:"hunt_unavailable"},404);
   }
-  if(input.action==="set"&&typeof input.optedIn==="boolean"&&(!input.optedIn||typeof input.revision==="string")){
+  if(input.action==="set"&&!Object.hasOwn(input,"policyVersion")&&typeof input.optedIn==="boolean"&&(!input.optedIn||typeof input.revision==="string")){
    const state=await store.setConsent({huntId:input.huntId,ownerId:session.userId,revision:input.revision,optedIn:input.optedIn});
    return state?response(state):response({error:"hunt_changed_or_unavailable"},409);
   }

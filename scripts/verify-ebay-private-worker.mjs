@@ -8,7 +8,7 @@ import {build} from "esbuild";
 import {EBAY_BUDGET_SCHEMA} from "../backend/ebay-call-budget.js";
 const origin="https://grailraven.com",path="/api/private/ebay/search",detailPath="/api/private/ebay/item";
 const target={catalogueId:"ps1:fixture",game:"Example Game",platform:"PS1",releasePreference:"uk-preferred",editionPreference:"any",completeness:"any",condition:"any",englishRequired:false,excludeBundles:true,excludePromo:true};
-const item={itemId:"v1|123456789012|0",itemWebUrl:"https://www.ebay.co.uk/itm/123456789012",title:"Example Game PS1 PAL",price:{currency:"GBP",value:"20.00"},buyingOptions:["FIXED_PRICE"],seller:{username:"PRIVATE_SELLER"},image:{imageUrl:"https://i.ebayimg.com/images/test.jpg"}};
+const item={itemId:"v1|123456789012|0",itemWebUrl:"https://www.ebay.co.uk/itm/123456789012",title:"Example Game PS1 PAL",price:{currency:"GBP",value:"20.00"},buyingOptions:["FIXED_PRICE"],itemOriginDate:new Date(Date.now()-60000).toISOString(),seller:{username:"PRIVATE_SELLER"},image:{imageUrl:"https://i.ebayimg.com/images/test.jpg"}};
 const calls=[],emailCalls=[];
 const outboundService=async request=>{
  const u=new URL(request.url);
@@ -40,6 +40,12 @@ const bundle=await build({stdin:{contents:`
  import app from "./backend/alerts-worker.js";
  export default {
   async fetch(request,env,ctx){
+   // Fixture-only entry invokes the actual application scheduled handler.
+   if(request.headers.get("x-fixture-cron")==="1"){
+    const jobs=[];
+    await app.scheduled({scheduledTime:Date.now(),cron:"0 * * * *"},{...env,HUNT_REVIEW_RECURRING_TRIAL_ENABLED:"true",HUNT_REVIEW_TRIAL_UNTIL:new Date(Date.now()+3600000).toISOString(),HUNT_REVIEW_RECURRING_EMAIL_ENABLED:"false"},{waitUntil(p){jobs.push(p);}});
+    await Promise.all(jobs);return Response.json({ok:true});
+   }
    const headers=new Headers(request.headers);
    for(const name of ["origin","sec-fetch-site"]){
     const fixture=headers.get("x-fixture-"+name);
@@ -54,7 +60,7 @@ const bundle=await build({stdin:{contents:`
 const mf=new Miniflare(convertV4MiniflareOptions({cf:false,workers:[{
  name:"private-search-fixture",modules:[{type:"ESModule",path:"worker.mjs",contents:bundle.outputFiles[0].text}],
  compatibilityDate:"2026-09-23",compatibilityFlags:["nodejs_compat","fetch_redirect_error"],outboundService,serviceBindings:{ASSETS:assets},d1Databases:["DB"],
- bindings:{PUBLIC_BRAND_DOMAIN:"grailraven.com",APP_ORIGIN:"self",MARKETPLACE_PROVIDER:"disabled",NOTIFICATION_PROVIDER:"disabled",EBAY_PRIVATE_SEARCH_ENABLED:"true",HUNT_REVIEW_PRIVATE_ENABLED:"true",HUNT_REVIEW_DRY_RUN_ENABLED:"true",HUNT_REVIEW_EMAIL_TEST_ENABLED:"true",RESEND_API_KEY:"fixture-resend",AUTH_EMAIL_FROM:"Test <test@example.com>",EBAY_PRIVATE_OWNER_EMAIL:"owner@example.com",EBAY_PRODUCTION_CLIENT_ID:"fixture-id",EBAY_PRODUCTION_CLIENT_SECRET:"fixture-secret"}
+ bindings:{PUBLIC_BRAND_DOMAIN:"grailraven.com",APP_ORIGIN:"self",MARKETPLACE_PROVIDER:"disabled",NOTIFICATION_PROVIDER:"disabled",EBAY_PRIVATE_SEARCH_ENABLED:"true",HUNT_REVIEW_PRIVATE_ENABLED:"true",HUNT_REVIEW_DRY_RUN_ENABLED:"true",HUNT_REVIEW_EMAIL_TEST_ENABLED:"true",HUNT_REVIEW_RECURRING_PREVIEW_ENABLED:"true",RESEND_API_KEY:"fixture-resend",AUTH_EMAIL_FROM:"Test <test@example.com>",EBAY_PRIVATE_OWNER_EMAIL:"owner@example.com",EBAY_PRODUCTION_CLIENT_ID:"fixture-id",EBAY_PRODUCTION_CLIENT_SECRET:"fixture-secret"}
 }]}));
 try{
  const db=await mf.getD1Database("DB","private-search-fixture");
@@ -63,6 +69,11 @@ try{
  assert.equal(migration.slice(migration.indexOf("CREATE TABLE")).trim(),EBAY_BUDGET_SCHEMA.trim());
  const consentMigration=await readFile("backend/migrations/0091_hunt_review_consent.sql","utf8");
  for(const sql of (schema+"\n"+migration+"\n"+consentMigration).replace(/^\s*--[^\n]*$/gm,"").split(";").map(s=>s.trim()).filter(Boolean))await db.prepare(sql).run();
+ for(const p of ["0092_hunt_review_schedule.sql","0093_hunt_review_recurring_consent.sql"]){
+  const text=(await readFile("backend/migrations/"+p,"utf8")).replace(/^\s*--[^\n]*$/gm,"").trim(),start=text.indexOf("CREATE TRIGGER");
+  for(const sql of text.slice(0,start).split(";").map(s=>s.trim()).filter(Boolean))await db.prepare(sql).run();
+  for(const sql of text.slice(start).split(/(?<=END;)\s*(?=CREATE TRIGGER)/).map(s=>s.trim()).filter(Boolean))await db.prepare(sql).run();
+ }
  const stamp=new Date().toISOString(),expiry=new Date(Date.now()+86400000).toISOString();
  for(const [id,email,token] of [["owner","owner@example.com","owner-token"],["other","other@example.com","other-token"]]){
   await db.prepare("INSERT INTO users(id,email_norm,email_display,created_at) VALUES(?,?,?,?)").bind(id,email,email,stamp).run();
@@ -90,7 +101,7 @@ try{
  assert.equal((await consent(null,{action:"capability"})).status,404);
  assert.equal((await consent("other-token",{action:"capability"})).status,404);
  assert.equal((await consent("owner-token",{action:"capability"},{"x-fixture-origin":"https://other.invalid"})).status,404);
- assert.deepEqual(await (await consent("owner-token",{action:"capability"})).json(),{available:true,monitoringEnabled:false,deliveryEnabled:false,dryRunAvailable:true,emailTestAvailable:true});
+ assert.deepEqual(await (await consent("owner-token",{action:"capability"})).json(),{available:true,monitoringEnabled:false,deliveryEnabled:false,dryRunAvailable:true,emailTestAvailable:true,recurringTrialAvailable:true,recurringMonitoringConfigured:false,recurringDeliveryConfigured:false});
  assert.equal((await consent("owner-token",{action:"read",huntId:"hunt-other"})).status,404);
  assert.equal((await consent("owner-token",{action:"set",huntId:"hunt-other",revision:stamp,optedIn:true})).status,409);
  assert.equal((await (await consent("owner-token",{action:"read",huntId:"hunt-owner"})).json()).optedIn,false);
@@ -101,6 +112,30 @@ try{
  assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM hunt_review_dispatch").first()).n,0);
  assert.equal(calls.length,0);
  console.log("Actual isolated Worker/D1 private consent: owner authorization, revision check, opt-in and withdrawal passed without outbound calls.");
+ const recurringBody={action:"recurring-set",huntId:"hunt-owner",optedIn:true,revision:stamp,policyVersion:"possible-copy-review-v1"};
+ assert.equal((await consent(null,recurringBody)).status,404);
+ assert.equal((await consent("other-token",recurringBody)).status,404);
+ assert.equal((await consent("owner-token",{...recurringBody,huntId:"hunt-other"})).status,409);
+ assert.equal((await consent("owner-token",{...recurringBody,policyVersion:"wrong"})).status,400);
+ assert.equal((await consent("owner-token",recurringBody)).status,409);
+ assert.equal((await (await consent("owner-token",{action:"set",huntId:"hunt-owner",revision:stamp,optedIn:true})).json()).optedIn,true);
+ const grant=await (await consent("owner-token",recurringBody)).json();assert.equal(grant.optedIn,true);assert.ok(grant.expiresAt);
+ // Invoke actual scheduled handler through fixture-only dispatch. Owner has
+ // recurring consent and synthetic listing data; email gate remains off.
+ const fixtureCron=await worker.fetch(origin+"/",{headers:{"x-fixture-cron":"1"}});
+ assert.equal(fixtureCron.status,200);assert.equal(calls.length,2);assert.equal(emailCalls.length,0);
+ assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM hunt_review_schedule WHERE owner_id='owner'").first()).n,1);
+ assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM hunt_review_schedule WHERE owner_id='other'").first()).n,0);
+ assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM hunt_review_dispatch").first()).n,0);
+ await db.prepare("DELETE FROM ebay_api_budget").run();calls.length=0;
+ console.log("Actual application scheduled handler: designated-owner recurring lookup with delivery disabled passed.");
+
+ assert.equal((await (await consent("owner-token",{action:"recurring-read",huntId:"hunt-owner"})).json()).optedIn,true);
+ assert.equal((await (await consent("owner-token",{action:"recurring-set",huntId:"hunt-owner",optedIn:false})).json()).optedIn,false);
+ await consent("owner-token",{action:"set",huntId:"hunt-owner",optedIn:false});
+ assert.equal(calls.length,0);assert.equal(emailCalls.length,0);
+ console.log("Actual isolated Worker/D1 recurring owner controls: auth, explicit consent, policy version, withdrawal, zero network passed.");
+
  // Manual dry-run with the same real Worker, isolated D1 and synthetic eBay.
  assert.equal((await consent(null,{action:"dry-run"})).status,404);
  assert.equal((await consent("other-token",{action:"dry-run"})).status,404);

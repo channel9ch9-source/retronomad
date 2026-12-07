@@ -140,3 +140,13 @@ test("page requests use bounded numeric offsets and never follow a provider next
  assert.equal(new URL(requests[1]).hostname,"api.ebay.com");
  assert.equal(requests.length,2);
 });
+
+test("new listing sort is explicit and origin date is distinct from creation date",async()=>{
+ const {calls,client}=mock();
+ await client.search(target,{newlyListed:true});
+ assert.equal(new URL(calls[1].url).searchParams.get("sort"),"newlyListed");
+ await assert.rejects(client.search(target,{newlyListed:"true"}),{code:"invalid_sort"});
+ assert.equal(normalizeEbayItem({...fixture(),itemOriginDate:"2026-12-07T19:20:00Z",itemCreationDate:"2026-12-07T20:00:00Z"}).itemOriginDate,"2026-12-07T19:20:00.000Z");
+ assert.equal(normalizeEbayItem({...fixture(),itemCreationDate:"2026-12-07T20:00:00Z"}).itemOriginDate,undefined);
+ assert.equal(normalizeEbayItem({...fixture(),itemOriginDate:"invalid"}).itemOriginDate,undefined);
+});

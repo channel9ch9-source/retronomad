@@ -43,3 +43,6 @@ jobs:
 
       - name: Verify owner-only eBay Worker runtime
         run: node scripts/verify-ebay-private-worker.mjs
+
+      - name: Verify isolated Saved Hunt schedule runtime
+        run: node scripts/verify-ebay-schedule-runtime.mjs
