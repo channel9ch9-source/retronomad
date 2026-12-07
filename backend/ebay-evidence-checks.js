@@ -16,8 +16,44 @@ function platformClaims(row){
  for(const value of values(row,"platform"))if(/^(?:sony )?playstation$/.test(normalize(value)))claims.add("PS1");
  return claims;
 }
+// Exclude explicit merchandise product wording, not incidental gifts or
+// words that form part of a legitimate game's canonical title.
+function titleWithoutTarget(title,target){
+ const words=normalize(target.game);
+ return words?(" "+normalize(title)+" ").replace(" "+words+" "," ").trim():normalize(title);
+}
+function nonGameMerchandise(title,target){
+ const text=titleWithoutTarget(title,target);
+ const product=/\b(?:mug(?:s)?(?: cup)?|cup(?:s)?|t shirt|tee shirt|hoodie|poster|keyring|keychain|mouse mat|mousepad|sticker(?:s)?|fridge magnet|coaster(?:s)?)\b/;
+ if(!product.test(text))return false;
+ // A real game accompanied by a free gift is not necessarily merchandise only.
+ if(/\b(?:with|plus|includes?|including|bonus|free)\b.{0,30}\b(?:mug|cup|poster|keyring|keychain|sticker|coaster)\b/.test(text)&&/\b(?:cib|complete|disc|disk|boxed|manual)\b/.test(text))return false;
+ return true;
+}
+function abbreviatedFinalFantasySet(title,target){
+ if(target.platform!=="PS1"||!/^final fantasy (?:vii|viii|ix|7|8|9)$/i.test(target.game))return false;
+ const raw=String(title||"").toLowerCase();
+ // Require a numbered series sequence. Multi-disc games, years and
+ // condition scores must not be confused with separate game numbers.
+ const m=raw.match(/\bfinal fantasy\s+(viii|vii|ix|[789])\b((?:\s*(?:,|\/|&|\+|\band\b)\s*(?:viii|vii|ix|[789])\b){1,3})/i);
+ if(!m)return false;
+ const nums=[m[1],...(m[2].match(/\b(?:viii|vii|ix|[789])\b/g)||[])].map(n=>({vii:"7",viii:"8",ix:"9"}[n]||n));
+ // A named bonus demo does not turn a complete game into a multi-game set.
+ if(nums.length===2&&/^\s*(?:playable\s+)?demo\b/i.test(raw.slice(m.index+m[0].length)))return false;
+ return new Set(nums).size>1;
+}
+
 export function applyEbayEvidenceChecks(target,row,{identityResolver}={}){
  const c={...row.classification},m={...row.match},review=[],excluded=[];
+ if(nonGameMerchandise(row.title,target)){
+  c.itemType="MERCHANDISE";
+  excluded.push("Listing title describes merchandise rather than a usable game copy.");
+ }
+ if(abbreviatedFinalFantasySet(row.title,target)){
+  c.isBundle=true;
+  if(target.excludeBundles!==false)excluded.push("Multi-game series set is excluded by the target.");
+  else review.push("Multiple game releases in this set require separate verification.");
+ }
  const platforms=platformClaims(row);
  if(platforms.size===1&&!platforms.has(target.platform))excluded.push("Explicit seller platform differs from the requested console.");
  else if(platforms.size>1)review.push("Listing title or item specifics contain conflicting platform claims.");
