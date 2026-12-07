@@ -43,3 +43,22 @@ test("claim deduplicates across hunts and respects pause and deletion",async()=>
   assert.equal(f.sqlite.prepare("SELECT COUNT(*) AS n FROM hunt_review_dispatch").get().n,0);
  }finally{f.sqlite.close();}
 });
+
+test("explicit consent is revision-bound and owner-only; stale opt-out still works",async()=>{
+ const f=fixture();
+ try{
+  assert.deepEqual(await f.store.getConsentState("hunt-1","user-1"),{huntId:"hunt-1",revision:f.t,optedIn:false});
+  assert.equal(await f.store.getConsentState("hunt-1","other"),null);
+  assert.equal(await f.store.setConsent({huntId:"hunt-1",ownerId:"other",revision:f.t,optedIn:true}),null);
+  assert.equal(await f.store.setConsent({huntId:"hunt-1",ownerId:"user-1",revision:"stale",optedIn:true}),null);
+  assert.equal((await f.store.setConsent({huntId:"hunt-1",ownerId:"user-1",revision:f.t,optedIn:true})).optedIn,true);
+  assert.equal((await f.store.getConsentState("hunt-1","user-1")).optedIn,true);
+  f.sqlite.exec("UPDATE saved_hunts SET client_updated_at='changed',status='PAUSED' WHERE id='hunt-1'");
+  assert.equal((await f.store.getConsentState("hunt-1","user-1")).optedIn,false);
+  assert.equal(await f.store.setConsent({huntId:"hunt-1",ownerId:"user-1",revision:"changed",optedIn:true}),null);
+  assert.equal((await f.store.setConsent({huntId:"hunt-1",ownerId:"user-1",revision:f.t,optedIn:false})).optedIn,false);
+  f.sqlite.exec("UPDATE saved_hunts SET status='ACTIVE' WHERE id='hunt-1'");
+  assert.equal(await f.store.loadConsent("hunt-1","user-1"),null);
+  assert.equal(await claim(f),false);
+ }finally{f.sqlite.close();}
+});
