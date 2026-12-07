@@ -18,7 +18,12 @@ export async function deliverHuntReviewNotice(notice,{enabled=false,apiKey,from,
   // reserve per-owner capacity and dedupe a notice. Never claim again on
   // uncertain delivery without reconciling it; fail closed by default.
   if(await claimSend({noticeId:notice.id,huntId:notice.huntId,ownerId:notice.ownerId,huntRevision:notice.huntRevision})!==true)return blocked("send_not_reserved");
-  const payload={from,to:[consent.email],subject:"GrailRaven — review your Saved Hunt",text:"A recent check found a possible copy for one of your Saved Hunts. This is not a verified match or a guarantee that an item remains available.\n\nSign in to review current results: https://grailraven.com/wishlist\n\nYou can change or turn off Saved Hunt notifications on that page."};
+  // Narrow the opt-out race: re-read immediately after the atomic claim.
+  // A reservation is intentionally consumed even if consent was withdrawn.
+  // An external request already in flight cannot be recalled.
+  const current=await loadConsent(notice.huntId,notice.ownerId);
+  if(!current||current.ownerId!==notice.ownerId||current.huntId!==notice.huntId||current.active!==true||current.reviewAlertOptIn!==true||current.revision!==notice.huntRevision||current.email!==consent.email||!validEmail(current.email))return blocked("consent_changed_after_claim");
+  const payload={from,to:[current.email],subject:"GrailRaven — review your Saved Hunt",text:"A recent check found a possible copy for one of your Saved Hunts. This is not a verified match or a guarantee that an item remains available.\n\nSign in to review current results: https://grailraven.com/wishlist\n\nYou can change or turn off Saved Hunt notifications on that page."};
   const response=await fetcher("https://api.resend.com/emails",{method:"POST",redirect:"error",signal:AbortSignal.timeout(10000),headers:{"content-type":"application/json",authorization:"Bearer "+apiKey,"Idempotency-Key":"grailraven-hunt-review/"+notice.id},body:JSON.stringify(payload)});
   if(!response.ok)return {status:"DELIVERY_UNCONFIRMED",reason:"provider_rejected",httpStatus:response.status};
   const body=await response.json();
