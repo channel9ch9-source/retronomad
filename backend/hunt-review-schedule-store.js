@@ -66,14 +66,14 @@ export function createHuntScheduleStore(db,{now=()=>new Date(),newLeaseId=()=>cr
       AND h.alert_requested=1 AND c.opted_in=1 AND c.hunt_revision=h.client_updated_at
       AND (s.lease_until IS NULL OR s.lease_until<=?)
       AND (s.hunt_revision IS NULL OR s.hunt_revision<>h.client_updated_at OR s.next_due_at<=?)
-      ${recurringOnly?"AND EXISTS (SELECT 1 FROM hunt_review_recurring_consent r WHERE r.hunt_id=h.id AND r.owner_id=h.owner_id AND r.hunt_revision=h.client_updated_at AND r.policy_version=\u0027possible-copy-review-v1\u0027)":""}
+      ${recurringOnly?"AND EXISTS (SELECT 1 FROM hunt_review_recurring_consent r WHERE r.hunt_id=h.id AND r.owner_id=h.owner_id AND r.hunt_revision=h.client_updated_at AND r.policy_version=\u0027possible-copy-review-v1\u0027 AND r.expires_at>?)":""}
     ORDER BY COALESCE(s.next_due_at,''),h.id LIMIT ?
     ON CONFLICT(hunt_id) DO UPDATE SET hunt_revision=excluded.hunt_revision,
       next_due_at=excluded.next_due_at,lease_id=excluded.lease_id,lease_until=excluded.lease_until
     WHERE hunt_review_schedule.owner_id=excluded.owner_id
       AND (hunt_review_schedule.lease_until IS NULL OR hunt_review_schedule.lease_until<=?)
     RETURNING hunt_id AS huntId,hunt_revision AS revision
-   `).bind(stamp,leaseId,until,ownerId,stamp,stamp,limit,stamp).all();
+   `).bind(stamp,leaseId,until,ownerId,stamp,stamp,...(recurringOnly?[stamp]:[]),limit,stamp).all();
    if(!Array.isArray(result.results))throw Error("schedule_claim_unavailable");
    return {leaseId,expiresAt:until,hunts:result.results.map(row=>({huntId:row.huntId,revision:row.revision}))};
   },

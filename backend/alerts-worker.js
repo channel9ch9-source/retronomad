@@ -24,6 +24,7 @@ import { evaluateNormalizedCandidates } from "./search-engine.js";
 import { PUBLIC_PC_PATH, handlePublicPriceChartingSearch } from "./pricecharting-public.js";
 import { EBAY_DELETION_PATH, handleEbayDeletion } from "./ebay-account-deletion.js";
 import { PRIVATE_HUNT_CONSENT_PATH, handlePrivateHuntConsent } from "./private-hunt-consent.js";
+import { ownerTrialConfig,runOwnerTrialCron } from "./ebay-owner-trial-worker.js";
 import { PRIVATE_EBAY_SEARCH_PATH, PRIVATE_EBAY_DETAIL_PATH, PRIVATE_EBAY_CAPABILITY_PATH, handlePrivateEbaySearch } from "./ebay-private-worker.js";
 import {
   normalizeEmail, validEmail, randomToken, sha256Hex, isoAfterMinutes,
@@ -795,6 +796,8 @@ export default {
   },
 
   async scheduled(event, env, ctx) {
-    ctx.waitUntil(runDue(env, 25));
+    if(ownerTrialConfig(env).monitoring){
+      ctx.waitUntil(runOwnerTrialCron(env).catch(()=>{console.warn("grailraven_owner_trial_failed");}));
+    }else ctx.waitUntil(runDue(env, 25));
   }
 };

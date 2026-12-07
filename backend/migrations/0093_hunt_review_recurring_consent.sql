@@ -4,7 +4,8 @@ CREATE TABLE IF NOT EXISTS hunt_review_recurring_consent (
  owner_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
  hunt_revision TEXT NOT NULL,
  policy_version TEXT NOT NULL CHECK(policy_version='possible-copy-review-v1'),
- accepted_at TEXT NOT NULL
+ accepted_at TEXT NOT NULL,
+ expires_at TEXT NOT NULL
 );
 CREATE TRIGGER IF NOT EXISTS invalidate_recurring_consent_on_preview_update
 AFTER UPDATE ON hunt_review_consent
