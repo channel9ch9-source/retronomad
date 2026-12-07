@@ -1,0 +1,83 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {DatabaseSync} from "node:sqlite";
+import {readFile} from "node:fs/promises";
+import {createReviewNoticeStore} from "../backend/hunt-review-notice-store.js";
+import {createRecurringReviewStore,RECURRING_POLICY} from "../backend/hunt-review-recurring-store.js";
+import {createHuntScheduleStore} from "../backend/hunt-review-schedule-store.js";
+import {createCatalogueIdentityResolver} from "../backend/catalogue-identity.js";
+import {runRestrictedOwnerNoticeTrial} from "../backend/ebay-restricted-owner-notice-trial.js";
+const schema=await Promise.all(["0001_initial.sql","0090_ebay_api_budget.sql","0091_hunt_review_consent.sql","0092_hunt_review_schedule.sql","0093_hunt_review_recurring_consent.sql"].map(p=>readFile(new URL("../backend/migrations/"+p,import.meta.url),"utf8")));
+const stamp="2026-12-07T20:00:00.000Z";
+const target={game:"Final Fantasy VII",catalogueId:"ps1:ff7",platform:"PS1",releasePreference:"uk-preferred",editionPreference:"original",completeness:"cib",condition:"any",englishRequired:false,excludeBundles:true,excludePromo:true};
+const identityResolver=createCatalogueIdentityResolver([{id:target.catalogueId,title:target.game,platform:"PS1",coverage:"PALSCOUT_DEEP"}]);
+async function fixture(){
+ const sql=new DatabaseSync(":memory:");sql.exec(schema.join("\n"));
+ const db={prepare(q){const stmt=sql.prepare(q);return {bind(...args){return {first:async()=>stmt.get(...args),all:async()=>({results:stmt.all(...args)}),run:async()=>stmt.run(...args)};}};}};
+ let time=Date.parse(stamp);const now=()=>new Date(time);
+ const consent=createReviewNoticeStore(db,{now}),recurring=createRecurringReviewStore(db,{now}),schedule=createHuntScheduleStore(db,{now});
+ for(const [owner,id] of [["owner","a"],["owner","b"],["other","c"]]){
+  sql.prepare("INSERT OR IGNORE INTO users(id,email_norm,email_display,created_at) VALUES(?,?,?,?)").run(owner,owner+"@example.com",owner+"@example.com",stamp);
+  sql.prepare("INSERT INTO saved_hunts(id,owner_id,label,target_json,status,alert_requested,created_at,client_updated_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?)").run(id,owner,"Fixture",JSON.stringify(target),"ACTIVE",1,stamp,stamp,stamp);
+  await consent.setConsent({huntId:id,ownerId:owner,revision:stamp,optedIn:true});
+ }
+ const grant=(id="a",ownerId="owner")=>recurring.grant({huntId:id,ownerId,revision:stamp,policyVersion:RECURRING_POLICY});
+ let searches=0,sends=0;
+ const options={enabled:true,deliveryEnabled:true,identityResolver,now,apiKey:"fixture",from:"Test <test@example.com>",
+  client:{search:async(q,o)=>{searches++;assert.equal(o.newlyListed,true);return {rows:[{source:"ebay",externalId:"PRIVATE_FIXTURE",canonicalUrl:"PRIVATE_URL",title:"Final Fantasy VII PS1 PAL UK black label CIB SCES-00867",currency:"GBP",itemPrice:50,itemOriginDate:new Date(time-60000).toISOString()}]};}},
+  fetcher:async(url,init)=>{sends++;assert.equal(url,"https://api.resend.com/emails");assert.deepEqual(JSON.parse(init.body).to,["owner@example.com"]);assert.ok(!init.body.includes("PRIVATE_")&&!init.body.includes("SCES"));return Response.json({id:"fixture"});}
+ };
+ return {sql,db,now,consent,recurring,schedule,grant,options,advance:ms=>time+=ms,counts:()=>({searches,sends})};
+}
+test("preview opt-in alone never enrolls a recurring hunt; separate grant and disabled transport are enforced",async()=>{
+ const f=await fixture();try{
+  assert.equal((await runRestrictedOwnerNoticeTrial(f.db,"owner",{...f.options,enabled:false})).status,"DISABLED");
+  assert.equal((await runRestrictedOwnerNoticeTrial(f.db,"owner",f.options)).claimed,0);
+  assert.deepEqual(f.counts(),{searches:0,sends:0});
+  assert.equal(await f.grant("c","owner"),false);
+  assert.equal(await f.recurring.grant({huntId:"a",ownerId:"owner",revision:stamp,policyVersion:"wrong"}),false);
+  assert.equal(await f.grant(),true);assert.equal(await f.grant("c","other"),true);
+  const result=await runRestrictedOwnerNoticeTrial(f.db,"owner",{...f.options,deliveryEnabled:false});
+  assert.equal(result.claimed,1);assert.equal(result.requests,1);assert.equal(result.accepted,0);assert.deepEqual(f.counts(),{searches:1,sends:0});
+  assert.equal(f.sql.prepare("SELECT COUNT(*) AS n FROM hunt_review_schedule WHERE owner_id='other'").get().n,0);
+ }finally{f.sql.close();}
+});
+test("restricted mock trial connects recent search to consent-bound email, with duplicate suppression",async()=>{
+ const f=await fixture();try{
+  await f.grant();await f.grant("b");
+  const first=await runRestrictedOwnerNoticeTrial(f.db,"owner",f.options);
+  assert.deepEqual(first,{status:"RESTRICTED_TRIAL_EXERCISE",requests:1,claimed:2,accepted:1,unconfirmed:0});
+  assert.deepEqual(f.counts(),{searches:1,sends:1});
+  f.advance(60*60000);
+  const second=await runRestrictedOwnerNoticeTrial(f.db,"owner",f.options);
+  assert.equal(second.requests,1);assert.equal(second.accepted,0);assert.deepEqual(f.counts(),{searches:2,sends:1});
+  for(const table of ["hunt_matches","notification_queue","monitor_runs"])assert.equal(f.sql.prepare("SELECT COUNT(*) AS n FROM "+table).get().n,0);
+  assert.equal(f.sql.prepare("SELECT COUNT(*) AS n FROM hunt_review_dispatch").get().n,1);
+ }finally{f.sql.close();}
+});
+test("recurring withdrawal and regrant invalidate old lease; preview withdrawal removes recurring permission",async()=>{
+ const f=await fixture();try{
+  await f.grant();const claim=await f.schedule.claimDue("owner",{recurringOnly:true,limit:1});
+  const args={...claim.hunts[0],ownerId:"owner",leaseId:claim.leaseId};
+  assert.ok(await f.recurring.loadConsent(args));
+  assert.equal(await f.grant(),true);assert.ok(await f.recurring.loadConsent(args));
+  await f.recurring.withdraw({huntId:"a",ownerId:"owner"});await f.grant();
+  assert.equal(await f.recurring.loadConsent(args),null);assert.equal(await f.recurring.claimSend(args,"old"),false);
+  await f.consent.setConsent({huntId:"a",ownerId:"owner",optedIn:false});
+  await f.consent.setConsent({huntId:"a",ownerId:"owner",revision:stamp,optedIn:true});
+  assert.equal((await runRestrictedOwnerNoticeTrial(f.db,"owner",f.options)).claimed,0);
+  assert.equal(f.sql.prepare("SELECT COUNT(*) AS n FROM hunt_review_recurring_consent").get().n,0);
+  assert.deepEqual(f.counts(),{searches:0,sends:0});
+ }finally{f.sql.close();}
+});
+test("withdrawal during lookup blocks scheduled email even if consent is regranted",async()=>{
+ const f=await fixture();try{
+  await f.grant();
+  const client={search:async(...args)=>{
+   await f.recurring.withdraw({huntId:"a",ownerId:"owner"});await f.grant();return f.options.client.search(...args);
+  }};
+  const result=await runRestrictedOwnerNoticeTrial(f.db,"owner",{...f.options,client});
+  assert.equal(result.requests,1);assert.equal(result.accepted,0);assert.equal(f.counts().sends,0);
+  assert.equal(f.sql.prepare("SELECT COUNT(*) AS n FROM hunt_review_dispatch").get().n,0);
+ }finally{f.sql.close();}
+});

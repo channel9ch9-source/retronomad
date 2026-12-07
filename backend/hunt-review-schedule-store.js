@@ -49,8 +49,8 @@ export function createHuntScheduleStore(db,{now=()=>new Date(),newLeaseId=()=>cr
    if(!Array.isArray(result.results))throw Error("due_owner_list_unavailable");
    return result.results.map(row=>row.ownerId).filter(safeId);
   },
-  async claimDue(ownerId,{limit=25,leaseMinutes=5}={}){
-   if(!safeId(ownerId)||!Number.isInteger(limit)||limit<1||limit>50||!Number.isInteger(leaseMinutes)||leaseMinutes<1||leaseMinutes>10)throw Error("invalid_schedule_claim");
+  async claimDue(ownerId,{limit=25,leaseMinutes=5,recurringOnly=false}={}){
+   if(typeof recurringOnly!=="boolean"||!safeId(ownerId)||!Number.isInteger(limit)||limit<1||limit>50||!Number.isInteger(leaseMinutes)||leaseMinutes<1||leaseMinutes>10)throw Error("invalid_schedule_claim");
    const time=now(),stamp=time.toISOString(),until=new Date(time.getTime()+leaseMinutes*60000).toISOString(),leaseId=newLeaseId();
    if(!safeId(leaseId))throw Error("invalid_lease_id");
    // One SQLite statement atomically selects and leases current eligible hunts.
@@ -66,6 +66,7 @@ export function createHuntScheduleStore(db,{now=()=>new Date(),newLeaseId=()=>cr
       AND h.alert_requested=1 AND c.opted_in=1 AND c.hunt_revision=h.client_updated_at
       AND (s.lease_until IS NULL OR s.lease_until<=?)
       AND (s.hunt_revision IS NULL OR s.hunt_revision<>h.client_updated_at OR s.next_due_at<=?)
+      ${recurringOnly?"AND EXISTS (SELECT 1 FROM hunt_review_recurring_consent r WHERE r.hunt_id=h.id AND r.owner_id=h.owner_id AND r.hunt_revision=h.client_updated_at AND r.policy_version=\u0027possible-copy-review-v1\u0027)":""}
     ORDER BY COALESCE(s.next_due_at,''),h.id LIMIT ?
     ON CONFLICT(hunt_id) DO UPDATE SET hunt_revision=excluded.hunt_revision,
       next_due_at=excluded.next_due_at,lease_id=excluded.lease_id,lease_until=excluded.lease_until
