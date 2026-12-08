@@ -110,3 +110,23 @@ test("owner trial diagnostic distinguishes empty results from handled upstream f
   }finally{f.sql.close();}
  }
 });
+
+test("owner pilot can continue after five historic reservations but never exceed 100 in the rolling window",async()=>{
+ const f=await fixture();try{
+  await f.grant();
+  const hour=Math.floor(f.now().getTime()/3600000);
+  f.sql.prepare("INSERT INTO ebay_api_budget(hour_utc,lane,used) VALUES(?,?,?)").run(hour,"monitor",5);
+  const options={...f.options,deliveryEnabled:false};
+  const first=await runRestrictedOwnerNoticeTrial(f.db,"owner",options);
+  assert.equal(first.requests,1);assert.equal(first.diagnostics.deferredBudget,0);
+  assert.equal(f.sql.prepare("SELECT used FROM ebay_api_budget WHERE lane='monitor'").get().used,6);
+  f.advance(60*60000);
+  f.sql.prepare("UPDATE ebay_api_budget SET used=99 WHERE lane='monitor'").run();
+  const last=await runRestrictedOwnerNoticeTrial(f.db,"owner",options);
+  assert.equal(last.requests,1);assert.equal(f.sql.prepare("SELECT SUM(used) AS n FROM ebay_api_budget WHERE lane='monitor'").get().n,100);
+  f.advance(60*60000);
+  const denied=await runRestrictedOwnerNoticeTrial(f.db,"owner",options);
+  assert.equal(denied.requests,0);assert.equal(denied.diagnostics.deferredBudget,1);
+  assert.equal(f.counts().sends,0);
+ }finally{f.sql.close();}
+});
