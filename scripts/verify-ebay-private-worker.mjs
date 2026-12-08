@@ -122,8 +122,6 @@ try{
  const grant=await (await consent("owner-token",recurringBody)).json();assert.equal(grant.optedIn,true);assert.ok(grant.expiresAt);
  // Invoke actual scheduled handler through fixture-only dispatch. Owner has
  // recurring consent and synthetic listing data; email gate remains off.
- const disabledCron=await worker.fetch(origin+"/",{headers:{"x-fixture-cron":"disabled"}});
- assert.equal(disabledCron.status,200);assert.equal(calls.length,0);assert.equal(emailCalls.length,0);
  const fixtureCron=await worker.fetch(origin+"/",{headers:{"x-fixture-cron":"1"}});
  assert.equal(fixtureCron.status,200);assert.equal(calls.length,2);assert.equal(emailCalls.length,0);
  assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM hunt_review_schedule WHERE owner_id='owner'").first()).n,1);
@@ -195,4 +193,10 @@ try{
   assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM "+table).first()).n,0);
  }
  console.log("Actual isolated Worker/D1 owner-only eBay search, details, quota, session revocation and zero listing persistence passed.");
+ // Legacy fallback may write its own run status, so exercise it only after
+ // the private-path no-persistence assertions have completed.
+ const beforeDisabledCalls=calls.length,beforeDisabledEmails=emailCalls.length;
+ const disabledCron=await worker.fetch(origin+"/",{headers:{"x-fixture-cron":"disabled"}});
+ assert.equal(disabledCron.status,200);assert.equal(calls.length,beforeDisabledCalls);assert.equal(emailCalls.length,beforeDisabledEmails);
+ console.log("Actual scheduled handler: disabled private trial produces heartbeat and no outbound calls.");
 }finally{await mf.dispose();}
