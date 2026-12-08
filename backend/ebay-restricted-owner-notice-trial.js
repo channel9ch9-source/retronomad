@@ -27,23 +27,32 @@ export async function runRestrictedOwnerNoticeTrial(db,ownerId,{enabled=false,de
  const plan=planEbayHuntChecks(hunts,{identityResolver,now:now(),maxGroups:1,maxHunts:2});
  const evaluated=await evaluateEbayHuntPlan(plan,{identityResolver,client,reserve:lane=>budget.reserve(lane),isEligible:eligible,recentWindow});
  const outcomes=new Map(evaluated.outcomes.map(row=>[row.huntId,row]));
+ // Aggregate operational outcomes only: no hunt IDs, listing data or provider errors.
+ const diagnostics={deliveryEnabled,possibleCopy:0,reviewRequired:0,noCandidateInPage:0,checkUnavailable:0,deferredBudget:0,consentChanged:0,notEvaluated:0,emailBlocked:0,leaseNotCompleted:0};
+ const countKeys={POSSIBLE_COPY:"possibleCopy",REVIEW_REQUIRED:"reviewRequired",NO_CANDIDATE_IN_PAGE:"noCandidateInPage",CHECK_UNAVAILABLE:"checkUnavailable",DEFERRED_BUDGET:"deferredBudget",CONSENT_CHANGED:"consentChanged"};
  let accepted=0,unconfirmed=0;
  for(const args of byId.values()){
   const row=outcomes.get(args.huntId);
+  const countKey=Object.hasOwn(countKeys,row?.status)?countKeys[row.status]:"notEvaluated";
+  diagnostics[countKey]++;
   // Only fresh seller-supported candidates, never verified-match alerts.
   // Do not expose eligibility in dry-run output or accept a caller notice.
-  if(deliveryEnabled&&row?.status==="POSSIBLE_COPY"&&await eligible(args.huntId)){
+  if(deliveryEnabled&&row?.status==="POSSIBLE_COPY"){
+   if(!await eligible(args.huntId))diagnostics.emailBlocked++;
+   else {
    const notice={id:crypto.randomUUID(),huntId:args.huntId,ownerId:args.ownerId,huntRevision:args.revision,kind:"POSSIBLE_COPY_REVIEW",notificationEligible:true,createdAt:now().toISOString()};
    const result=await deliverHuntReviewNotice(notice,{enabled:true,apiKey,from,fetcher,now:now(),
     loadConsent:async(huntId,ownerId)=>huntId===args.huntId&&ownerId===args.ownerId?loadAllowed(args):null,
     claimSend:async input=>input.huntId===args.huntId&&input.ownerId===args.ownerId&&input.huntRevision===args.revision?recurring.claimSend(args,input.noticeId):false});
    if(result.status==="ACCEPTED")accepted++;
    else if(result.status==="DELIVERY_UNCONFIRMED")unconfirmed++;
+   else diagnostics.emailBlocked++;
+   }
   }
   // The hourly cron must not skip every second tick because completion took
   // a few seconds. A 45-minute due delay leaves room for hourly invocation.
   const delayMinutes=row&&["POSSIBLE_COPY","REVIEW_REQUIRED","NO_CANDIDATE_IN_PAGE"].includes(row.status)?45:15;
-  await schedule.complete({...args,delayMinutes});
+  if(!await schedule.complete({...args,delayMinutes}))diagnostics.leaseNotCompleted++;
  }
- return {status:"RESTRICTED_TRIAL_EXERCISE",requests:evaluated.requests,claimed:claim.hunts.length,accepted,unconfirmed};
+ return {status:"RESTRICTED_TRIAL_EXERCISE",requests:evaluated.requests,claimed:claim.hunts.length,accepted,unconfirmed,diagnostics};
 }
