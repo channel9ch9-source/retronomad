@@ -150,7 +150,8 @@ try{
  const dry=await consent("owner-token",{action:"dry-run"});assert.equal(dry.status,200,"dry run status: "+await dry.clone().text());
  const dryResult=await dry.json();
  assert.equal(dryResult.status,"DRY_RUN");assert.equal(dryResult.requests,1);
- assert.deepEqual(dryResult.outcomes.map(x=>[x.huntId,x.status]),[["hunt-owner","REVIEW_REQUIRED"],["hunt-owner-two","NO_CANDIDATE_IN_PAGE"]]);
+ assert.equal(dryResult.outcomes.length,2);
+ assert.deepEqual(Object.fromEntries(dryResult.outcomes.map(x=>[x.huntId,x.status])),{"hunt-owner":"REVIEW_REQUIRED","hunt-owner-two":"NO_CANDIDATE_IN_PAGE"});
  assert.ok(dryResult.outcomes.every(x=>x.notificationEligible===false));
  assert.ok(!JSON.stringify(dryResult).includes("PRIVATE_SELLER"));assert.ok(!JSON.stringify(dryResult).includes(item.itemId));
  assert.equal(calls.length,2);
