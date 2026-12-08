@@ -41,9 +41,9 @@ const bundle=await build({stdin:{contents:`
  export default {
   async fetch(request,env,ctx){
    // Fixture-only entry invokes the actual application scheduled handler.
-   if(request.headers.get("x-fixture-cron")==="1"){
+   if(["1","disabled"].includes(request.headers.get("x-fixture-cron"))){
     const jobs=[];
-    await app.scheduled({scheduledTime:Date.now(),cron:"0 * * * *"},{...env,HUNT_REVIEW_RECURRING_TRIAL_ENABLED:"true",HUNT_REVIEW_TRIAL_UNTIL:new Date(Date.now()+3600000).toISOString(),HUNT_REVIEW_RECURRING_EMAIL_ENABLED:"false"},{waitUntil(p){jobs.push(p);}});
+    await app.scheduled({scheduledTime:Date.now(),cron:"0 * * * *"},{...env,HUNT_REVIEW_RECURRING_TRIAL_ENABLED:request.headers.get("x-fixture-cron")==="1"?"true":"false",HUNT_REVIEW_TRIAL_UNTIL:new Date(Date.now()+3600000).toISOString(),HUNT_REVIEW_RECURRING_EMAIL_ENABLED:"false"},{waitUntil(p){jobs.push(p);}});
     await Promise.all(jobs);return Response.json({ok:true});
    }
    const headers=new Headers(request.headers);
@@ -148,7 +148,8 @@ try{
  const dry=await consent("owner-token",{action:"dry-run"});assert.equal(dry.status,200,"dry run status: "+await dry.clone().text());
  const dryResult=await dry.json();
  assert.equal(dryResult.status,"DRY_RUN");assert.equal(dryResult.requests,1);
- assert.deepEqual(dryResult.outcomes.map(x=>[x.huntId,x.status]),[["hunt-owner","REVIEW_REQUIRED"],["hunt-owner-two","NO_CANDIDATE_IN_PAGE"]]);
+ assert.equal(dryResult.outcomes.length,2);
+ assert.deepEqual(Object.fromEntries(dryResult.outcomes.map(x=>[x.huntId,x.status])),{"hunt-owner":"REVIEW_REQUIRED","hunt-owner-two":"NO_CANDIDATE_IN_PAGE"});
  assert.ok(dryResult.outcomes.every(x=>x.notificationEligible===false));
  assert.ok(!JSON.stringify(dryResult).includes("PRIVATE_SELLER"));assert.ok(!JSON.stringify(dryResult).includes(item.itemId));
  assert.equal(calls.length,2);
@@ -192,4 +193,10 @@ try{
   assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM "+table).first()).n,0);
  }
  console.log("Actual isolated Worker/D1 owner-only eBay search, details, quota, session revocation and zero listing persistence passed.");
+ // Legacy fallback may write its own run status, so exercise it only after
+ // the private-path no-persistence assertions have completed.
+ const beforeDisabledCalls=calls.length,beforeDisabledEmails=emailCalls.length;
+ const disabledCron=await worker.fetch(origin+"/",{headers:{"x-fixture-cron":"disabled"}});
+ assert.equal(disabledCron.status,200);assert.equal(calls.length,beforeDisabledCalls);assert.equal(emailCalls.length,beforeDisabledEmails);
+ console.log("Actual scheduled handler: disabled private trial produces heartbeat and no outbound calls.");
 }finally{await mf.dispose();}

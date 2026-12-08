@@ -24,7 +24,7 @@ import { evaluateNormalizedCandidates } from "./search-engine.js";
 import { PUBLIC_PC_PATH, handlePublicPriceChartingSearch } from "./pricecharting-public.js";
 import { EBAY_DELETION_PATH, handleEbayDeletion } from "./ebay-account-deletion.js";
 import { PRIVATE_HUNT_CONSENT_PATH, handlePrivateHuntConsent } from "./private-hunt-consent.js";
-import { ownerTrialConfig,runOwnerTrialCron } from "./ebay-owner-trial-worker.js";
+import { ownerTrialDiagnostics,runOwnerTrialCron } from "./ebay-owner-trial-worker.js";
 import { PRIVATE_EBAY_SEARCH_PATH, PRIVATE_EBAY_DETAIL_PATH, PRIVATE_EBAY_CAPABILITY_PATH, handlePrivateEbaySearch } from "./ebay-private-worker.js";
 import {
   normalizeEmail, validEmail, randomToken, sha256Hex, isoAfterMinutes,
@@ -796,7 +796,9 @@ export default {
   },
 
   async scheduled(event, env, ctx) {
-    if(ownerTrialConfig(env).monitoring){
+    const gates=ownerTrialDiagnostics(env);
+    console.log("grailraven_scheduler_tick",JSON.stringify(gates));
+    if(gates.monitoring){
       ctx.waitUntil(runOwnerTrialCron(env).then(result=>{console.log("grailraven_owner_trial",JSON.stringify({status:result.status,requests:result.requests||0,claimed:result.claimed||0,accepted:result.accepted||0,unconfirmed:result.unconfirmed||0,...(result.diagnostics?{diagnostics:result.diagnostics}:{})}));}).catch(()=>{console.warn("grailraven_owner_trial_failed");}));
     }else ctx.waitUntil(runDue(env, 25));
   }
