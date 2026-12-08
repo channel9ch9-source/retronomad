@@ -797,7 +797,7 @@ export default {
 
   async scheduled(event, env, ctx) {
     if(ownerTrialConfig(env).monitoring){
-      ctx.waitUntil(runOwnerTrialCron(env).then(result=>{console.log("grailraven_owner_trial",JSON.stringify({status:result.status,requests:result.requests||0,claimed:result.claimed||0,accepted:result.accepted||0,unconfirmed:result.unconfirmed||0}));}).catch(()=>{console.warn("grailraven_owner_trial_failed");}));
+      ctx.waitUntil(runOwnerTrialCron(env).then(result=>{console.log("grailraven_owner_trial",JSON.stringify({status:result.status,requests:result.requests||0,claimed:result.claimed||0,accepted:result.accepted||0,unconfirmed:result.unconfirmed||0,...(result.diagnostics?{diagnostics:result.diagnostics}:{})}));}).catch(()=>{console.warn("grailraven_owner_trial_failed");}));
     }else ctx.waitUntil(runDue(env, 25));
   }
 };

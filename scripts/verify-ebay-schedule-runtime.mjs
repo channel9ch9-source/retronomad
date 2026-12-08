@@ -105,9 +105,9 @@ try{
  assert.equal((await run({grantId:"a",grantRevision:stamp})).granted,true);
  assert.equal((await run({grantId:"b",grantRevision:stamp})).granted,true);
  const sent=await run({trial:true,deliveryEnabled:true});
- assert.deepEqual(sent,{calls:1,sends:1,status:"RESTRICTED_TRIAL_EXERCISE",requests:1,claimed:2,accepted:1,unconfirmed:0});
+ assert.deepEqual(sent,{calls:1,sends:1,status:"RESTRICTED_TRIAL_EXERCISE",requests:1,claimed:2,accepted:1,unconfirmed:0,diagnostics:{deliveryEnabled:true,possibleCopy:1,reviewRequired:0,noCandidateInPage:1,checkUnavailable:0,deferredBudget:0,consentChanged:0,notEvaluated:0,emailBlocked:0,leaseNotCompleted:0}});
  const repeated=await run({trial:true,deliveryEnabled:true,stamp:later});
- assert.equal(repeated.calls,1);assert.equal(repeated.sends,0);assert.equal(repeated.accepted,0);
+ assert.equal(repeated.calls,1);assert.equal(repeated.sends,0);assert.equal(repeated.accepted,0);assert.equal(repeated.diagnostics.emailBlocked,1);
  const revoked=await run({trial:true,deliveryEnabled:true,stamp:"2026-12-07T22:00:00.000Z",withdraw:true});
  assert.equal(revoked.calls,1);assert.equal(revoked.sends,0);
  assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM hunt_review_recurring_consent WHERE hunt_id='a'").first()).n,0);

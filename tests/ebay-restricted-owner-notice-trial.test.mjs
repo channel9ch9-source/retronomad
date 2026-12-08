@@ -38,7 +38,7 @@ test("preview opt-in alone never enrolls a recurring hunt; separate grant and di
   assert.equal(await f.recurring.grant({huntId:"a",ownerId:"owner",revision:stamp,policyVersion:"wrong"}),false);
   assert.equal(await f.grant(),true);assert.equal(await f.grant("c","other"),true);
   const result=await runRestrictedOwnerNoticeTrial(f.db,"owner",{...f.options,deliveryEnabled:false});
-  assert.equal(result.claimed,1);assert.equal(result.requests,1);assert.equal(result.accepted,0);assert.deepEqual(f.counts(),{searches:1,sends:0});
+  assert.equal(result.claimed,1);assert.equal(result.requests,1);assert.equal(result.accepted,0);assert.equal(result.diagnostics.deliveryEnabled,false);assert.equal(result.diagnostics.possibleCopy,1);assert.deepEqual(f.counts(),{searches:1,sends:0});
   assert.equal(f.sql.prepare("SELECT COUNT(*) AS n FROM hunt_review_schedule WHERE owner_id='other'").get().n,0);
  }finally{f.sql.close();}
 });
@@ -46,11 +46,11 @@ test("restricted mock trial connects recent search to consent-bound email, with 
  const f=await fixture();try{
   await f.grant();await f.grant("b");
   const first=await runRestrictedOwnerNoticeTrial(f.db,"owner",f.options);
-  assert.deepEqual(first,{status:"RESTRICTED_TRIAL_EXERCISE",requests:1,claimed:2,accepted:1,unconfirmed:0});
+  assert.deepEqual(first,{status:"RESTRICTED_TRIAL_EXERCISE",requests:1,claimed:2,accepted:1,unconfirmed:0,diagnostics:{deliveryEnabled:true,possibleCopy:2,reviewRequired:0,noCandidateInPage:0,checkUnavailable:0,deferredBudget:0,consentChanged:0,notEvaluated:0,emailBlocked:1,leaseNotCompleted:0}});
   assert.deepEqual(f.counts(),{searches:1,sends:1});
   f.advance(60*60000);
   const second=await runRestrictedOwnerNoticeTrial(f.db,"owner",f.options);
-  assert.equal(second.requests,1);assert.equal(second.accepted,0);assert.deepEqual(f.counts(),{searches:2,sends:1});
+  assert.equal(second.requests,1);assert.equal(second.accepted,0);assert.equal(second.diagnostics.emailBlocked,2);assert.deepEqual(f.counts(),{searches:2,sends:1});
   for(const table of ["hunt_matches","notification_queue","monitor_runs"])assert.equal(f.sql.prepare("SELECT COUNT(*) AS n FROM "+table).get().n,0);
   assert.equal(f.sql.prepare("SELECT COUNT(*) AS n FROM hunt_review_dispatch").get().n,1);
  }finally{f.sql.close();}
@@ -94,4 +94,19 @@ test("expired recurring grants and mismatched designated recipient cannot dispat
   assert.equal((await runRestrictedOwnerNoticeTrial(f.db,"owner",f.options)).claimed,0);
   assert.equal(f.counts().sends,0);
  }finally{f.sql.close();}
+});
+
+test("owner trial diagnostic distinguishes empty results from handled upstream failure without leaking provider data",async()=>{
+ for(const failure of [false,true]){
+  const f=await fixture();try{
+   await f.grant();
+   const result=await runRestrictedOwnerNoticeTrial(f.db,"owner",{...f.options,client:{search:async()=>{if(failure)throw Error("PRIVATE_PROVIDER_ERROR");return {rows:[]};}}});
+   assert.equal(result.requests,1);assert.equal(result.accepted,0);
+   assert.equal(result.diagnostics.noCandidateInPage,failure?0:1);
+   assert.equal(result.diagnostics.checkUnavailable,failure?1:0);
+   assert.equal(result.diagnostics.emailBlocked,0);
+   assert.equal(JSON.stringify(result).includes("PRIVATE_"),false);
+   assert.equal(f.counts().sends,0);
+  }finally{f.sql.close();}
+ }
 });
