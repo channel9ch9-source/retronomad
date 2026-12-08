@@ -41,9 +41,9 @@ const bundle=await build({stdin:{contents:`
  export default {
   async fetch(request,env,ctx){
    // Fixture-only entry invokes the actual application scheduled handler.
-   if(request.headers.get("x-fixture-cron")==="1"){
+   if(["1","disabled"].includes(request.headers.get("x-fixture-cron"))){
     const jobs=[];
-    await app.scheduled({scheduledTime:Date.now(),cron:"0 * * * *"},{...env,HUNT_REVIEW_RECURRING_TRIAL_ENABLED:"true",HUNT_REVIEW_TRIAL_UNTIL:new Date(Date.now()+3600000).toISOString(),HUNT_REVIEW_RECURRING_EMAIL_ENABLED:"false"},{waitUntil(p){jobs.push(p);}});
+    await app.scheduled({scheduledTime:Date.now(),cron:"0 * * * *"},{...env,HUNT_REVIEW_RECURRING_TRIAL_ENABLED:request.headers.get("x-fixture-cron")==="1"?"true":"false",HUNT_REVIEW_TRIAL_UNTIL:new Date(Date.now()+3600000).toISOString(),HUNT_REVIEW_RECURRING_EMAIL_ENABLED:"false"},{waitUntil(p){jobs.push(p);}});
     await Promise.all(jobs);return Response.json({ok:true});
    }
    const headers=new Headers(request.headers);
@@ -122,6 +122,8 @@ try{
  const grant=await (await consent("owner-token",recurringBody)).json();assert.equal(grant.optedIn,true);assert.ok(grant.expiresAt);
  // Invoke actual scheduled handler through fixture-only dispatch. Owner has
  // recurring consent and synthetic listing data; email gate remains off.
+ const disabledCron=await worker.fetch(origin+"/",{headers:{"x-fixture-cron":"disabled"}});
+ assert.equal(disabledCron.status,200);assert.equal(calls.length,0);assert.equal(emailCalls.length,0);
  const fixtureCron=await worker.fetch(origin+"/",{headers:{"x-fixture-cron":"1"}});
  assert.equal(fixtureCron.status,200);assert.equal(calls.length,2);assert.equal(emailCalls.length,0);
  assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM hunt_review_schedule WHERE owner_id='owner'").first()).n,1);
