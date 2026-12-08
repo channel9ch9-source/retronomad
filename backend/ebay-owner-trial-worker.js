@@ -22,7 +22,7 @@ export function ownerTrialDiagnostics(env,now=new Date()){
  if(env.HUNT_REVIEW_RECURRING_PREVIEW_ENABLED!=="true")blocked.push("PREVIEW_DISABLED");
  if(!validEmail(config.owner))blocked.push("OWNER_NOT_CONFIGURED");
  if(!env.DB)blocked.push("DATABASE_NOT_CONFIGURED");
- if(!/^[a-z0-9.-]+\\.[a-z]{2,}$/i.test(config.domain))blocked.push("DOMAIN_NOT_CONFIGURED");
+ if(!/^[a-z0-9.-]+\.[a-z]{2,}$/i.test(config.domain))blocked.push("DOMAIN_NOT_CONFIGURED");
  if(env.MARKETPLACE_PROVIDER!=="disabled"||env.NOTIFICATION_PROVIDER!=="disabled")blocked.push("LEGACY_PROVIDER_NOT_DISABLED");
  if(env.HUNT_REVIEW_RECURRING_TRIAL_ENABLED!=="true")blocked.push("TRIAL_DISABLED");
  if(!Number.isFinite(end))blocked.push("DEADLINE_INVALID");
