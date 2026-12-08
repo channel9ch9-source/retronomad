@@ -13,7 +13,8 @@ export async function runRestrictedOwnerNoticeTrial(db,ownerId,{enabled=false,de
  if((expectedOwnerEmail!==null&&!validEmail(normalizeEmail(expectedOwnerEmail)))||(trialUntil!==null&&!Number.isFinite(Date.parse(trialUntil)))||typeof deliveryEnabled!=="boolean"||typeof identityResolver?.resolveTarget!=="function"||typeof client?.search!=="function"||
    (deliveryEnabled&&(typeof fetcher!=="function"||!apiKey||!from)))throw Error("invalid_restricted_trial");
  const schedule=createHuntScheduleStore(db,{now}),recurring=createRecurringReviewStore(db,{now});
- const budget=createEbayCallBudget(db,{interactiveLimit:30,monitorLimit:5,now});
+ // Owner-only pilot: permit uninterrupted hourly checks while retaining a hard cap.
+ const budget=createEbayCallBudget(db,{interactiveLimit:30,monitorLimit:100,now});
  const claim=await schedule.claimDue(ownerId,{limit:2,recurringOnly:true});
  const byId=new Map(claim.hunts.map(h=>[h.huntId,{...h,ownerId,leaseId:claim.leaseId}]));
  const loadAllowed=async args=>{if(trialUntil!==null&&now().getTime()>=Date.parse(trialUntil))return null;const c=await recurring.loadConsent(args);return c&&(expectedOwnerEmail===null||normalizeEmail(c.email)===normalizeEmail(expectedOwnerEmail))?c:null;};

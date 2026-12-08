@@ -1,3 +1,16 @@
+# Current owner-approved priorities — 8 December 2026
+
+**Functionality and marketplace API readiness first; branding and appearance second; controlled public testing last.** GrailRaven remains the working name. Do not purchase a domain, rename, or start cosmetic redesign ahead of the functional/API readiness review. No public launch or new spending without explicit owner approval.
+
+1. Complete real automatic notification testing, delivered-price handling and evidence/matching reliability. Owner-only trial retains separate consent, expiry, one query per hourly tick and one email per account per rolling day. Proposed local owner monitoring cap 100 rather than five; shared/public limits unchanged.
+2. In parallel, investigate eBay Feed access, UK video-game inventory coverage, actual fields and latency, licensing/retention obligations, and higher Browse quota eligibility. Compare hybrid feed/Browse architecture against Browse-only measured workload. Implement budget protection, fair scheduling, request sharing, permitted caching and clear fallback when live quota is unavailable. No assumption of Feed entitlement, commercial approval or data rights. Run realistic multi-user workload and accuracy benchmarks before unrestricted public access.
+3. Once functionality and API readiness are demonstrated, choose distinctive replacement brand, check name/domain/trademark conflicts, and improve PC/mobile experience and artwork. Preserve catalogue, accounts, database and matcher through any rename.
+4. Only after provider rights and functional, scalability and appearance gates are satisfied, invite controlled collector beta and measure accuracy, reliability and willingness to pay.
+
+Current evidence and handoff: [CURRENT_HANDOFF_2026-12-06.md](CURRENT_HANDOFF_2026-12-06.md). Historical roadmap follows; conflicts defer to current handoff and this decision.
+
+---
+
 # Current continuation — 29 September 2026
 
 > **Current status — 6 December 2026:** Start with [CURRENT_HANDOFF_2026-12-06.md](CURRENT_HANDOFF_2026-12-06.md). It supersedes stale provider, catalogue, artwork and roadmap statements below. Live catalogue 8,462; eBay developer and technical Browse access established, private browser search works; independent Wikidata candidate 5,964 with 59/60 selected searches found; PRs #11, #14 and #15 draft/unmerged. Monitoring/email foundations are simulated, not active. RAWG reply pending. Continue safe development steps without repeated permission requests; no public launch, new spending or catalogue replacement without reviewed release decision.
