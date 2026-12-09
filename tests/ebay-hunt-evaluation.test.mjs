@@ -29,3 +29,20 @@ test("opt-in diagnostics distinguish freshness and missing evidence without expo
  assert.equal(result.requests,1);assert.equal(result.outcomes[0].status,"REVIEW_REQUIRED");assert.equal(result.coverage.normalizedRows,3);assert.equal(result.coverage.recentRows,1);assert.equal(result.coverage.undatedRows,1);assert.equal(result.coverage.hasMorePages,1);assert.equal(result.coverage.reviewRows,1);assert.equal(result.coverage.reviewReasons.edition,1);assert.equal(result.coverage.reviewReasons.completeness,1);assert.ok(!JSON.stringify(result).includes("PRIVATE_"));assert.ok(!JSON.stringify(result).includes("Final Fantasy"));
  const ordinary=await evaluateEbayHuntPlan(plan,{identityResolver,client:{search:async()=>({rows:[]})},reserve:async()=>true});assert.equal(Object.hasOwn(ordinary,"coverage"),false);
 });
+
+test("bounded detail evidence can resolve a review without changing the matching gate",async()=>{
+ const recentWindow={start:"2026-12-09T12:00:00Z",end:"2026-12-09T13:00:00Z"};
+ const summary={source:"ebay",externalId:"v1|123456789012|0",title:"Final Fantasy VII PS1 PAL",currency:"GBP",itemPrice:50,itemOriginDate:"2026-12-09T12:30:00Z"};
+ const detail={...summary,title:"Final Fantasy VII PS1 PAL UK black label CIB SCES-00867"};
+ const plan={groups:[{query:target,hunts:[{huntId:"a",target},{huntId:"b",target}]}],skipped:{}};
+ let detailCalls=0,reservations=0;
+ const args={identityResolver,client:{search:async()=>({rows:[summary]}),getItem:async id=>{assert.equal(id,summary.externalId);detailCalls++;return detail;}},reserve:async()=>{reservations++;return true;},recentWindow,includeDiagnostics:true,maxDetails:2};
+ const result=await evaluateEbayHuntPlan(plan,args);
+ assert.equal(result.requests,2);assert.equal(reservations,2);assert.equal(detailCalls,1);assert.equal(result.coverage.detailRetrieved,1);assert.equal(result.coverage.likelyRows,2);assert.ok(result.outcomes.every(r=>r.status==="POSSIBLE_COPY"&&!r.notificationEligible));assert.ok(!JSON.stringify(result).includes(summary.externalId));
+ detailCalls=0;reservations=0;
+ const denied=await evaluateEbayHuntPlan(plan,{...args,reserve:async()=>++reservations===1});assert.equal(denied.requests,1);assert.equal(detailCalls,0);assert.equal(denied.coverage.detailBudgetBlocked,1);assert.ok(denied.outcomes.every(r=>r.status==="REVIEW_REQUIRED"));
+ const failed=await evaluateEbayHuntPlan(plan,{...args,client:{...args.client,getItem:async()=>{throw Error("PRIVATE_ERROR");}}});assert.equal(failed.requests,2);assert.equal(failed.coverage.detailUnavailable,1);assert.ok(failed.outcomes.every(r=>r.status==="REVIEW_REQUIRED"));assert.ok(!JSON.stringify(failed).includes("PRIVATE_ERROR"));
+ const gone=await evaluateEbayHuntPlan(plan,{...args,client:{...args.client,getItem:async()=>null}});assert.ok(gone.outcomes.every(r=>r.status==="NO_CANDIDATE_IN_PAGE"));
+ let permitted=true;
+ const revoked=await evaluateEbayHuntPlan(plan,{...args,client:{...args.client,getItem:async()=>{permitted=false;return detail;}},isEligible:async()=>permitted});assert.ok(revoked.outcomes.every(r=>r.status==="CONSENT_CHANGED"));
+});

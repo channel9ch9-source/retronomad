@@ -44,5 +44,5 @@ export async function runOwnerTrialCron(env,{now=()=>new Date(),loadCatalogue=lo
  const identityResolver=await loadCatalogue(env,"https://"+config.domain);
  if(!ownerTrialConfig(env,now()).monitoring)return {status:"DISABLED",requests:0,accepted:0};
  const client=clientFactory({clientId:env.EBAY_PRODUCTION_CLIENT_ID,clientSecret:env.EBAY_PRODUCTION_CLIENT_SECRET});
- return runTrial(env.DB,row.id,{enabled:true,deliveryEnabled:config.delivery,identityResolver,client,fetcher,apiKey:env.RESEND_API_KEY,from:env.AUTH_EMAIL_FROM,expectedOwnerEmail:config.owner,trialUntil:env.HUNT_REVIEW_TRIAL_UNTIL,now});
+ return runTrial(env.DB,row.id,{enabled:true,deliveryEnabled:config.delivery,identityResolver,client,fetcher,apiKey:env.RESEND_API_KEY,from:env.AUTH_EMAIL_FROM,expectedOwnerEmail:config.owner,trialUntil:env.HUNT_REVIEW_TRIAL_UNTIL,maxDetails:env.HUNT_REVIEW_RECURRING_DETAIL_ENABLED==="true"?2:0,now});
 }

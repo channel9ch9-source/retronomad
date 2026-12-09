@@ -67,6 +67,7 @@ const vars={
   HUNT_REVIEW_RECURRING_PREVIEW_ENABLED:"false",
   HUNT_REVIEW_RECURRING_TRIAL_ENABLED:"false",
   HUNT_REVIEW_RECURRING_EMAIL_ENABLED:"false",
+  HUNT_REVIEW_RECURRING_DETAIL_ENABLED:"false",
   HUNT_REVIEW_TRIAL_UNTIL:"",
   // Independent from PALScout scheduled hunts. Explicit user opt-in to a limited
   // public REVIEW-only US inventory source; requires a separate Worker secret.
