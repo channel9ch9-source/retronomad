@@ -2,6 +2,28 @@
 // persistence of listing data. Do not use the incumbent monitor's listing queue.
 import {planEbayHuntChecks} from "./ebay-hunt-plan.js";
 import {searchEbayCandidates} from "./ebay-browse-provider.js";
+// Fixed categories only, never log listing text, identifiers or arbitrary reasons.
+// Counts represent candidate evaluations (the same listing can serve two hunts).
+const REVIEW_CATEGORIES={
+ identity:["Exact game title is not established.","Game identity is not confirmed.","Catalogue title identity is ambiguous.","Title matches the target but its identifier points to a different game."],
+ platform:["Platform wording is missing or conflicting.","Platform is not confirmed.","Seller has not explicitly identified the requested console.","Listing title or item specifics contain conflicting platform claims."],
+ region:["Required region or compatibility is not established.","PAL/UK hardware compatibility is not confirmed.","Exact release market is not confirmed.","PAL-family release is not confirmed.","European PAL release is not confirmed.","Release evidence is not strong enough for this territory requirement.","UK package/release still requires visual confirmation.","This non-UK release still needs PAL compatibility evidence.","Shared PAL release is not yet proven to include the UK market."],
+ edition:["Edition remains unclear.","Edition is not confirmed; no evidence of the original or a permitted reissue.","Edition description does not establish an eligible release."],
+ completeness:["Contents are incomplete or unclear.","Completeness is not confirmed.","Completeness cannot be safely evaluated.","Copy is described as incomplete; usability requires review."],
+ language:["English-friendly packaging/materials are not confirmed."],
+ price:["Delivered GBP price is not available, so the price ceiling cannot be checked."],
+ other:["Listing item type requires review.","Bundle status is not confirmed.","Major-damage status is not confirmed."]
+};
+const NON_BLOCKING_NOTES=new Set(["Physical copy and seller claims are not independently verified.","Delivered price is unconfirmed.","Catalogue title recognized; detailed physical-release reference coverage is limited."]);
+function countReviewReasons(row,counts){
+ const keys=new Set();
+ for(const caution of row.presentation.cautions||[]){
+  if(NON_BLOCKING_NOTES.has(caution))continue;
+  keys.add(Object.keys(REVIEW_CATEGORIES).find(key=>REVIEW_CATEGORIES[key].includes(caution))||"other");
+ }
+ if(!keys.size)keys.add("other");
+ for(const key of keys)counts[key]++;
+}
 export async function evaluateEbayHuntBatch(hunts,{enabled=false,identityResolver,client,reserve,now=new Date(),limit=20,maxGroups=25,maxHunts=250}={}){
  if(!enabled)return {status:"DISABLED",outcomes:[],requests:0};
  if(!client||typeof client.search!=="function"||typeof reserve!=="function"||!Number.isInteger(limit)||limit<1||limit>50)throw Error("invalid_monitor_configuration");
@@ -9,11 +31,12 @@ export async function evaluateEbayHuntBatch(hunts,{enabled=false,identityResolve
  return evaluateEbayHuntPlan(plan,{identityResolver,client,reserve,limit});
 }
 // Only trusted, bounded plans produced by our planner enter this executor.
-export async function evaluateEbayHuntPlan(plan,{identityResolver,client,reserve,limit=20,isEligible=async()=>true,recentWindow=null}={}){
+export async function evaluateEbayHuntPlan(plan,{identityResolver,client,reserve,limit=20,isEligible=async()=>true,recentWindow=null,includeDiagnostics=false}={}){
  if(!identityResolver||!Array.isArray(plan?.groups)||plan.groups.length>50||!client||typeof client.search!=="function"||typeof reserve!=="function"||!Number.isInteger(limit)||limit<1||limit>50)throw Error("invalid_monitor_configuration");
  const window=recentWindow===null?null:[Date.parse(recentWindow?.start),Date.parse(recentWindow?.end)];
  if(window&&(!window.every(Number.isFinite)||window[1]<=window[0]||window[1]-window[0]>3600000))throw Error("invalid_recent_window");
  const outcomes=[];let requests=0;
+ const coverage={normalizedRows:0,recentRows:0,undatedRows:0,hasMorePages:0,likelyRows:0,reviewRows:0,excludedRows:0,reviewReasons:{identity:0,platform:0,region:0,edition:0,completeness:0,language:0,price:0,other:0}};
  const eligible=async h=>{try{return await isEligible(h.huntId)===true;}catch{return false;}};
  const withheld=h=>({huntId:h.huntId,status:"CONSENT_CHANGED",notificationEligible:false});
  for(const original of plan.groups){
@@ -43,15 +66,23 @@ export async function evaluateEbayHuntPlan(plan,{identityResolver,client,reserve
     const ts=Date.parse(row.itemOriginDate);
     return typeof row.itemOriginDate==="string"&&Number.isFinite(ts)&&ts>window[0]&&ts<=window[1];
    })}:result;
+   const groupCoverage=includeDiagnostics?structuredClone(coverage):null;
+   if(groupCoverage){groupCoverage.normalizedRows+=result.rows.length;groupCoverage.recentRows+=checked.rows.length;groupCoverage.undatedRows+=window?result.rows.filter(r=>typeof r.itemOriginDate!=="string"||!Number.isFinite(Date.parse(r.itemOriginDate))).length:0;groupCoverage.hasMorePages+=result.hasMore===true?1:0;}
    for(const hunt of group.hunts){
     if(!await eligible(hunt)){outcomes.push(withheld(hunt));continue;}
     const evaluated=await searchEbayCandidates(hunt.target,{client:{search:async()=>checked},identityResolver,limit});
+    if(groupCoverage)for(const row of evaluated.rows){
+     if(row.presentation.tier==="LIKELY_MATCH")groupCoverage.likelyRows++;
+     else if(row.presentation.tier==="NEEDS_REVIEW"){groupCoverage.reviewRows++;countReviewReasons(row,groupCoverage.reviewReasons);}
+     else if(row.presentation.tier==="EXCLUDED")groupCoverage.excludedRows++;
+    }
     const likely=evaluated.rows.some(r=>r.presentation.tier==="LIKELY_MATCH");
     const uncertain=evaluated.rows.some(r=>r.presentation.tier==="NEEDS_REVIEW");
     // Existing alerts promise verified exact matches. Seller-supported
     // candidates must not trigger that promise, even in dry-run.
     outcomes.push({huntId:hunt.huntId,status:likely?"POSSIBLE_COPY":uncertain?"REVIEW_REQUIRED":"NO_CANDIDATE_IN_PAGE",notificationEligible:false});
    }
+   if(groupCoverage)Object.assign(coverage,groupCoverage);
   }catch{
    // Discard partial group outcomes and redact provider exception details.
    const ids=new Set(group.hunts.map(h=>h.huntId));
@@ -59,5 +90,5 @@ export async function evaluateEbayHuntPlan(plan,{identityResolver,client,reserve
    outcomes.push(...group.hunts.map(h=>({huntId:h.huntId,status:"CHECK_UNAVAILABLE",notificationEligible:false})));
   }
  }
- return {status:"DRY_RUN",requests,skipped:plan.skipped,outcomes};
+ return {status:"DRY_RUN",requests,skipped:plan.skipped,outcomes,...(includeDiagnostics?{coverage}:{})};
 }
