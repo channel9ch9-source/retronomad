@@ -17,7 +17,7 @@ export function createPALScoutClassifier(releaseEvidence = []) {
  function listingText(listing){
   const specifics=listing.itemSpecifics&&typeof listing.itemSpecifics==="object"
    ?Object.entries(listing.itemSpecifics).map(([k,v])=>k+" "+(Array.isArray(v)?v.join(" "):v)).join(" "):"";
-  return [listing.title,listing.description,listing.sourceRegion,listing.conditionText,specifics,listing.ocrText].filter(Boolean).join(" ");
+  return [listing.title,listing.description,listing.sellerDescriptionEvidence,listing.sourceRegion,listing.conditionText,specifics,listing.ocrText].filter(Boolean).join(" ");
  }
 
  function detectPlatformSignal(text){

@@ -150,3 +150,34 @@ test("new listing sort is explicit and origin date is distinct from creation dat
  assert.equal(normalizeEbayItem({...fixture(),itemCreationDate:"2026-12-07T20:00:00Z"}).itemOriginDate,undefined);
  assert.equal(normalizeEbayItem({...fixture(),itemOriginDate:"invalid"}).itemOriginDate,undefined);
 });
+
+test("full getItem seller description supplies bounded evidence without changing summary scope",async()=>{
+ const {extractSellerDescriptionEvidence}=await import("../backend/ebay-description-evidence.js");
+ const summary={...fixture(),title:"Final Fantasy VII PS1 PAL CIB",description:"<p>Manual in English.</p><p>Box and all game discs included.</p>"};
+ const t={...target,releasePreference:"pal-compatible",editionPreference:"any",completeness:"loose-ok",englishRequired:true};
+ const calls=[];
+ const client=createEbayBrowseClient({clientId:"fixture-id",clientSecret:"fixture-secret",fetcher:async(url)=>{
+  calls.push(url);
+  if(url.endsWith("/oauth2/token"))return Response.json({access_token:"fixture-token",expires_in:7200});
+  if(url.includes("/item_summary/search?"))return Response.json({total:1,itemSummaries:[summary]});
+  return Response.json(summary);
+ }});
+ const first=await searchEbayCandidates(t,{client});
+ assert.equal(first.rows[0].presentation.tier,"NEEDS_REVIEW");
+ assert.equal(first.rows[0].sellerDescriptionEvidence,undefined);
+ const detail=await client.getItem(ID);
+ assert.equal(detail.sellerDescriptionEvidence,"Manual in English. Box and all game discs included.");
+ assert.equal(detail.description,"");
+ const evaluated=await searchEbayCandidates(t,{client:{search:async()=>({rows:[detail],total:1})}});
+ assert.equal(evaluated.rows[0].presentation.tier,"LIKELY_MATCH");
+ assert.equal(evaluated.rows[0].match.state,"REVIEW");
+ assert.equal(calls.length,3);
+ const conflicting=normalizeEbayItem({...summary,description:"<p>Manual in English. Missing disc 2.</p>"},{includeSellerDescription:true});
+ const bad=await searchEbayCandidates(t,{client:{search:async()=>({rows:[conflicting],total:1})}});
+ assert.equal(bad.rows[0].presentation.tier,"EXCLUDED");
+ const differentLanguage=normalizeEbayItem({...summary,title:"Final Fantasy VII PS1 UK PAL CIB",description:"German manual."},{includeSellerDescription:true});
+ const languageResult=await searchEbayCandidates(t,{client:{search:async()=>({rows:[differentLanguage],total:1})}});
+ assert.notEqual(languageResult.rows[0].presentation.tier,"LIKELY_MATCH");
+ for(const unsafe of ["<script>English manual</script>",'<div style="display:none">English manual</div>',"<iframe>English manual</iframe>","&lt;span&gt;English manual","x".repeat(16001),"x".repeat(6001)])assert.equal(extractSellerDescriptionEvidence(unsafe),"");
+ assert.equal(extractSellerDescriptionEvidence("<p>English&nbsp;manual &amp; case</p>"),"English manual & case");
+});

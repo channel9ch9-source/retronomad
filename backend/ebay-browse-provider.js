@@ -4,6 +4,7 @@ import {Buffer} from "node:buffer";
 import {evaluateNormalizedCandidates} from "./search-engine.js";
 import {rankEbayCandidates} from "./ebay-candidate-ranking.js";
 import {applyEbayEvidenceChecks} from "./ebay-evidence-checks.js";
+import {extractSellerDescriptionEvidence} from "./ebay-description-evidence.js";
 
 const ROOT="https://api.ebay.com";
 const PLATFORM={PS1:"PS1",PS2:"PS2",Dreamcast:"Dreamcast"};
@@ -26,7 +27,7 @@ function gbp(m){
   const n=Number(m.value);return Number.isFinite(n)&&n>=0?n:null;
 }
 const ASPECTS=new Set(["platform","region code","game name","edition","publisher","release year","mpn","ean","upc","genre"]);
-export function normalizeEbayItem(item){
+export function normalizeEbayItem(item,{includeSellerDescription=false}={}){
   if(!idOk(item?.itemId))return null;
   const canonicalUrl=urlFor(item.itemWebUrl,"listing");
   const title=plain(item.title,180);
@@ -45,11 +46,12 @@ export function normalizeEbayItem(item){
   }
   const images=[...new Set([item.image,...(Array.isArray(item.additionalImages)?item.additionalImages:[])].slice(0,12).map(x=>urlFor(x?.imageUrl,"image")).filter(Boolean))];
   const originDate=typeof item.itemOriginDate==="string"&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/.test(item.itemOriginDate)&&Number.isFinite(Date.parse(item.itemOriginDate))?new Date(item.itemOriginDate).toISOString():null;
+  const sellerDescriptionEvidence=includeSellerDescription?extractSellerDescriptionEvidence(item.description):"";
   return {source:"ebay",externalId:item.itemId,canonicalUrl,title,...(originDate?{itemOriginDate:originDate}:{}),currency:item.price?.currency==="GBP"?"GBP":null,
     itemPrice:fixed?itemPrice:null,postage:null,total:null,deliveredGbp:null,
     postageEstimate:postageEstimates.length?Math.min(...postageEstimates):null,
     buyingOptions:fixed?["FIXED_PRICE"]:[],conditionText:plain(item.condition,120),
-    description:plain(item.shortDescription,500),itemSpecifics,imageUrl:images[0]||"",images,
+    description:plain(item.shortDescription,500),...(sellerDescriptionEvidence?{sellerDescriptionEvidence}:{}),itemSpecifics,imageUrl:images[0]||"",images,
     attribution:{label:"Listing on eBay",url:canonicalUrl},
     evidenceNote:"Seller claims and marketplace metadata only; photos not independently inspected. Delivery estimate not confirmed."
   };
@@ -107,7 +109,7 @@ export function createEbayBrowseClient({clientId,clientSecret,fetcher=fetch,now=
       if(!idOk(id))throw fail("invalid_item_id");
       const data=await browse("item/"+encodeURIComponent(id));
       if(data?.itemId!==id)throw fail("browse_item_mismatch");
-      return normalizeEbayItem(data);
+      return normalizeEbayItem(data,{includeSellerDescription:true});
     }
   };
 }
