@@ -53,13 +53,15 @@ export function createPALScoutClassifier(releaseEvidence = []) {
  }
 
  function detectCompletenessSignal(text){
-  const n=norm(text);
+  const n=norm(String(text||"").replace(/\bw\s*\/\s*(?=(?:the\s+)?(?:instruction\s+)?manuals?\b)/gi,"with "));
   if(/\b(case only|box only|artwork only|cover only|empty case|empty box|replacement case|no game|game not included|without (?:the )?game|no (?:game )?(?:disc|disk)|(?:disc|disk) not included)\b/.test(n))return{value:"case_only",confidence:"High"};
-  if(/\b(disc only|disk only|loose disc|loose disk|loose copy|no case)\b/.test(n))return{value:"disc_only",confidence:"High"};
-  if(/\b(no manual|without manual|manual missing|missing manual|manual not included|no booklets?|without booklets?)\b/.test(n))return{value:"no_manual",confidence:"High"};
   if(/\b(missing (?:disc|disk) ?\d*|(?:disc|disk) ?\d+ missing|missing one (?:disc|disk)|missing a (?:disc|disk))\b/.test(n))
    return{value:"incomplete",confidence:"High",missingGameDisc:true};
+  if(/\b(disc only|disk only|loose disc|loose disk|loose copy|no case)\b/.test(n))return{value:"disc_only",confidence:"High"};
+  if(/\b(no manual|without manual|manual missing|missing manual|manual not included|no booklets?|without booklets?)\b/.test(n))return{value:"no_manual",confidence:"High"};
   if(/\bincomplete set\b/.test(n))return{value:"incomplete",confidence:"High"};
+  // Explicit negative completeness wording must take priority over CIB claims.
+  if(/\b(?:not complete|not cib|not boxed|unboxed|almost complete|partially complete|incomplete)\b/.test(n))return{value:"incomplete",confidence:"High"};
   const strong=[/\bcomplete in box\b/,/\bcib\b/,/\bcomplete with (?:the )?(?:instruction )?manual\b/,/\bboxed (?:copy )?(?:(?:with|and) )?(?:the )?(?:instruction )?manuals?\b/,/\b(?:box|case) (?:(?:and|with) )?(?:the )?(?:instruction )?manuals?\b/,/\b(?:instruction )?manual included\b/,/\bincludes (?:the )?(?:instruction )?manual\b/];
   if(strong.some(r=>r.test(n)))return{value:"complete",confidence:"High"};
   if(!/\b(incomplete|not complete|missing|without)\b/.test(n)&&/\bcomplete\b/.test(n))return{value:"complete",confidence:"Medium"};
@@ -100,9 +102,13 @@ export function createPALScoutClassifier(releaseEvidence = []) {
  }
  function detectEnglishFriendly(text,explicit){
   if(explicit===true||explicit===false)return explicit;
-  const raw=String(text||"").toLowerCase();
-  const pos=/\b(english language|english text|english manual|english cover|english version|uk version|british version|pal uk|uk pal)\b/.test(raw);
-  const neg=/\b(french version|french cover|french manual|german version|german cover|german manual|spanish version|spanish cover|spanish manual|italian version|italian cover|italian manual)\b/.test(raw);
+  const raw=String(text||"").toLowerCase(),n=norm(raw);
+  // Accept explicit seller wording, not a guess based on listing language or location.
+  const positive=/\b(?:english (?:language|text|manual|cover|version|packaging|box|instructions|booklet)|(?:manual|cover|packaging|box|instructions|booklet) (?:is )?in english|uk version|british version|pal uk|uk pal)\b/;
+  const negated=/\b(?:not (?:in )?english|non english|no english (?:language|text|manual|cover|packaging|box|instructions|booklet)|(?:manual|cover|packaging|box|instructions|booklet) (?:is )?not (?:in )?english|not (?:a )?(?:uk version|british version|pal uk|uk pal))\b/;
+  const scan=n.replace(negated," ");
+  const pos=positive.test(scan);
+  const neg=negated.test(n)||/\b(?:(?:french|german|spanish|italian|dutch|portuguese) (?:version|cover|manual|packaging|box|instructions|booklet)|(?:manual|cover|packaging|box|instructions|booklet) (?:is )?in (?:french|german|spanish|italian|dutch|portuguese))\b/.test(n);
   if(pos&&!neg)return true;if(neg&&!pos)return false;return null;
  }
  function extractIdentifierCandidates(text){
