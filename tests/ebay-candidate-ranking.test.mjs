@@ -38,3 +38,19 @@ test("bonus demo can be a likely budget candidate but standalone demo and bundle
 test("unrecognized match status never generates a verified or likely candidate",()=>{
  assert.equal(describeEbayCandidate(target,{...row("Final Fantasy VII PS1 PAL UK black label CIB"),match:{state:"MATCH",reasons:[]}}).tier,"NEEDS_REVIEW");
 });
+
+test("ordinary seller packaging shorthand qualifies on broad English PAL hunts",()=>{
+ const t={...target,releasePreference:"pal-compatible",editionPreference:"any",completeness:"loose-ok",englishRequired:true};
+ assert.equal(describe("Final Fantasy VII PS1 UK PAL boxed w/ manual black label",t).tier,"LIKELY_MATCH");
+ assert.equal(describe("Final Fantasy VII PS1 PAL CIB English packaging",t).tier,"LIKELY_MATCH");
+ assert.equal(describe("Final Fantasy VII PS1 PAL CIB manual in English",t).tier,"LIKELY_MATCH");
+ assert.equal(describe("Final Fantasy VII PS1 PAL CIB",t).tier,"NEEDS_REVIEW");
+ assert.notEqual(describe("Final Fantasy VII PS1 UK PAL boxed w/ manual German cover",t).tier,"LIKELY_MATCH");
+ assert.notEqual(describe("Final Fantasy VII PS1 PAL CIB not English packaging",t).tier,"LIKELY_MATCH");
+ assert.notEqual(describe("Final Fantasy VII PS1 PAL CIB not UK PAL",t).tier,"LIKELY_MATCH");
+ assert.notEqual(describe("Final Fantasy VII PS1 UK PAL boxed w/ manual missing disc 2",t).tier,"LIKELY_MATCH");
+ assert.notEqual(describe("Final Fantasy VII PS1 UK PAL disc only missing disc 2",t).tier,"LIKELY_MATCH");
+ assert.notEqual(describe("Final Fantasy VII PS1 UK PAL not boxed w/ manual",t).tier,"LIKELY_MATCH");
+ assert.notEqual(describe("Final Fantasy VII PS1 UK PAL boxed w/ manual",{...t,maxDeliveredGbp:40}).tier,"LIKELY_MATCH");
+ assert.equal(row("Final Fantasy VII PS1 UK PAL boxed w/ manual",t).match.state,"REVIEW");
+});
