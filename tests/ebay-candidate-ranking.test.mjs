@@ -54,3 +54,16 @@ test("ordinary seller packaging shorthand qualifies on broad English PAL hunts",
  assert.notEqual(describe("Final Fantasy VII PS1 UK PAL boxed w/ manual",{...t,maxDeliveredGbp:40}).tier,"LIKELY_MATCH");
  assert.equal(row("Final Fantasy VII PS1 UK PAL boxed w/ manual",t).match.state,"REVIEW");
 });
+
+test("reversed slash seller shorthand is recognized without treating missing discs as complete",()=>{
+ const t={...target,releasePreference:"pal-compatible",editionPreference:"any",completeness:"loose-ok",englishRequired:true};
+ for(const wording of ["boxed /w manual","boxed / W manual","boxed w/ manual"]){
+  const title="Final Fantasy VII 7 Sony Playstation 1 "+wording+" PAL UK PS1 Black Label";
+  assert.equal(row(title,t).classification.completeness,"complete");
+  assert.equal(describe(title,t).tier,"LIKELY_MATCH");
+  assert.notEqual(describe(title+" missing disc 2",t).tier,"LIKELY_MATCH");
+  assert.notEqual(describe(title+" German manual",t).tier,"LIKELY_MATCH");
+  assert.equal(row(title,t).match.state,"REVIEW");
+ }
+ assert.notEqual(describe("Final Fantasy VII PS1 PAL UK boxed w/o manual", {...t,completeness:"cib"}).tier,"LIKELY_MATCH");
+});
