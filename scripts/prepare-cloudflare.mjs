@@ -1,5 +1,10 @@
 import { execFileSync } from "node:child_process";
 import { readFile, writeFile } from "node:fs/promises";
+import {buildOwnerTrialDeploymentVars} from "./owner-trial-deploy-profile.mjs";
+
+const deployProfile=process.env.GRAILRAVEN_DEPLOY_PROFILE||"disabled";
+// Reject an invalid selection before any Cloudflare requests.
+buildOwnerTrialDeploymentVars(deployProfile);
 
 const brand=JSON.parse(await readFile("brand.json","utf8"));
 const PUBLIC_BRAND_NAME=String(brand.name||"").trim();
@@ -60,15 +65,7 @@ const vars={
   AUTH_EMAIL_FROM:process.env.AUTH_EMAIL_FROM||`${PUBLIC_BRAND_NAME} <${TRANSACTIONAL_EMAIL}>`,
   MARKETPLACE_PROVIDER:"disabled",
   // Private eBay preview requires a separately authorised release decision.
-  EBAY_PRIVATE_SEARCH_ENABLED:"false",
-  HUNT_REVIEW_PRIVATE_ENABLED:"false",
-  HUNT_REVIEW_DRY_RUN_ENABLED:"false",
-  HUNT_REVIEW_EMAIL_TEST_ENABLED:"false",
-  HUNT_REVIEW_RECURRING_PREVIEW_ENABLED:"false",
-  HUNT_REVIEW_RECURRING_TRIAL_ENABLED:"false",
-  HUNT_REVIEW_RECURRING_EMAIL_ENABLED:"false",
-  HUNT_REVIEW_RECURRING_DETAIL_ENABLED:"false",
-  HUNT_REVIEW_TRIAL_UNTIL:"",
+  ...buildOwnerTrialDeploymentVars(deployProfile),
   // Independent from PALScout scheduled hunts. Explicit user opt-in to a limited
   // public REVIEW-only US inventory source; requires a separate Worker secret.
   PRICECHARTING_PUBLIC_ENABLED:"true",
@@ -102,4 +99,5 @@ const config={
 };
 
 await writeFile(".wrangler.deploy.jsonc",JSON.stringify(config,null,2)+"\n","utf8");
+console.log("Deployment profile: "+deployProfile+(vars.HUNT_REVIEW_TRIAL_UNTIL?" (expires "+vars.HUNT_REVIEW_TRIAL_UNTIL+")":""));
 console.log("Prepared .wrangler.deploy.jsonc for "+WORKER_NAME+" using D1 "+DB_NAME+" and public brand "+PUBLIC_BRAND_NAME);
