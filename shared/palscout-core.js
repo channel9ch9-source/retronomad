@@ -53,7 +53,7 @@ export function createPALScoutClassifier(releaseEvidence = []) {
  }
 
  function detectCompletenessSignal(text){
-  const n=norm(String(text||"").replace(/\bw\s*\/\s*(?=(?:the\s+)?(?:instruction\s+)?manuals?\b)/gi,"with "));
+  const n=norm(String(text||"").replace(/(?:\bw\s*\/|\/\s*w)\s*(?=(?:the\s+)?(?:instruction\s+)?manuals?\b)/gi,"with "));
   if(/\b(case only|box only|artwork only|cover only|empty case|empty box|replacement case|no game|game not included|without (?:the )?game|no (?:game )?(?:disc|disk)|(?:disc|disk) not included)\b/.test(n))return{value:"case_only",confidence:"High"};
   if(/\b(missing (?:disc|disk) ?\d*|(?:disc|disk) ?\d+ missing|missing one (?:disc|disk)|missing a (?:disc|disk))\b/.test(n))
    return{value:"incomplete",confidence:"High",missingGameDisc:true};
