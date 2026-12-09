@@ -26,10 +26,10 @@ export async function runRestrictedOwnerNoticeTrial(db,ownerId,{enabled=false,de
  }
  const end=now().getTime(),recentWindow={start:new Date(end-3600000).toISOString(),end:new Date(end).toISOString()};
  const plan=planEbayHuntChecks(hunts,{identityResolver,now:now(),maxGroups:1,maxHunts:2});
- const evaluated=await evaluateEbayHuntPlan(plan,{identityResolver,client,reserve:lane=>budget.reserve(lane),isEligible:eligible,recentWindow});
+ const evaluated=await evaluateEbayHuntPlan(plan,{identityResolver,client,reserve:lane=>budget.reserve(lane),isEligible:eligible,recentWindow,includeDiagnostics:true});
  const outcomes=new Map(evaluated.outcomes.map(row=>[row.huntId,row]));
  // Aggregate operational outcomes only: no hunt IDs, listing data or provider errors.
- const diagnostics={deliveryEnabled,possibleCopy:0,reviewRequired:0,noCandidateInPage:0,checkUnavailable:0,deferredBudget:0,consentChanged:0,notEvaluated:0,emailBlocked:0,leaseNotCompleted:0};
+ const diagnostics={deliveryEnabled,possibleCopy:0,reviewRequired:0,noCandidateInPage:0,checkUnavailable:0,deferredBudget:0,consentChanged:0,notEvaluated:0,emailBlocked:0,leaseNotCompleted:0,coverage:evaluated.coverage};
  const countKeys={POSSIBLE_COPY:"possibleCopy",REVIEW_REQUIRED:"reviewRequired",NO_CANDIDATE_IN_PAGE:"noCandidateInPage",CHECK_UNAVAILABLE:"checkUnavailable",DEFERRED_BUDGET:"deferredBudget",CONSENT_CHANGED:"consentChanged"};
  let accepted=0,unconfirmed=0;
  for(const args of byId.values()){

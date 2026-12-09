@@ -46,7 +46,7 @@ test("restricted mock trial connects recent search to consent-bound email, with 
  const f=await fixture();try{
   await f.grant();await f.grant("b");
   const first=await runRestrictedOwnerNoticeTrial(f.db,"owner",f.options);
-  assert.deepEqual(first,{status:"RESTRICTED_TRIAL_EXERCISE",requests:1,claimed:2,accepted:1,unconfirmed:0,diagnostics:{deliveryEnabled:true,possibleCopy:2,reviewRequired:0,noCandidateInPage:0,checkUnavailable:0,deferredBudget:0,consentChanged:0,notEvaluated:0,emailBlocked:1,leaseNotCompleted:0}});
+  assert.deepEqual(first,{status:"RESTRICTED_TRIAL_EXERCISE",requests:1,claimed:2,accepted:1,unconfirmed:0,diagnostics:{deliveryEnabled:true,possibleCopy:2,reviewRequired:0,noCandidateInPage:0,checkUnavailable:0,deferredBudget:0,consentChanged:0,notEvaluated:0,emailBlocked:1,leaseNotCompleted:0,coverage:{normalizedRows:1,recentRows:1,undatedRows:0,hasMorePages:0,likelyRows:2,reviewRows:0,excludedRows:0,reviewReasons:{identity:0,platform:0,region:0,edition:0,completeness:0,language:0,price:0,other:0}}}});
   assert.deepEqual(f.counts(),{searches:1,sends:1});
   f.advance(60*60000);
   const second=await runRestrictedOwnerNoticeTrial(f.db,"owner",f.options);
