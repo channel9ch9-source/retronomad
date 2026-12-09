@@ -31,12 +31,14 @@ export async function evaluateEbayHuntBatch(hunts,{enabled=false,identityResolve
  return evaluateEbayHuntPlan(plan,{identityResolver,client,reserve,limit});
 }
 // Only trusted, bounded plans produced by our planner enter this executor.
-export async function evaluateEbayHuntPlan(plan,{identityResolver,client,reserve,limit=20,isEligible=async()=>true,recentWindow=null,includeDiagnostics=false}={}){
+export async function evaluateEbayHuntPlan(plan,{identityResolver,client,reserve,limit=20,isEligible=async()=>true,recentWindow=null,includeDiagnostics=false,maxDetails=0}={}){
  if(!identityResolver||!Array.isArray(plan?.groups)||plan.groups.length>50||!client||typeof client.search!=="function"||typeof reserve!=="function"||!Number.isInteger(limit)||limit<1||limit>50)throw Error("invalid_monitor_configuration");
  const window=recentWindow===null?null:[Date.parse(recentWindow?.start),Date.parse(recentWindow?.end)];
  if(window&&(!window.every(Number.isFinite)||window[1]<=window[0]||window[1]-window[0]>3600000))throw Error("invalid_recent_window");
- const outcomes=[];let requests=0;
+ if(!Number.isInteger(maxDetails)||maxDetails<0||maxDetails>2||(maxDetails>0&&(!window||typeof client.getItem!=="function")))throw Error("invalid_detail_budget");
+ const outcomes=[];let requests=0,detailAttempts=0;
  const coverage={normalizedRows:0,recentRows:0,undatedRows:0,hasMorePages:0,likelyRows:0,reviewRows:0,excludedRows:0,reviewReasons:{identity:0,platform:0,region:0,edition:0,completeness:0,language:0,price:0,other:0}};
+ if(maxDetails)Object.assign(coverage,{detailRequests:0,detailRetrieved:0,detailUnavailable:0,detailBudgetBlocked:0});
  const eligible=async h=>{try{return await isEligible(h.huntId)===true;}catch{return false;}};
  const withheld=h=>({huntId:h.huntId,status:"CONSENT_CHANGED",notificationEligible:false});
  for(const original of plan.groups){
@@ -68,6 +70,41 @@ export async function evaluateEbayHuntPlan(plan,{identityResolver,client,reserve
    })}:result;
    const groupCoverage=includeDiagnostics?structuredClone(coverage):null;
    if(groupCoverage){groupCoverage.normalizedRows+=result.rows.length;groupCoverage.recentRows+=checked.rows.length;groupCoverage.undatedRows+=window?result.rows.filter(r=>typeof r.itemOriginDate!=="string"||!Number.isFinite(Date.parse(r.itemOriginDate))).length:0;groupCoverage.hasMorePages+=result.hasMore===true?1:0;}
+   // Retrieve additional evidence only for promising fresh summaries, and
+   // only when no hunt already has a likely match. Never broaden alert criteria.
+   if(maxDetails>detailAttempts){
+    const candidates=new Map();let alreadyLikely=false;
+    for(const hunt of group.hunts){
+     if(!await eligible(hunt))continue;
+     const preview=await searchEbayCandidates(hunt.target,{client:{search:async()=>checked},identityResolver,limit});
+     if(preview.rows.some(r=>r.presentation.tier==="LIKELY_MATCH")){alreadyLikely=true;break;}
+     for(const row of preview.rows){
+      if(row.presentation.tier!=="NEEDS_REVIEW"||!/^v1\\|\\d{9,15}\\|\\d{1,18}$/.test(row.externalId||"")||row.classification?.conflicts?.length)continue;
+      const evidence=row.presentation.evidence||[];
+      if(!evidence.includes("Listing title names the requested game.")||!evidence.includes("Listing explicitly names the requested platform."))continue;
+      if(!(row.presentation.cautions||[]).some(c=>["region","edition","completeness","language"].some(k=>REVIEW_CATEGORIES[k].includes(c))))continue;
+      const entry=candidates.get(row.externalId)||{id:row.externalId,rank:0,hunts:[]};
+      entry.rank=Math.max(entry.rank,row.presentation.rank);entry.hunts.push(hunt);candidates.set(entry.id,entry);
+     }
+    }
+    const stillEligible=async entry=>{for(const hunt of entry.hunts)if(await eligible(hunt))return true;return false;};
+    if(!alreadyLikely)for(const entry of [...candidates.values()].sort((a,b)=>b.rank-a.rank)){
+     if(detailAttempts>=maxDetails)break;
+     if(!await stillEligible(entry))continue;
+     let allowed=false;try{allowed=await reserve("monitor")===true;}catch{}
+     if(!allowed){if(groupCoverage)groupCoverage.detailBudgetBlocked++;break;}
+     if(!await stillEligible(entry))continue;
+     requests++;detailAttempts++;if(groupCoverage)groupCoverage.detailRequests++;
+     try{
+      const detail=await client.getItem(entry.id);
+      if(!await stillEligible(entry))continue;
+      const ts=detail?.itemOriginDate==null?null:Date.parse(detail.itemOriginDate);
+      const valid=detail?.source==="ebay"&&detail.externalId===entry.id&&(ts===null||(Number.isFinite(ts)&&ts>window[0]&&ts<=window[1]));
+      if(valid){checked.rows=checked.rows.map(row=>row.externalId===entry.id?{...detail,itemOriginDate:detail.itemOriginDate??row.itemOriginDate}:row);if(groupCoverage)groupCoverage.detailRetrieved++;}
+      else{checked.rows=checked.rows.filter(row=>row.externalId!==entry.id);if(groupCoverage)groupCoverage.detailUnavailable++;}
+     }catch{if(groupCoverage)groupCoverage.detailUnavailable++;}
+    }
+   }
    for(const hunt of group.hunts){
     if(!await eligible(hunt)){outcomes.push(withheld(hunt));continue;}
     const evaluated=await searchEbayCandidates(hunt.target,{client:{search:async()=>checked},identityResolver,limit});

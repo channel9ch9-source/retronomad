@@ -8,7 +8,7 @@ import {planEbayHuntChecks} from "./ebay-hunt-plan.js";
 import {evaluateEbayHuntPlan} from "./ebay-hunt-evaluation.js";
 import {deliverHuntReviewNotice} from "./ebay-hunt-email.js";
 import {normalizeEmail,validEmail} from "./auth-core.js";
-export async function runRestrictedOwnerNoticeTrial(db,ownerId,{enabled=false,deliveryEnabled=false,identityResolver,client,fetcher,apiKey,from,expectedOwnerEmail=null,trialUntil=null,now=()=>new Date()}={}){
+export async function runRestrictedOwnerNoticeTrial(db,ownerId,{enabled=false,deliveryEnabled=false,identityResolver,client,fetcher,apiKey,from,expectedOwnerEmail=null,trialUntil=null,maxDetails=0,now=()=>new Date()}={}){
  if(enabled!==true)return {status:"DISABLED",requests:0,claimed:0,accepted:0,unconfirmed:0};
  if((expectedOwnerEmail!==null&&!validEmail(normalizeEmail(expectedOwnerEmail)))||(trialUntil!==null&&!Number.isFinite(Date.parse(trialUntil)))||typeof deliveryEnabled!=="boolean"||typeof identityResolver?.resolveTarget!=="function"||typeof client?.search!=="function"||
    (deliveryEnabled&&(typeof fetcher!=="function"||!apiKey||!from)))throw Error("invalid_restricted_trial");
@@ -26,7 +26,7 @@ export async function runRestrictedOwnerNoticeTrial(db,ownerId,{enabled=false,de
  }
  const end=now().getTime(),recentWindow={start:new Date(end-3600000).toISOString(),end:new Date(end).toISOString()};
  const plan=planEbayHuntChecks(hunts,{identityResolver,now:now(),maxGroups:1,maxHunts:2});
- const evaluated=await evaluateEbayHuntPlan(plan,{identityResolver,client,reserve:lane=>budget.reserve(lane),isEligible:eligible,recentWindow,includeDiagnostics:true});
+ const evaluated=await evaluateEbayHuntPlan(plan,{identityResolver,client,reserve:lane=>budget.reserve(lane),isEligible:eligible,recentWindow,includeDiagnostics:true,maxDetails});
  const outcomes=new Map(evaluated.outcomes.map(row=>[row.huntId,row]));
  // Aggregate operational outcomes only: no hunt IDs, listing data or provider errors.
  const diagnostics={deliveryEnabled,possibleCopy:0,reviewRequired:0,noCandidateInPage:0,checkUnavailable:0,deferredBudget:0,consentChanged:0,notEvaluated:0,emailBlocked:0,leaseNotCompleted:0,coverage:evaluated.coverage};

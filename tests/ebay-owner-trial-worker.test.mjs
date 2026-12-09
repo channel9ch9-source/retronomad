@@ -36,3 +36,10 @@ test("scheduler diagnostics identify disabled gates without exposing raw configu
  for(const [patch,reason] of cases){const d=ownerTrialDiagnostics({...env,...patch},stamp);assert.equal(d.monitoring,false);assert.equal(d.delivery,false);assert.ok(d.blocked.includes(reason));assert.ok(d.deliveryBlocked.includes("MONITORING_DISABLED"));assert.doesNotMatch(JSON.stringify(d),/invalid-sensitive-value|owner@example|fixture|grailraven.com/);}
  for(const [patch,reason] of [[{HUNT_REVIEW_RECURRING_EMAIL_ENABLED:"false"},"EMAIL_DISABLED"],[{RESEND_API_KEY:""},"EMAIL_NOT_CONFIGURED"]]){const d=ownerTrialDiagnostics({...env,...patch},stamp);assert.equal(d.monitoring,true);assert.equal(d.delivery,false);assert.deepEqual(d.blocked,[]);assert.deepEqual(d.deliveryBlocked,[reason]);}
 });
+
+test("additional detail requests default off and require explicit owner trial switch",async()=>{
+ const db={prepare(){return {bind(){return {first:async()=>({id:"owner"})};}};}};
+ for(const enabled of [undefined,"false","true"]){
+  await runOwnerTrialCron({...env,DB:db,HUNT_REVIEW_RECURRING_DETAIL_ENABLED:enabled},{now:()=>stamp,loadCatalogue:async()=>({}),clientFactory:()=>({}),runTrial:async(d,id,o)=>{assert.equal(o.maxDetails,enabled==="true"?2:0);return {status:"FIXTURE"};}});
+ }
+});
