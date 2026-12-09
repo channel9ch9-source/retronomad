@@ -2,6 +2,15 @@ name: Deploy app to Cloudflare
 
 on:
   workflow_dispatch:
+    inputs:
+      deployment_profile:
+        description: "Deployment mode (private test enables owner-only monitoring and email)"
+        type: choice
+        required: true
+        default: disabled
+        options:
+          - disabled
+          - owner-notification-test
 
 permissions:
   contents: read
@@ -43,6 +52,7 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          GRAILRAVEN_DEPLOY_PROFILE: ${{ inputs.deployment_profile }}
           AUTH_EMAIL_FROM: ${{ vars.AUTH_EMAIL_FROM }}
           AUTH_EMAIL_WEBHOOK_URL: ${{ secrets.AUTH_EMAIL_WEBHOOK_URL }}
 
