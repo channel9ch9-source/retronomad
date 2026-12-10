@@ -57,3 +57,9 @@ test("bad provenance, unreviewed rights, invalid barcode, scope, identity and la
  ];
  for(const d of bad)assert.throws(()=>build(d),/invalid_release_reference/);
 });
+
+test("a packaging barcode shared across catalogue games does not establish printed language",()=>{
+ const shared=variant("other-shared",gtinA,"en",other);
+ const r=lookup(build({...doc,variants:[...doc.variants,shared]}),[gtinA]);
+ assert.equal(r.status,"DISC_REFERENCE_ONLY");assert.equal(r.attributes.packaging,undefined);assert.equal(r.attributes.manual,undefined);
+});
