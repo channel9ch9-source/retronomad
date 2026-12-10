@@ -432,3 +432,8 @@ PR #44 merged 43e936b0e0674b046839faa84ca118e8552c7297, baseline OCR validation 
 ## Roadmap 9 — full-catalogue benchmark and alias correction
 
 See [FULL_CATALOGUE_ALIAS_CORRECTION_V1.md](FULL_CATALOGUE_ALIAS_CORRECTION_V1.md). PRs #46 and #47 merged. OCR 36/60 exact across all three methods, 16/40 positives, no improvement. Full catalogue 8462 games, 134021 cases, 124023 expected tiers, zero false likely, 93 positive exclusions; multilingual ambiguity 7761/8462 due to lossy non-Latin ampersand aliases normalizing to 'and'. Correct backend identity normalization to preserve Unicode and exclude generic metadata aliases; test actual index and rerun full benchmark. Remaining gaps include completeness grammar title-word interference, alias/numeral identity and query recall, and licensed scoped data. No live deployment/photographs.
+
+
+## Roadmap 9 — private seller evidence title scope correction
+
+PR #48 merged after successful 48662569708/48662569736: multilingual 7816/8462 likely vs 647; overall 131381/134114 expected tiers, no false likely, 91 positive exclusions. See [PRIVATE_TITLE_SCOPE_CORRECTION_V1.md](PRIVATE_TITLE_SCOPE_CORRECTION_V1.md). New private-only correction prevents literal uniquely resolved leading canonical game title words from poisoning contents/language claims, retains existing negative completeness states and does not strip seller description. Three new tests; rerun full benchmark. No deployment or eBay photo processing.
