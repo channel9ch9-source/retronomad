@@ -2,6 +2,7 @@
 import { normalizeCatalogueTitle } from "../shared/catalogue-core.js";
 import { parseIgdbCsv } from "../shared/igdb-dump-csv.js";
 import { createHash } from "node:crypto";
+import { reviewPsxPalIdentity } from "./psxpal-identity-review.mjs";
 
 export const SOURCE = Object.freeze({
   version: "2026.12",
@@ -46,6 +47,7 @@ export function stagePsxPal(rows,catalogue) {
     if(isValidEan13(r.ean)) add(ean,r.ean,r);
     add(serial,r.serial,r); add(disc,r.disc_serial,r);
   }
+  const review=reviewPsxPalIdentity(rows,catalogue);
   const staged=rows.map((r,i)=>{
     const candidateIds=[...new Set([...(index.get(normalizeCatalogueTitle(r.title))||[]),...(index.get(normalizeCatalogueTitle(r.alt_title))||[])])].sort();
     const joinStatus=candidateIds.length===1?"unique":candidateIds.length?"ambiguous":"unmatched";
@@ -60,7 +62,7 @@ export function stagePsxPal(rows,catalogue) {
     if(r.languages) counts.languagePresent++;
     if(r.countries) counts.countryPresent++;
     return {sourceVersion:SOURCE.version,sourceCommit:SOURCE.commit,rowNumber:i+1,
-      status:SOURCE.status,joinStatus,candidateIds,pending,
+      status:SOURCE.status,joinStatus,candidateIds,pending,identityReview:review.reviewed[i],
       identifiers:{barcode:validEan&&r.no_ean!=="true"?r.ean:null,
         barcodeShared:validEan&&(ean.get(r.ean)?.length||0)>1,
         invalidBarcode:!!r.ean&&!validEan,contradictoryBarcode:!!r.ean&&r.no_ean==="true",
@@ -74,5 +76,5 @@ export function stagePsxPal(rows,catalogue) {
   return {report:{source:SOURCE,rows:rows.length,distinctTitles:new Set(rows.map(r=>r.title)).size,
     catalogueVersion:catalogue.catalogueVersion||null,ps1Games:ps1.length,counts,
     identifiers:{ean:groupStats(ean),caseSerial:groupStats(serial),explicitDiscSerial:groupStats(disc)},
-    approvedRows:0},staged};
+    identityReview:review.counts,approvedRows:0},staged};
 }
