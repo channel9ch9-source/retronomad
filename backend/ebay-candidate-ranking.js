@@ -67,6 +67,8 @@ export function describeEbayCandidate(target,row){
   if(row.copyEvidence.languageBasis==="UK_RELEASE_CLAIM")evidence.push("Seller claims a UK release; packaging language is inferred, not confirmed.");
   if(row.copyEvidence.englishMaterials==="CONFLICTING")cautions.push("Packaging or manual language claims conflict.");
  }
+ if(row.releaseReference?.status==="PACKAGING_REFERENCE")evidence.push("Seller-supplied barcode identifies a reviewed reference variant; actual packaging and contents remain unverified.");
+ if(row.releaseReference?.status==="DISC_REFERENCE_ONLY")evidence.push("Reviewed disc reference found; packaging is not established.");
  if(c.majorDamage===true)cautions.push("Condition evidence indicates damage.");
  if(c.isBundle===true)cautions.push("Multiple games are indicated.");
  if(c.isPromo===true||c.itemType!=="GAME"||c.missingGameDisc===true)cautions.push("Listing may not contain the requested usable retail copy.");

@@ -4,6 +4,7 @@ import {Buffer} from "node:buffer";
 import {evaluateNormalizedCandidates,matcherForDiagnostics} from "./search-engine.js";
 import {applyPrivateCopyEvidence} from "./private-copy-evidence.js";
 import {applyPrivateRegionEvidence,refinePrivateRegionMatch} from "./private-region-evidence.js";
+import {applyPrivateReleaseReference} from "./private-release-reference.js";
 import {rankEbayCandidates} from "./ebay-candidate-ranking.js";
 import {applyEbayEvidenceChecks} from "./ebay-evidence-checks.js";
 import {extractSellerDescriptionEvidence} from "./ebay-description-evidence.js";
@@ -41,12 +42,13 @@ export function normalizeEbayItem(item,{includeSellerDescription=false}={}){
   // Country of listing or shipping does not establish disc region. Shipping
   // estimates without the buyer's postcode are not confirmed delivered totals.
   const postageEstimates=(Array.isArray(item.shippingOptions)?item.shippingOptions:[]).filter(x=>x.shippingCostType==="FIXED").map(x=>gbp(x.shippingCost)).filter(x=>x!==null);
-  const itemSpecifics=Object.create(null),languageSpecifics=Object.create(null);
+  const itemSpecifics=Object.create(null),languageSpecifics=Object.create(null),referenceSpecifics=Object.create(null);
   for(const aspect of (Array.isArray(item.localizedAspects)?item.localizedAspects:[]).slice(0,80)){
     const name=plain(aspect?.name,60).toLowerCase(),value=plain(aspect?.value,150);
     if(ASPECTS.has(name)&&value)itemSpecifics[name]=[...(itemSpecifics[name]||[]),value];
     // Keep explicit language fields away from the legacy flattened classifier.
     if(["packaging language","manual language","game language"].includes(name)&&value)languageSpecifics[name]=[...(languageSpecifics[name]||[]),value];
+    if(["disc serial","disc serial number"].includes(name)&&value)referenceSpecifics.discSerial=[...(referenceSpecifics.discSerial||[]),value];
   }
   const images=[...new Set([item.image,...(Array.isArray(item.additionalImages)?item.additionalImages:[])].slice(0,12).map(x=>urlFor(x?.imageUrl,"image")).filter(Boolean))];
   const originDate=typeof item.itemOriginDate==="string"&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/.test(item.itemOriginDate)&&Number.isFinite(Date.parse(item.itemOriginDate))?new Date(item.itemOriginDate).toISOString():null;
@@ -55,7 +57,7 @@ export function normalizeEbayItem(item,{includeSellerDescription=false}={}){
     itemPrice:fixed?itemPrice:null,postage:null,total:null,deliveredGbp:null,
     postageEstimate:postageEstimates.length?Math.min(...postageEstimates):null,
     buyingOptions:fixed?["FIXED_PRICE"]:[],conditionText:plain(item.condition,120),
-    description:plain(item.shortDescription,500),...(sellerDescriptionEvidence?{sellerDescriptionEvidence}:{}),itemSpecifics,...(Object.keys(languageSpecifics).length?{languageSpecifics}:{}),imageUrl:images[0]||"",images,
+    description:plain(item.shortDescription,500),...(sellerDescriptionEvidence?{sellerDescriptionEvidence}:{}),itemSpecifics,...(Object.keys(languageSpecifics).length?{languageSpecifics}:{}),...(Object.keys(referenceSpecifics).length?{referenceSpecifics}:{}),imageUrl:images[0]||"",images,
     attribution:{label:"Listing on eBay",url:canonicalUrl},
     evidenceNote:"Seller claims and marketplace metadata only; photos not independently inspected. Delivery estimate not confirmed."
   };
@@ -121,7 +123,7 @@ export function createEbayBrowseClient({clientId,clientSecret,fetcher=fetch,now=
 }
 // Caller explicitly selects at most three summary IDs for additional evidence.
 // No automatic detail fan-out; no scheduled hunts or public routing yet.
-export async function searchEbayCandidates(target,{client,limit=20,offset=0,detailIds=[],identityResolver,privateEvidence=false}={}){
+export async function searchEbayCandidates(target,{client,limit=20,offset=0,detailIds=[],identityResolver,privateEvidence=false,releaseReferenceIndex}={}){
   targetInput(target);
   if(!client||!Array.isArray(detailIds)||detailIds.length>3||detailIds.some(x=>!idOk(x)))throw fail("invalid_search_options");
   const selectedGame=identityResolver?.resolveTarget(target);
@@ -138,6 +140,6 @@ export async function searchEbayCandidates(target,{client,limit=20,offset=0,deta
   }
   // The existing engine treats seller claims as unverified; do not allow a
   // marketplace-only candidate to become a verified match or trigger alerts.
-  const evaluated=evaluateNormalizedCandidates(target,rows,{identityResolver}).map(row=>{if(!privateEvidence)return row;const refined=applyPrivateRegionEvidence(target,applyPrivateCopyEvidence(row));return {...refined,match:refinePrivateRegionMatch(target,refined,matcherForDiagnostics().evaluate(target,refined))};}).map(row=>applyEbayEvidenceChecks(target,row,{identityResolver})).map(row=>row.match.state==="MATCH"?{...row,match:{...row.match,state:"REVIEW",reasons:["Physical copy evidence is not independently verified."]}}:row);
+  const evaluated=evaluateNormalizedCandidates(target,rows,{identityResolver}).map(row=>{if(!privateEvidence)return row;const refined=applyPrivateReleaseReference(target,applyPrivateRegionEvidence(target,applyPrivateCopyEvidence(row)),releaseReferenceIndex);return {...refined,match:refinePrivateRegionMatch(target,refined,matcherForDiagnostics().evaluate(target,refined))};}).map(row=>applyEbayEvidenceChecks(target,row,{identityResolver})).map(row=>row.match.state==="MATCH"?{...row,match:{...row.match,state:"REVIEW",reasons:["Physical copy evidence is not independently verified."]}}:row);
   return {provider:"ebay",marketplace:"EBAY_GB",total:result.total,hasMore:result.hasMore===true,rows:rankEbayCandidates(target,evaluated)};
 }

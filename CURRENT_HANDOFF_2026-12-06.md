@@ -404,3 +404,8 @@ PR #40 merged a9090618bb6dda31e5d951aa5d3eaf98ee115475, both real-data validatio
 ## Roadmap 9 — scoped private region evidence (10 December 2026)
 
 See [PRIVATE_REGION_EVIDENCE_V1.md](PRIVATE_REGION_EVIDENCE_V1.md). Private only region claims separate language, hardware family, territory and legacy structured barcode evidence. Strict UK unknowns remain review rather than false exclusion. Five regression tests, no source promotion, image processing, monitor changes or deployment. Continue after validation with reviewed reference comparison and realistic image tests.
+
+
+## Roadmap 9 — private approved release reference comparison (10 December 2026)
+
+PR #42 validated and merged a561c40047c926e8e9bcae07e8c3d431fd1ff03e (399/399 tests). See [PRIVATE_RELEASE_REFERENCE_COMPARISON_V1.md](PRIVATE_RELEASE_REFERENCE_COMPARISON_V1.md): optional private-only reviewed-reference comparison, explicit scoped structured observations, unknown/invalid extras withheld, discrepancies review only, no production injection or approved data. Also resolves generic Europe+UK claim overlap. Six additional regression tests. Next validate, realistic independent packaging-photo benchmark, approved source research, catalogue-wide evaluation before deployment. No owner action.
