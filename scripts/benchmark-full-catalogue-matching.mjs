@@ -69,6 +69,38 @@ const doc=JSON.parse(await readFile(new URL("../catalogue/base-catalogue.json",i
 const aliases=JSON.parse(await readFile(new URL("../catalogue/search-aliases.json",import.meta.url),"utf8"));
 const index=buildCatalogueSearchIndex(doc,aliases.aliases||{},aliases.suppressAliases||{});
 const resolver=createCatalogueIdentityResolver(index);
+// Diagnostic-only literal title map. Unlike the matcher, never equate
+// Roman numerals and Arabic numbers here. A distinct canonical title that
+// exactly matches a fabricated variation is a fixture-label conflict, not
+// evidence that the matcher must accept the originally selected game.
+const literalKey=s=>String(s||"").normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu," ").trim();
+const literalTitles=new Map();
+for(const g of index){
+ const key=g.platform+"|"+literalKey(g.title);
+ if(!literalTitles.has(key))literalTitles.set(key,[]);
+ literalTitles.get(key).push(g.id);
+}
+const audit={positiveExcluded:0,wrongIdentity:0,byKind:{},byReason:{},numeralConflictingCanonical:0,examples:[]};
+const bump=(obj,key)=>{obj[key]=(obj[key]||0)+1;};
+function auditFailure(f,row,game){
+ const id=row.classification.catalogueIdentity;
+ const excluded=f.expected==="LIKELY_MATCH"&&row.presentation.tier==="EXCLUDED";
+ const wrong=id?.status==="UNIQUE"&&id.id!==game.id;
+ if(!excluded&&!wrong)return;
+ if(excluded)audit.positiveExcluded++;
+ if(wrong)audit.wrongIdentity++;
+ const kind=audit.byKind[f.kind]??={positiveExcluded:0,wrongIdentity:0};
+ if(excluded)kind.positiveExcluded++;
+ if(wrong)kind.wrongIdentity++;
+ const reasons=[...new Set(row.match.reasons||[])];
+ for(const reason of reasons)bump(audit.byReason,reason);
+ const collisions=f.kind==="numeral"?(literalTitles.get(game.platform+"|"+literalKey(alterNumeral(game.title)))||[]).filter(x=>x!==game.id):[];
+ if(collisions.length)audit.numeralConflictingCanonical++;
+ audit.examples.push({game:game.title,platform:game.platform,kind:f.kind,title:f.row.title,expected:f.expected,actual:row.presentation.tier,
+  identity:id?.status||"NONE",resolvedTitle:id?.title||null,resolvedId:id?.id||null,expectedId:game.id,
+  positiveExcluded:excluded,wrongIdentity:wrong,numeralConflictingCanonicalIds:collisions,
+  itemType:row.classification.itemType||null,completeness:row.classification.completeness||null,reasons});
+}
 const report={catalogueGames:index.length,gamesEvaluated:0,invalidTargetGames:0,platforms:{},groups:{},all:metric(),
  discovery:{gamesPlanned:0,gamesNoSafeQuery:0,queries:0,all:discoveryMetric(),groups:{}},
  failureExamples:[],scope:"SYNTHETIC_CLAIM_AND_TOKEN_RETRIEVAL_ONLY"};
@@ -112,6 +144,7 @@ for(const game of index){
   assert.ok(row,"fixture missing from matcher output");
   const group=report.groups[f.kind]??=metric();
   for(const m of [group,platform.matching,report.all])add(m,f.expected,row,game);
+  auditFailure(f,row,game);
   if(row.presentation.tier!==f.expected&&report.failureExamples.length<120){
    // No actual listings; only catalogue identity and fixed synthetic category.
    report.failureExamples.push({game:game.title,platform:game.platform,kind:f.kind,expected:f.expected,actual:row.presentation.tier,
@@ -123,4 +156,7 @@ report.elapsedSeconds=Number(((performance.now()-start)/1000).toFixed(2));
 assert.equal(report.gamesEvaluated+report.invalidTargetGames,report.catalogueGames);
 assert.equal(report.all.likely+report.all.review+report.all.excluded,report.all.cases);
 assert.equal(report.discovery.gamesPlanned+report.discovery.gamesNoSafeQuery,report.catalogueGames);
+assert.equal(audit.positiveExcluded,report.all.positiveExcluded);
+assert.equal(audit.wrongIdentity,report.all.identityWrong);
+report.failureAudit=audit;
 console.log(JSON.stringify(report,null,2));
