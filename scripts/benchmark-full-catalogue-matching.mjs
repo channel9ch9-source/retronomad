@@ -7,6 +7,7 @@ import {buildCatalogueSearchIndex,normalizeCatalogueTitle} from "../shared/catal
 import {createCatalogueIdentityResolver} from "../backend/catalogue-identity.js";
 import {planCatalogueDiscovery} from "../backend/catalogue-query-planner.js";
 import {searchEbayCandidates} from "../backend/ebay-browse-provider.js";
+import {newComparison,addComparison} from "./discovery-budget-comparison.mjs";
 
 const tokenSet=s=>new Set(normalizeCatalogueTitle(s).split(" ").filter(Boolean));
 // Explicit toy retrieval model: all query tokens must occur in title.
@@ -104,6 +105,7 @@ function auditFailure(f,row,game){
 const report={catalogueGames:index.length,gamesEvaluated:0,invalidTargetGames:0,platforms:{},groups:{},all:metric(),
  discovery:{gamesPlanned:0,gamesNoSafeQuery:0,queries:0,all:discoveryMetric(),groups:{}},
  failureExamples:[],scope:"SYNTHETIC_CLAIM_AND_TOKEN_RETRIEVAL_ONLY"};
+const comparison=newComparison();
 const start=performance.now();
 let fixtureId=0;
 for(const game of index){
@@ -112,6 +114,7 @@ for(const game of index){
  const target={catalogueId:game.id,game:game.title,platform:game.platform,
   releasePreference:"pal-compatible",editionPreference:"any",completeness:"cib",condition:"any",englishRequired:true,excludeBundles:true,excludePromo:true,maxDeliveredGbp:50};
  const fixtures=fixtureSet(game,resolver);
+ addComparison(comparison,game,fixtures,resolver,simulatedHit);
  // Normal positive samples have a confirmed synthetic delivered total so
  // the price filter doesn't mask language, identity or completeness tests.
  for(const f of fixtures){
@@ -159,4 +162,13 @@ assert.equal(report.discovery.gamesPlanned+report.discovery.gamesNoSafeQuery,rep
 assert.equal(audit.positiveExcluded,report.all.positiveExcluded);
 assert.equal(audit.wrongIdentity,report.all.identityWrong);
 report.failureAudit=audit;
+assert.equal(comparison.plans.current.games,report.catalogueGames);
+assert.equal(comparison.plans.current.queries,report.discovery.queries);
+for(const m of Object.values(comparison.plans)){
+ assert.equal(m.games,report.catalogueGames);
+ assert.equal(m.positive,comparison.plans.current.positive);
+ assert.equal(m.negative,comparison.plans.current.negative);
+ assert.ok(m.queries<=m.games*4);
+}
+report.discoveryComparison=comparison;
 console.log(JSON.stringify(report,null,2));
