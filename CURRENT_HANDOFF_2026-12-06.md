@@ -409,3 +409,8 @@ See [PRIVATE_REGION_EVIDENCE_V1.md](PRIVATE_REGION_EVIDENCE_V1.md). Private only
 ## Roadmap 9 — private approved release reference comparison (10 December 2026)
 
 PR #42 validated and merged a561c40047c926e8e9bcae07e8c3d431fd1ff03e (399/399 tests). See [PRIVATE_RELEASE_REFERENCE_COMPARISON_V1.md](PRIVATE_RELEASE_REFERENCE_COMPARISON_V1.md): optional private-only reviewed-reference comparison, explicit scoped structured observations, unknown/invalid extras withheld, discrepancies review only, no production injection or approved data. Also resolves generic Europe+UK claim overlap. Six additional regression tests. Next validate, realistic independent packaging-photo benchmark, approved source research, catalogue-wide evaluation before deployment. No owner action.
+
+
+## Roadmap 9 — synthetic packaging OCR degradation benchmark
+
+PR #43 merged 54a002c1c86159b3865543cf41e5f774a50eab02, validation 48659003803, 405/405 tests. Reference comparison remains optional/test-injected, no approved production references. See [PACKAGING_OCR_DEGRADATION_V1.md](PACKAGING_OCR_DEGRADATION_V1.md) for 50 original fictional renderings across five degradation modes; benchmark current OCR vocabulary and identifier extraction with unseen wording/negative controls, aggregate-only. No real or eBay photos, no production integration/deploy. Record actual results after validation.

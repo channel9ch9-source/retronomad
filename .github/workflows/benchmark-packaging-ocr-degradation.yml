@@ -1,0 +1,26 @@
+name: Benchmark synthetic packaging OCR degradation
+on:
+  pull_request:
+    paths:
+      - 'scripts/benchmark-packaging-ocr-degradation.py'
+      - 'scripts/benchmark-synthetic-packaging-ocr.py'
+      - '.github/workflows/benchmark-packaging-ocr-degradation.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  synthetic-ocr:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Install offline OCR tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y tesseract-ocr tesseract-ocr-eng fonts-dejavu-core python3-pil
+      - name: Benchmark original synthetic packaging only
+        run: |
+          tesseract --version
+          /usr/bin/python3 scripts/benchmark-packaging-ocr-degradation.py
