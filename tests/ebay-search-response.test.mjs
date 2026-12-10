@@ -82,7 +82,7 @@ test("expanded discovery only on private opt-in, dedupes and reserves each outbo
  assert.equal(queries.length,4);assert.equal(reserves.length,4);
  assert.deepEqual(queries,[null,"Final Fantasy 7 PS1","FF7 PS1","Final Fantasy VII PlayStation"]);
  assert.equal(result.candidates.length,2);assert.equal(result.nextOffset,null);
- assert.deepEqual(result.discovery,{planned:4,attempted:4,completed:4,firstQueryUnique:1,additionalUnique:1,duplicates:5,pagesWithMore:4,partial:false,stopReason:null});
+ assert.deepEqual({...result.discovery,quality:undefined},{planned:4,attempted:4,completed:4,firstQueryUnique:1,additionalUnique:1,duplicates:5,pagesWithMore:4,partial:false,stopReason:null,quality:undefined});
  assert.ok(result.candidates.every(x=>x.tier==="LIKELY_MATCH"));
 });
 test("expanded results disclose partial budget and provider failures, no retry or unreserved call",async()=>{
@@ -96,4 +96,28 @@ test("expanded results disclose partial budget and provider failures, no retry o
  let calls=0;
  const failure=await (await handleEbaySearch(req(),{...options,reserve:()=>true,client:{search:async()=>{if(++calls>1)throw Error("SECRET");return {rows:[row]};}}})).json();
  assert.equal(failure.discovery.stopReason,"PROVIDER");assert.equal(failure.discovery.attempted,2);assert.equal(calls,2);assert.ok(!JSON.stringify(failure).includes("SECRET"));
+});
+
+test("expanded search retrieves at most two promising detail rows and measures unresolved attributes",async()=>{
+ const r=createCatalogueIdentityResolver([game]);
+ const row=(n,title)=>({source:"ebay",externalId:"v1|"+String(123456789010+n)+"|0",title});
+ const a=row(1,"Final Fantasy VII PS1 PAL black label CIB");
+ const b=row(2,"Final Fantasy VII PS1 PAL black label CIB");
+ const c=row(3,"Final Fantasy VII PS1 PAL black label CIB");
+ const wrong=row(4,"Final Fantasy VIII PS1 PAL black label CIB");
+ let reserves=0,searches=0;const details=[];
+ const req=new Request(url.replace("englishRequired=false","englishRequired=true")+"&discovery=expanded");
+ const options={enabled:true,allowExpanded:true,identityResolver:r,reserve:()=>{reserves++;return true;},client:{
+  search:async()=>{searches++;return {rows:[a,b,c,wrong]};},
+  getItem:async(id)=>{details.push(id);return id===a.externalId?{...a,sellerDescriptionEvidence:"English manual included."}:{...b,sellerDescriptionEvidence:"German manual."};}
+ }};
+ const res=await handleEbaySearch(req,options);assert.equal(res.status,200);
+ const data=await res.json();const q=data.discovery.quality;
+ assert.equal(reserves,searches+2);assert.equal(details.length,2);
+ assert.equal(new Set(details).size,2);
+ assert.equal(q.before.likely,0);assert.equal(q.before.blockers.language,3);
+ assert.equal(q.after.likely,1);assert.equal(q.after.review,1);assert.equal(q.after.blockers.language,1);
+ assert.equal(q.details.upgraded,1);assert.equal(q.details.retrieved,2);
+ assert.equal(data.candidates.find(x=>x.itemId===b.externalId).tier,"EXCLUDED");
+ assert.ok(!JSON.stringify(data).includes("sellerDescriptionEvidence"));
 });
