@@ -62,3 +62,38 @@ test("preview pagination spends one request per page and stops after five pages"
  const last=await (await handleEbaySearch(new Request(url+"&offset=80"),options)).json();
  assert.equal(last.nextOffset,null);assert.deepEqual(offsets,[20,80]);assert.equal(budget,2);
 });
+
+test("expanded discovery only on private opt-in, dedupes and reserves each outbound call",async()=>{
+ const queries=[],reserves=[];
+ const r=createCatalogueIdentityResolver([{...game,aliases:["FF7"]}]);
+ const row=(n,title)=>({source:"ebay",externalId:"v1|"+String(123456789010+n)+"|0",title});
+ const original=row(1,"Final Fantasy VII PS1 PAL UK black label CIB");
+ const extra=row(2,"Final Fantasy 7 PS1 PAL UK black label CIB");
+ const options={enabled:true,allowExpanded:true,identityResolver:r,reserve:()=>{reserves.push(1);return true;},client:{search:async(t,o)=>{
+  queries.push(o.queryVariant??null);
+  return {rows:o.queryVariant?[original,extra]:[original],hasMore:true};
+ }}};
+ for(const suffix of ["&discovery=expanded&offset=0","&discovery=expanded&discovery=expanded","&discovery=expanded&queryVariant=arbitrary","&discovery=other"]){
+  assert.equal((await handleEbaySearch(new Request(url+suffix),options)).status,400);
+ }
+ assert.equal((await handleEbaySearch(new Request(url+"&discovery=expanded"),{...options,allowExpanded:false})).status,400);
+ assert.equal(queries.length,0);assert.equal(reserves.length,0);
+ const result=await (await handleEbaySearch(new Request(url+"&discovery=expanded"),options)).json();
+ assert.equal(queries.length,4);assert.equal(reserves.length,4);
+ assert.deepEqual(queries,[null,"Final Fantasy 7 PS1","FF7 PS1","Final Fantasy VII PlayStation"]);
+ assert.equal(result.candidates.length,2);assert.equal(result.nextOffset,null);
+ assert.deepEqual(result.discovery,{planned:4,attempted:4,completed:4,firstQueryUnique:1,additionalUnique:1,duplicates:5,pagesWithMore:4,partial:false,stopReason:null});
+ assert.ok(result.candidates.every(x=>x.tier==="LIKELY_MATCH"));
+});
+test("expanded results disclose partial budget and provider failures, no retry or unreserved call",async()=>{
+ let n=0,attempts=0;
+ const row={source:"ebay",externalId:"v1|123456789012|0",title:"Final Fantasy VII PS1 PAL UK black label CIB"};
+ const options={enabled:true,allowExpanded:true,identityResolver,reserve:()=>++n===1,client:{search:async()=>{attempts++;return {rows:[row]};}}};
+ const req=()=>new Request(url+"&discovery=expanded");
+ const partial=await (await handleEbaySearch(req(),options)).json();
+ assert.equal(partial.discovery.partial,true);assert.equal(partial.discovery.stopReason,"BUDGET");assert.equal(partial.candidates.length,1);assert.equal(attempts,1);
+ assert.equal((await handleEbaySearch(req(),{...options,reserve:()=>false})).status,429);assert.equal(attempts,1);
+ let calls=0;
+ const failure=await (await handleEbaySearch(req(),{...options,reserve:()=>true,client:{search:async()=>{if(++calls>1)throw Error("SECRET");return {rows:[row]};}}})).json();
+ assert.equal(failure.discovery.stopReason,"PROVIDER");assert.equal(failure.discovery.attempted,2);assert.equal(calls,2);assert.ok(!JSON.stringify(failure).includes("SECRET"));
+});

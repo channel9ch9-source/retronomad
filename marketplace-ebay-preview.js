@@ -105,6 +105,19 @@
   append(summary,"span","",""+(visible.length-likely)+" need review");
   append(summary,"span","",""+rows.filter(r=>r.tier==="EXCLUDED").length+" excluded");
   $("resultNote").textContent=(fixture()?"PRIVATE FIXTURE PREVIEW — no live listings. ":"Private eBay UK preview. ")+rows.filter(r=>r.tier==="EXCLUDED").length+" excluded by your filters. Seller evidence only; photos are not independently verified. Item price is not a confirmed delivered total. Results expire after 5 minutes.";
+  if(ownerEnabled){
+   const controls=append(output,"div","v2-desc");
+   if(data.discovery){
+    const d=data.discovery;
+    append(controls,"p","",`Expanded search: ${d.completed}/${d.planned} queries completed · ${d.firstQueryUnique} original-query listings · ${d.additionalUnique} additional unique listings · ${d.duplicates} duplicate results removed.`);
+    append(controls,"p","",d.partial?"Partial results: "+(d.stopReason==="BUDGET"?"private API budget reached.":"a provider request failed."):"All planned queries completed. First page per query only.");
+    if(d.pagesWithMore)append(controls,"p","","More provider pages exist. This test does not check all available inventory.");
+   }else{
+    const button=append(controls,"button","v2-search-submit","Compare expanded search (up to 4 API calls)");button.type="button";
+    append(controls,"p","","Owner test: search title and console variants using the same preferences; duplicates are removed. Repeats the original first page for comparison.");
+    button.addEventListener("click",()=>{if(current()&&!controller&&!detailController)run(target,$("searchStatus"),{expanded:true});});
+   }
+  }
   for(const row of visible){
    const card=append(output,"article","v2-card gr-ebay-card"),cover=append(card,"div","v2-cover gr-ebay-photo");
    const photo=!fixture()&&safeUrl(row.imageUrl,true);
@@ -162,19 +175,20 @@
    const notice=append(controls,"p","","");notice.setAttribute("role","status");button.addEventListener("click",()=>more(button,notice));
   }else append(output,"p","v2-preview-note","End of this bounded search. Other listings may exist; refine your search to find more.");
  }
- async function run(target,status){
+ async function run(target,status,{expanded=false}={}){
   if(!enabled())return;
   stop();hideExamples();$("resultsHeading").textContent="Searching eBay UK…";
   status.textContent="Checking "+(fixture()?"synthetic preview":"live eBay UK")+" candidates…";
   const ctrl=new AbortController();controller=ctrl;
   const params=targetParams(target);
+  if(expanded&&ownerEnabled)params.set("discovery","expanded");
   try{
    const response=await requestPreview("search",params,ctrl.signal);
    const data=await response.json().catch(()=>({}));
    if(ctrl.signal.aborted)return;
    if(!response.ok)throw Object.assign(new Error("unavailable"),{status:response.status});
    active={data,target,expiresAt:Date.now()+300000};render();
-   status.textContent=fixture()?"Synthetic fixture preview.":"Live eBay UK search completed.";
+   status.textContent=fixture()?"Synthetic fixture preview.":data.discovery?.partial?"Expanded search returned partial results.":data.discovery?"Expanded eBay UK search completed.":"Live eBay UK search completed.";
    expiry=setTimeout(expire,300000);
   }catch(e){
    if(ctrl.signal.aborted)return;

@@ -1,6 +1,7 @@
 // Shared response boundary for private preview and a future approved public route.
 // No provider payload, seller profile, token, or persistent listing storage.
 import {searchEbayCandidates} from "./ebay-browse-provider.js";
+import {expandedPrivateDiscovery} from "./ebay-expanded-discovery.js";
 export const EBAY_SEARCH_PATH="/api/marketplace/ebay/uk";
 export const EBAY_DETAIL_PATH=EBAY_SEARCH_PATH+"/item";
 const enums={
@@ -32,12 +33,16 @@ function publicCandidate(row,{detail=false}={}){
   ...(detail?{gallery:(row.images||[]).slice(0,12),description:row.description||""}:{})
  };
 }
-export async function handleEbaySearch(request,{enabled=false,identityResolver,client,reserve,limit=20}={}){
+export async function handleEbaySearch(request,{enabled=false,identityResolver,client,reserve,limit=20,allowExpanded=false}={}){
  if(!enabled)return json({error:"marketplace_not_available"},503);
  const url=new URL(request.url);
  const detail=url.pathname===EBAY_DETAIL_PATH;
  if(request.method!=="GET"||(!detail&&url.pathname!==EBAY_SEARCH_PATH))return json({error:"method_not_allowed"},405);
- let itemId=null,offset=0;
+ let itemId=null,offset=0,expanded=false;
+ if(url.searchParams.has("discovery")){
+  if(!allowExpanded||detail||url.searchParams.has("offset")||url.searchParams.getAll("discovery").length!==1||url.searchParams.get("discovery")!=="expanded")return json({error:"invalid_discovery_mode"},400);
+  expanded=true;url.searchParams.delete("discovery");
+ }
  if(!detail&&url.searchParams.has("offset")){
   const value=url.searchParams.get("offset");
   if(url.searchParams.getAll("offset").length!==1||!/^\d{1,4}$/.test(value)||Number(value)%limit!==0||Number(value)>=5*limit)return json({error:"invalid_offset"},400);
@@ -52,6 +57,11 @@ export async function handleEbaySearch(request,{enabled=false,identityResolver,c
  if(!target||!identityResolver?.resolveTarget(target))return json({error:"invalid_target"},400);
  if(typeof reserve!=="function"||!client||(detail&&typeof client.getItem!=="function"))return json({error:"marketplace_not_available"},503);
  try{
+  if(expanded){
+   const result=await expandedPrivateDiscovery(target,{identityResolver,client,reserve,limit});
+   if(result.error)return json({error:result.error},result.status);
+   return json({provider:"eBay",marketplace:"EBAY_GB",fetchedAt:new Date().toISOString(),nextOffset:null,discovery:result.discovery,candidates:result.rows.map(row=>publicCandidate(row))});
+  }
   if(!await reserve())return json({error:"search_budget_exhausted"},429);
   if(detail){
    const row=await client.getItem(itemId,target);

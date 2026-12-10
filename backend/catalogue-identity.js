@@ -12,10 +12,11 @@ const titleOnly=text=>String(text||"").replace(/(?:\+|\b(?:with|includes?|includ
 const safeRecord=row=>({id:row.id,title:row.title,platform:row.platform,coverage:coverage.has(row.coverage)?row.coverage:"BASE_ONLY"});
 export function createCatalogueIdentityResolver(index){
  if(!Array.isArray(index)||!index.length)throw Object.assign(new Error("catalogue_unavailable"),{code:"catalogue_unavailable"});
- const maps=new Map(),byId=new Map(),names=new Map();
+ const maps=new Map(),byId=new Map(),names=new Map(),discoveryRecords=new Map();
  for(const row of index){
   if(!row||typeof row.id!=="string"||!row.id||typeof row.title!=="string"||!row.title.trim()||!platforms.has(row.platform)||byId.has(row.id))throw Object.assign(new Error("catalogue_invalid"),{code:"catalogue_invalid"});
   const record=safeRecord(row);byId.set(row.id,record);
+  discoveryRecords.set(row.id,{...record,aliases:(Array.isArray(row.aliases)?row.aliases:[]).filter(a=>typeof a==="string").slice(0,100)});
   for(const label of new Set([row.title,...(Array.isArray(row.aliases)?row.aliases:[])].map(norm).filter(Boolean))){
    const key=row.platform+"|"+label;
    if(!names.has(key))names.set(key,new Set());
@@ -48,5 +49,6 @@ export function createCatalogueIdentityResolver(index){
   const hit=maximal.find(x=>x.id===ids[0]);
   return {status:"UNIQUE",...byId.get(ids[0]),matchedName:hit.label};
  }
- return {resolveTarget,resolveTitle,size:byId.size};
+ function resolveDiscoveryRecord(target){const record=resolveTarget(target);if(!record)return null;const g=discoveryRecords.get(record.id);return {...g,aliases:[...g.aliases]};}
+ return {resolveTarget,resolveTitle,resolveDiscoveryRecord,size:byId.size};
 }
