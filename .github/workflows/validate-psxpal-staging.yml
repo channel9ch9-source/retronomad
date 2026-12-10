@@ -1,0 +1,35 @@
+name: Validate pinned PSX PAL staging
+on:
+  pull_request:
+    paths:
+      - 'scripts/psxpal-*.mjs'
+      - 'scripts/*psxpal*.mjs'
+      - 'scripts/release-candidate-lookup.mjs'
+      - 'scripts/benchmark-staged-release-identifiers.mjs'
+      - 'shared/catalogue-core.js'
+      - 'shared/igdb-dump-csv.js'
+      - 'catalogue/base-catalogue.json'
+      - '.github/workflows/validate-psxpal-staging.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  pinned-staging:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+      - name: Fetch immutable public metadata and validate locally
+        shell: bash
+        run: |
+          set -euo pipefail
+          csv="$(mktemp)"
+          trap 'rm -f "$csv"' EXIT
+          curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --max-time 60 --max-filesize 2000000 'https://raw.githubusercontent.com/psxpaldb/psxpal-dataset/14b30b73b12a67e69ab8b9f3195f244f98984e15/psxpal_variants.csv' -o "$csv"
+          export CATALOGUE_BLOB="$(git rev-parse HEAD:catalogue/base-catalogue.json)"
+          node scripts/verify-psxpal-real-staging.mjs "$csv"
