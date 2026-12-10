@@ -88,11 +88,13 @@ export function createEbayBrowseClient({clientId,clientSecret,fetcher=fetch,now=
     catch(error){if(error.status===401)cached=null;throw error;}
   }
   return {
-    async search(target,{limit=20,offset=0,newlyListed=false}={}){
+    async search(target,{limit=20,offset=0,newlyListed=false,queryVariant=null}={}){
       const {game,platform}=targetInput(target);
       if(!Number.isInteger(limit)||limit<1||limit>50)throw fail("invalid_limit");
       if(!Number.isInteger(offset)||offset<0||offset%limit!==0||offset+limit>10000)throw fail("invalid_offset");
-      const params=new URLSearchParams({q:game+" "+PLATFORM[platform],category_ids:"139973",limit:String(limit)});
+      // Only server-generated plain-token queries may use the variant path.
+      if(queryVariant!==null&&(typeof queryVariant!=="string"||[...queryVariant].length>100||!/^[\p{L}\p{N}]+(?: [\p{L}\p{N}]+)*$/u.test(queryVariant)||newlyListed||offset!==0))throw fail("invalid_query_variant");
+      const params=new URLSearchParams({q:queryVariant??(game+" "+PLATFORM[platform]),category_ids:"139973",limit:String(limit)});
       if(typeof newlyListed!=="boolean")throw fail("invalid_sort");
       if(newlyListed)params.set("sort","newlyListed");
       if(offset)params.set("offset",String(offset));

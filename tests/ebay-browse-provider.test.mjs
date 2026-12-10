@@ -181,3 +181,14 @@ test("full getItem seller description supplies bounded evidence without changing
  for(const unsafe of ["<script>English manual</script>",'<div style="display:none">English manual</div>',"<iframe>English manual</iframe>","&lt;span&gt;English manual","x".repeat(16001),"x".repeat(6001)])assert.equal(extractSellerDescriptionEvidence(unsafe),"");
  assert.equal(extractSellerDescriptionEvidence("<p>English&nbsp;manual &amp; case</p>"),"English manual & case");
 });
+
+test("server-planned variant uses bounded plain keyword query without altering other endpoint parameters",async()=>{
+ const {calls,client}=mock();
+ await client.search(target,{queryVariant:"Final Fantasy 7 PlayStation"});
+ const u=new URL(calls[1].url);
+ assert.equal(u.searchParams.get("q"),"Final Fantasy 7 PlayStation");assert.equal(u.searchParams.get("category_ids"),"139973");
+ for(const bad of ["", "x".repeat(101),"foo&category_ids=1","foo -bar","foo  bar"])await assert.rejects(client.search(target,{queryVariant:bad}),{code:"invalid_query_variant"});
+ await assert.rejects(client.search(target,{queryVariant:"Final Fantasy 7 PS1",offset:20}),{code:"invalid_query_variant"});
+ await assert.rejects(client.search(target,{queryVariant:"Final Fantasy 7 PS1",newlyListed:true}),{code:"invalid_query_variant"});
+ assert.equal(calls.length,2);
+});
