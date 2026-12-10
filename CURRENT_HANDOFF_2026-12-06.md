@@ -386,3 +386,8 @@ PR #38 merged dacc4c9be1d911004b2babf078ef7180f3c98da8 after 385/385 regression 
 
 
 **Validation result:** PR #39 merged cb9387895a9f5960f162388fcd12d3735ee71e21. Dedicated real-data validation 48639871005 succeeded, all 5,644 pinned rows and benchmark assertions passed; app validation 48639870901 green (385 regression tests unchanged). PRs #36–39 all merged; no live deploy or approved release rows. Next work: source-specific cross-platform metadata staging and independently reviewed packaging/edition evidence, followed by private matcher integration and realistic recognition benchmark. No new owner action requested. Continue safe work without per-step approval when session active.
+
+
+## Roadmap 9 — cross-platform disc staging (10 December 2026)
+
+Accessible Libretro Redump-derived DAT snapshots pinned c6bfd134a1161805429f1cd28c7a981d25df7b78. Actual independent audit: PS2 13718 rows, 12990 distinct raw serials, 8679 single candidates; Dreamcast 1915 rows, 1655 distinct raw serials, 1285 single candidates. Rows not physical variants. See [CROSS_PLATFORM_DISC_STAGING_V1.md](CROSS_PLATFORM_DISC_STAGING_V1.md). CC BY-SA 4.0 compilation, keep separate pending rights review. Local research-only parser and candidate report, synthetic tests and actual-data CI; no promotion, no hashes/source data retained, no live integration. Continue with scoped packaging reference and private matcher tests after CI. No owner action/deployment.

@@ -1,0 +1,32 @@
+name: Validate pinned cross-platform disc staging
+on:
+  pull_request:
+    paths:
+      - 'scripts/cross-platform-disc-staging.mjs'
+      - 'scripts/verify-cross-platform-disc-staging.mjs'
+      - 'shared/catalogue-core.js'
+      - 'catalogue/base-catalogue.json'
+      - '.github/workflows/validate-cross-platform-disc-staging.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  pinned-disc-staging:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+      - name: Verify immutable metadata snapshots
+        shell: bash
+        run: |
+          set -euo pipefail
+          temp="$(mktemp -d)"
+          trap 'rm -rf "$temp"' EXIT
+          curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --max-time 60 --max-filesize 5000000 'https://raw.githubusercontent.com/libretro/libretro-database/c6bfd134a1161805429f1cd28c7a981d25df7b78/metadat/redump/Sony%20-%20PlayStation%202.dat' -o "$temp/ps2.dat"
+          curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --max-time 60 --max-filesize 1000000 'https://raw.githubusercontent.com/libretro/libretro-database/c6bfd134a1161805429f1cd28c7a981d25df7b78/metadat/redump/Sega%20-%20Dreamcast.dat' -o "$temp/dc.dat"
+          node scripts/verify-cross-platform-disc-staging.mjs "$temp/ps2.dat" "$temp/dc.dat"
