@@ -2,6 +2,7 @@
 // A likely match describes agreement with seller claims, not verified authenticity,
 // packaging, condition, or delivered price. Ranking is ordinal, not a probability.
 import {classifierForDiagnostics} from "./search-engine.js";
+import {platformClaims} from "./ebay-evidence-checks.js";
 
 const classifier=classifierForDiagnostics();
 const norm=s=>String(s||"").toLowerCase().replace(/[’']/g,"").replace(/[^a-z0-9]+/g," ").trim()
@@ -29,12 +30,14 @@ export function describeEbayCandidate(target,row){
  const game=norm(c.game)===norm(target.game)&&norm(c.titleGame)===norm(target.game)&&(identity?identity.status==="UNIQUE"&&(!target.catalogueId||identity.id===target.catalogueId):titleSupportsGame(target,row));
  const platformText=[row.title,...(Array.isArray(row.itemSpecifics?.platform)?row.itemSpecifics.platform:[])].join(" ");
  const platformSignal=classifier.detectPlatformSignal(platformText);
- const platform=c.platform===target.platform&&platformSignal.value===target.platform&&platformSignal.confidence!=="Conflict";
+ const claims=row.copyEvidence?platformClaims(row):null;
+ const platform=c.platform===target.platform&&(claims?claims.size===1&&claims.has(target.platform):platformSignal.value===target.platform&&platformSignal.confidence!=="Conflict");
  const conflict=Array.isArray(c.conflicts)&&c.conflicts.length>0;
  if(game){evidence.push("Listing title names the requested game.");rank+=30;}else cautions.push("Exact game title is not established.");
  if(platform){evidence.push("Listing explicitly names the requested platform.");rank+=15;}else cautions.push("Platform wording is missing or conflicting.");
  if(conflict)cautions.push(...c.conflicts);
- if(identity?.status==="UNIQUE"&&identity.coverage!=="PALSCOUT_DEEP")cautions.push("Catalogue title recognized; detailed physical-release reference coverage is limited.");
+ const limited=identity?.status==="UNIQUE"&&identity.coverage!=="PALSCOUT_DEEP";
+ if(limited&&!row.copyEvidence)cautions.push("Catalogue title recognized; detailed physical-release reference coverage is limited.");
  const pref=target.releasePreference;
  const market=c.marketBucket||"";
  const genericPal=c.regionSignal?.kind==="pal_generic"&&c.compatibility?.state==="review"&&["uk-preferred","pal-compatible"].includes(pref);
@@ -59,6 +62,11 @@ export function describeEbayCandidate(target,row){
   evidence.push("Seller-described contents: "+({complete:"complete",no_manual:"manual missing",disc_only:"disc only"}[c.completeness])+".");
   rank+=c.completeness==="complete"?10:5;
  }else if(target.completeness!=="any"||c.completeness==="incomplete")cautions.push("Contents are incomplete or unclear.");
+ if(row.copyEvidence&&target.englishRequired){
+  if(row.copyEvidence.languageBasis==="PACKAGING_CLAIM")evidence.push("Seller explicitly describes English packaging.");
+  if(row.copyEvidence.languageBasis==="UK_RELEASE_CLAIM")evidence.push("Seller claims a UK release; packaging language is inferred, not confirmed.");
+  if(row.copyEvidence.englishMaterials==="CONFLICTING")cautions.push("Packaging or manual language claims conflict.");
+ }
  if(c.majorDamage===true)cautions.push("Condition evidence indicates damage.");
  if(c.isBundle===true)cautions.push("Multiple games are indicated.");
  if(c.isPromo===true||c.itemType!=="GAME"||c.missingGameDisc===true)cautions.push("Listing may not contain the requested usable retail copy.");
@@ -72,6 +80,7 @@ export function describeEbayCandidate(target,row){
  const likely=m.state==="REVIEW"&&game&&platform&&pal&&!conflict&&cautions.length===0;
  if(likely&&market==="UK_VISUAL_REQUIRED")cautions.push("Exact UK package still needs visual confirmation.");
  if(likely&&genericPal)cautions.push("Generic PAL wording is not independent proof of hardware compatibility.");
+ if(limited&&row.copyEvidence)cautions.push("Catalogue title recognized; detailed physical-release reference coverage is limited.");
  cautions.push("Physical copy and seller claims are not independently verified.");
  if(row.deliveredGbp==null)cautions.push("Delivered price is unconfirmed.");
  return {tier:likely?"LIKELY_MATCH":"NEEDS_REVIEW",label:likely?"Likely match — seller evidence":"Needs review",evidence,cautions:[...new Set(cautions)],rank};

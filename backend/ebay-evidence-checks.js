@@ -4,7 +4,7 @@ import {classifierForDiagnostics} from "./search-engine.js";
 const classifier=classifierForDiagnostics();
 const normalize=v=>String(v||"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
 const values=(row,key)=>Array.isArray(row.itemSpecifics?.[key])?row.itemSpecifics[key]:[];
-function platformClaims(row){
+export function platformClaims(row){
  const claims=new Set();
  for(const value of [row.title,...values(row,"platform")]){
   const text=normalize(value);

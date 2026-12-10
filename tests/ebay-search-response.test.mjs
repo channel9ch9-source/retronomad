@@ -109,7 +109,7 @@ test("expanded search retrieves at most two promising detail rows and measures u
  const req=new Request(url.replace("englishRequired=false","englishRequired=true")+"&discovery=expanded");
  const options={enabled:true,allowExpanded:true,identityResolver:r,reserve:()=>{reserves++;return true;},client:{
   search:async()=>{searches++;return {rows:[a,b,c,wrong]};},
-  getItem:async(id)=>{details.push(id);return id===a.externalId?{...a,sellerDescriptionEvidence:"English manual included."}:{...b,sellerDescriptionEvidence:"German manual."};}
+  getItem:async(id)=>{details.push(id);return id===a.externalId?{...a,sellerDescriptionEvidence:"English packaging and manual included."}:{...b,sellerDescriptionEvidence:"German manual."};}
  }};
  const res=await handleEbaySearch(req,options);assert.equal(res.status,200);
  const data=await res.json();const q=data.discovery.quality;

@@ -164,7 +164,7 @@ try{
  }
  console.log("Actual isolated Worker/D1 manual monitoring dry-run: shared lookup, individual filters, quota, owner isolation and no persistence or delivery passed.");
  const search=await post("owner-token");assert.equal(search.status,200,"search status: "+await search.clone().text());assert.equal(search.headers.get("cache-control"),"private, no-store");
- const data=await search.json();assert.equal(data.candidates.length,1);assert.equal(data.candidates[0].tier,"NEEDS_REVIEW");assert.ok(!JSON.stringify(data).includes("PRIVATE_SELLER"));
+ const data=await search.json();assert.equal(data.candidates.length,1);assert.equal(data.candidates[0].tier,"LIKELY_MATCH");assert.equal(data.candidates[0].copyEvidence.englishMaterials,"UNKNOWN");assert.ok(data.candidates[0].cautions.includes("Catalogue title recognized; detailed physical-release reference coverage is limited."));assert.ok(!JSON.stringify(data).includes("PRIVATE_SELLER"));
  const detail=await post("owner-token",{route:detailPath,body:{...target,itemId:item.itemId}});
  assert.equal(detail.status,200);assert.equal((await detail.json()).candidate.itemId,item.itemId);
  assert.equal(calls.length,6);
