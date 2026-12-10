@@ -172,3 +172,38 @@ test("ambiguous aliases cannot suppress merchandise rejection",async()=>{
  const result=await searchEbayCandidates(t,{identityResolver,privateEvidence:true,client:{search:async()=>({rows,total:1})}});
  assert.equal(result.rows[0].presentation.tier,"EXCLUDED");
 });
+
+test("private item classification distinguishes transliterated title phrases from genuine demo and empty-case claims",async()=>{
+ const games=[
+ {id:"ps2:doko",title:"Doko Demo Moon",platform:"PS2",aliases:["Doko Demo Moonlight"],coverage:"BASE_ONLY"},
+ {id:"ps2:no",title:"Moonlit no Game",platform:"PS2",coverage:"BASE_ONLY"},
+ {id:"ps2:demo",title:"Moonlit Circuit Demo",platform:"PS2",coverage:"BASE_ONLY"}];
+ const identityResolver=createCatalogueIdentityResolver(games);
+ for(const [g,positive,negative] of [
+ [games[0],"Doko Demo Moon PS2 PAL CIB English cover",["Doko Demo Moon PS2 PAL CIB English cover demo only","Doko Demo Moon PS2 PAL CIB English cover promotional copy"]],
+ [games[1],"Moonlit no Game PS2 PAL CIB English cover",["Moonlit no Game PS2 PAL English cover no game","Moonlit no Game PS2 PAL CIB English cover case only"]]
+ ]){
+  const t={...target,platform:g.platform,game:g.title,catalogueId:g.id};
+  const rows=[{source:"ebay",title:positive},...negative.map(title=>({source:"ebay",title})),{source:"ebay",title:positive,description:"Missing disc 2"},{source:"ebay",title:positive,description:"No game included; empty case"},{source:"ebay",title:positive,description:"Standalone demo"}];
+  const client={search:async()=>({rows,total:rows.length})};
+  const result=await searchEbayCandidates(t,{identityResolver,privateEvidence:true,client});
+  assert.equal(result.rows.find(x=>x.title===positive&&!x.description).presentation.tier,"LIKELY_MATCH");
+  for(const row of rows.slice(1))assert.equal(result.rows.find(x=>x.title===row.title&&x.description===row.description).presentation.tier,"EXCLUDED",row.title+" "+row.description);
+  assert.ok(result.rows.every(x=>x.match.state!=="MATCH"));
+  const legacy=await searchEbayCandidates(t,{identityResolver,client});
+  assert.equal(legacy.rows.find(x=>x.title===positive&&!x.description).presentation.tier,"EXCLUDED");
+ }
+ const g=games[2],t={...target,platform:g.platform,game:g.title,catalogueId:g.id};
+ const rows=[{source:"ebay",title:g.title+" PS2 PAL CIB English cover"}];
+ const result=await searchEbayCandidates(t,{identityResolver,privateEvidence:true,client:{search:async()=>({rows,total:1})}});
+ assert.equal(result.rows[0].presentation.tier,"EXCLUDED");
+});
+test("literal alias title phrase can be scoped only at a console boundary",async()=>{
+ const g={id:"ps2:moon",title:"Moonlit Circuit",aliases:["Doko Demo Moon"],platform:"PS2",coverage:"BASE_ONLY"};
+ const identityResolver=createCatalogueIdentityResolver([g]);
+ const t={...target,platform:g.platform,game:g.title,catalogueId:g.id};
+ const rows=[{source:"ebay",title:"Doko Demo Moon PS2 PAL CIB English cover"},{source:"ebay",title:"Doko Demo Moon demo disc PS2 PAL CIB English cover"}];
+ const result=await searchEbayCandidates(t,{identityResolver,privateEvidence:true,client:{search:async()=>({rows,total:2})}});
+ assert.equal(result.rows.find(x=>x.title===rows[0].title).presentation.tier,"LIKELY_MATCH");
+ assert.equal(result.rows.find(x=>x.title===rows[1].title).presentation.tier,"EXCLUDED");
+});
