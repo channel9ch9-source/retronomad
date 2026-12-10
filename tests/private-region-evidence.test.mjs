@@ -52,3 +52,8 @@ test("strict UK territory lacking proof remains review, explicit NTSC remains ex
  assert.equal(result.rows.find(r=>r.title.endsWith("SLES-12345")).presentation.tier,"NEEDS_REVIEW");
  assert.equal(result.rows.find(r=>r.title.endsWith("NTSC-J")).presentation.tier,"EXCLUDED");
 });
+
+test("UK and European PAL claims are compatible rather than contradictory",()=>{
+ assert.equal(collect("UK PAL",{description:"European PAL"}).territory,"UK_CLAIM");
+ assert.equal(collect("UK PAL",{description:"European PAL"}).hardwareFamily,"PAL_CLAIM");
+});

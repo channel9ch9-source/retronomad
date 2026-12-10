@@ -19,7 +19,8 @@ function cleanText(text,target){
 }
 const patterns=[
  ["UK_RELEASE",/\b(?:uk pal|pal uk|uk (?:version|release|edition)|british (?:version|release|edition)|only for sale in the uk)\b/g],
- ["EUROPE_RELEASE",/\b(?:european pal|pal europe|pal eu|european (?:release|version|edition)|europe (?:release|version|edition)|pal (?:fr|de|it|es|aus)|(?:german|french|italian|spanish|australian) (?:version|release|edition))\b/g],
+ ["EUROPE_RELEASE",/\b(?:european pal|pal europe|pal eu|european (?:release|version|edition)|europe (?:release|version|edition))\b/g],
+ ["CONTINENTAL_RELEASE",/\b(?:pal (?:fr|de|it|es|aus)|(?:german|french|italian|spanish|australian) (?:version|release|edition))\b/g],
  ["NTSC_J",/\b(?:ntsc j|japanese (?:version|release|edition|import)|japan (?:version|release|edition|import))\b/g],
  ["NTSC_U",/\b(?:ntsc (?:u c|u|us)|(?:us|usa|american|north american) (?:version|release|edition|import))\b/g],
  ["NTSC_GENERIC",/\bntsc\b/g],["PAL_GENERIC",/\bpal\b/g],
@@ -62,10 +63,10 @@ export function collectPrivateRegionEvidence(row,target){
   if(target.platform!=="Dreamcast"&&/^(?:slus|scus|slps|slpm|scps|scpm)\s?\d{5}$/.test(n))add(claims,"MPN","NTSC_SERIAL_FAMILY");
  }
  const codes=new Set(claims.map(c=>c.code));
- const pal=[...codes].some(x=>x.startsWith("PAL_")||x==="UK_RELEASE"||x==="EUROPE_RELEASE");
+ const pal=[...codes].some(x=>x.startsWith("PAL_")||x==="UK_RELEASE"||x==="EUROPE_RELEASE"||x==="CONTINENTAL_RELEASE");
  const ntsc=[...codes].some(x=>x.startsWith("NTSC_"));
- const uk=codes.has("UK_RELEASE"),eu=codes.has("EUROPE_RELEASE");
- return {claims,hardwareFamily:pal&&ntsc?"CONFLICTING":pal?"PAL_CLAIM":ntsc?"NTSC_CLAIM":"UNKNOWN",territory:uk&&eu?"CONFLICTING":uk?"UK_CLAIM":eu?"NON_SPECIFIC_EUROPE_CLAIM":"UNKNOWN"};
+ const uk=codes.has("UK_RELEASE"),eu=codes.has("EUROPE_RELEASE")||codes.has("CONTINENTAL_RELEASE"),continental=codes.has("CONTINENTAL_RELEASE");
+ return {claims,hardwareFamily:pal&&ntsc?"CONFLICTING":pal?"PAL_CLAIM":ntsc?"NTSC_CLAIM":"UNKNOWN",territory:uk&&continental?"CONFLICTING":uk?"UK_CLAIM":eu?"NON_SPECIFIC_EUROPE_CLAIM":"UNKNOWN"};
 }
 function legacyBarcodeMarket(row,target){
  const values=["ean","upc"].flatMap(k=>Array.isArray(row.itemSpecifics?.[k])?row.itemSpecifics[k].slice(0,10):[]);
@@ -81,7 +82,7 @@ export function applyPrivateRegionEvidence(target,row){
  const c={...row.classification},regionEvidence=collectPrivateRegionEvidence(row,target);
  const {hardwareFamily,territory}=regionEvidence;
  const legacyMarket=legacyBarcodeMarket(row,target);
- const conflict=hardwareFamily==="CONFLICTING"||territory==="CONFLICTING"||(legacyMarket&&hardwareFamily==="NTSC_CLAIM")||(legacyMarket==="UK_EXACT"&&territory==="NON_SPECIFIC_EUROPE_CLAIM");
+ const conflict=hardwareFamily==="CONFLICTING"||territory==="CONFLICTING"||(legacyMarket&&hardwareFamily==="NTSC_CLAIM")||(legacyMarket==="UK_EXACT"&&regionEvidence.claims.some(x=>x.code==="CONTINENTAL_RELEASE"));
  c.marketBucket=c.catalogMarket==="NO_OFFICIAL_UK_RETAIL"?"NO_OFFICIAL_UK_RETAIL":"";
  c.regionSignal={kind:"unknown",label:"No scoped region claim",confidence:"None"};
  c.compatibility={state:"review",label:"Hardware compatibility not independently confirmed"};
@@ -109,7 +110,7 @@ export function applyPrivateRegionEvidence(target,row){
 // Preserve other hard filters and never upgrade to MATCH.
 export function refinePrivateRegionMatch(target,row,match){
  if(match.state!=="FILTERED"||!["uk-only","shared-pal"].includes(target.releasePreference))return match;
- if(row.regionEvidence.territory==="NON_SPECIFIC_EUROPE_CLAIM"||row.classification.catalogMarket==="NO_OFFICIAL_UK_RETAIL")return match;
+ if(row.classification.catalogMarket==="NO_OFFICIAL_UK_RETAIL"||row.regionEvidence.legacyBarcodeMarket==="UK_EXACT"||row.regionEvidence.legacyBarcodeMarket==="UK_SHARED_PAL")return match;
  if(!match.reasons.length||!match.reasons.every(x=>["Not an exact UK release.","Release falls outside the UK/shared-PAL target."].includes(x)))return match;
  return {...match,state:"REVIEW",reasons:["Exact requested UK release territory is not established."]};
 }
