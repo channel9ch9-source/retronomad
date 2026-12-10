@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
-import {planCatalogueDiscovery} from "../backend/catalogue-query-planner.js";
+import {planCatalogueDiscovery,planPrivateExpandedQueries} from "../backend/catalogue-query-planner.js";
 import {createCatalogueIdentityResolver} from "../backend/catalogue-identity.js";
 import {buildCatalogueSearchIndex} from "../shared/catalogue-core.js";
 import {runDiscoveryBenchmark} from "../scripts/discovery-benchmark-core.mjs";
@@ -45,4 +45,15 @@ test("synthetic benchmark measures retrieval separately from classification and 
  assert.ok(six.review>0);
  assert.ok(six.endToEndLikelyRecall<six.retrievalRecall);
  console.log("Offline discovery benchmark "+JSON.stringify(report));
+});
+
+test("private adaptive PS1 search keeps title variants and adds missing console spelling where budget permits",()=>{
+ const g={id:"ps1:moon",title:"Moonlit Circuit",platform:"PS1",aliases:["Night Circuit"]};
+ const r=createCatalogueIdentityResolver([g]);
+ const plan=planPrivateExpandedQueries(g,{identityResolver:r});
+ assert.deepEqual(plan,[null,"Moonlit Circuit PSX","Moonlit Circuit PlayStation","Night Circuit PS1"]);
+ assert.deepEqual(planPrivateExpandedQueries(game,{identityResolver:resolver}),[null,"Night Circuit 7 PS1","NC7 PS1","Night Circuit VII PlayStation"]);
+ const ps2={...g,id:"ps2:moon",platform:"PS2"};
+ const r2=createCatalogueIdentityResolver([ps2]);
+ assert.deepEqual(planPrivateExpandedQueries(ps2,{identityResolver:r2}),[null,...planCatalogueDiscovery(ps2,{identityResolver:r2}).queries.filter(q=>q.reason!=="canonical").map(q=>q.query)]);
 });
