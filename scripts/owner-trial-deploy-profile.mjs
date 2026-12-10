@@ -1,11 +1,11 @@
 // Deployment profiles only. Never grant hunt consent or access credentials.
 export function buildOwnerTrialDeploymentVars(profile="disabled",now=new Date()){
- if(!["disabled","owner-notification-test"].includes(profile))throw Error("invalid_deployment_profile");
+ if(!["disabled","owner-notification-test","owner-search-test"].includes(profile))throw Error("invalid_deployment_profile");
  if(!(now instanceof Date)||!Number.isFinite(now.getTime()))throw Error("invalid_deployment_time");
  const active=profile==="owner-notification-test";
  const flag=active?"true":"false";
  return {
-  EBAY_PRIVATE_SEARCH_ENABLED:"false",
+  EBAY_PRIVATE_SEARCH_ENABLED:profile==="owner-search-test"?"true":"false",
   HUNT_REVIEW_PRIVATE_ENABLED:flag,
   HUNT_REVIEW_DRY_RUN_ENABLED:"false",
   HUNT_REVIEW_EMAIL_TEST_ENABLED:"false",

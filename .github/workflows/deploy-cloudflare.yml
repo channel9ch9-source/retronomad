@@ -4,13 +4,14 @@ on:
   workflow_dispatch:
     inputs:
       deployment_profile:
-        description: "Deployment mode (private test enables owner-only monitoring and email)"
+        description: "Deployment mode (owner-only search or owner-only notification trial)"
         type: choice
         required: true
         default: disabled
         options:
           - disabled
           - owner-notification-test
+          - owner-search-test
 
 permissions:
   contents: read

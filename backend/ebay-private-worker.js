@@ -44,21 +44,33 @@ function internalRequest(request,body){
  return new Request(url,{method:"GET"});
 }
 export async function handlePrivateEbaySearch(request,env,{loadSession,loadCatalogue=loadPrivateCatalogue,clientFactory=createEbayBrowseClient,budgetFactory=createEbayCallBudget}={}){
- if(String(env.EBAY_PRIVATE_SEARCH_ENABLED)!=="true")return reply("not_found",404);
+ // Keep external responses indistinguishable. Only fixed codes in private
+ // operational logs; no email, cookie, URL, request body or secret values.
+ const url=new URL(request.url);
+ const diagnostic=url.pathname===PRIVATE_EBAY_CAPABILITY_PATH&&request.method==="POST"&&!url.search&&request.headers.get("origin")===url.origin&&request.headers.get("x-grailraven-preview")==="1";
+ const note=code=>{if(diagnostic)console.log("grailraven_private_search_gate",JSON.stringify({code}));};
+ const deny=code=>{note(code);return reply("not_found",404);};
+ if(String(env.EBAY_PRIVATE_SEARCH_ENABLED)!=="true")return deny("SEARCH_DISABLED");
  const owner=normalizeEmail(env.EBAY_PRIVATE_OWNER_EMAIL);
  const domain=String(env.PUBLIC_BRAND_DOMAIN||"");
- if(!validEmail(owner)||!/^[a-z0-9.-]+\.[a-z]{2,}$/i.test(domain)||!env.DB||typeof loadSession!=="function")return reply("not_found",404);
- const origin="https://"+domain,url=new URL(request.url);
+ if(!validEmail(owner))return deny("OWNER_NOT_CONFIGURED");
+ if(!/^[a-z0-9.-]+\.[a-z]{2,}$/i.test(domain))return deny("DOMAIN_NOT_CONFIGURED");
+ if(!env.DB||typeof loadSession!=="function")return deny("AUTH_DATABASE_NOT_CONFIGURED");
+ const origin="https://"+domain;
  if(url.origin!==origin||request.headers.get("origin")!==origin||request.headers.get("x-grailraven-preview")!=="1"||
-   (request.headers.get("sec-fetch-site")&&request.headers.get("sec-fetch-site")!=="same-origin"))return reply("not_found",404);
+   (request.headers.get("sec-fetch-site")&&request.headers.get("sec-fetch-site")!=="same-origin"))return deny("ORIGIN_OR_PREVIEW_REJECTED");
  if(![PRIVATE_EBAY_SEARCH_PATH,PRIVATE_EBAY_DETAIL_PATH,PRIVATE_EBAY_CAPABILITY_PATH].includes(url.pathname)||url.search||request.method!=="POST")return reply("not_found",404);
  if(!/^application\/json(?:\s*;.*)?$/i.test(request.headers.get("content-type")||""))return reply("invalid_request",400);
  try{
   const session=await loadSession(request,env);
-  if(!session||normalizeEmail(session.emailNorm)!==owner)return reply("not_found",404);
+  if(!session)return deny("SESSION_MISSING_OR_EXPIRED");
+  if(normalizeEmail(session.emailNorm)!==owner)return deny("OWNER_SESSION_MISMATCH");
   if(url.pathname===PRIVATE_EBAY_CAPABILITY_PATH){
-   if(!env.EBAY_PRODUCTION_CLIENT_ID||!env.EBAY_PRODUCTION_CLIENT_SECRET||!env.ASSETS)return reply("not_found",404);
-   try{if(await boundedText(request,MAX_INPUT)!=="{}")return reply("invalid_request",400);await env.DB.prepare("SELECT used FROM ebay_api_budget LIMIT 1").first();}catch{return reply("not_found",404);}
+   if(!env.EBAY_PRODUCTION_CLIENT_ID||!env.EBAY_PRODUCTION_CLIENT_SECRET)return deny("EBAY_CREDENTIALS_NOT_CONFIGURED");
+   if(!env.ASSETS)return deny("ASSETS_NOT_CONFIGURED");
+   try{if(await boundedText(request,MAX_INPUT)!=="{}"){note("CAPABILITY_BODY_INVALID");return reply("invalid_request",400);}}catch{return deny("CAPABILITY_BODY_UNREADABLE");}
+   try{await env.DB.prepare("SELECT used FROM ebay_api_budget LIMIT 1").first();}catch{return deny("BUDGET_DATABASE_UNAVAILABLE");}
+   note("AUTHORIZED");
    return new Response(null,{status:204,headers:{"cache-control":"private, no-store","x-content-type-options":"nosniff","referrer-policy":"no-referrer","x-frame-options":"DENY"}});
   }
   let input;
@@ -75,5 +87,5 @@ export async function handlePrivateEbaySearch(request,env,{loadSession,loadCatal
   headers.set("x-frame-options","DENY");
   headers.set("content-security-policy","default-src 'none'; frame-ancestors 'none'");
   return new Response(result.body,{status:result.status,headers});
- }catch{return reply("marketplace_temporarily_unavailable",503);}
+ }catch{note("PRIVATE_SEARCH_UNAVAILABLE");return reply("marketplace_temporarily_unavailable",503);}
 }

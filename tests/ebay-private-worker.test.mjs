@@ -45,3 +45,37 @@ test("static catalogue parser accepts only the generated JSON assignment and rej
  assert.equal((await load(source)).size,1);
  await assert.rejects(load(source+"alert(1);"));
 });
+
+test("capability diagnostics distinguish failures only in fixed-code logs, preserving identical denial responses",async()=>{
+ const f=fixture(),events=[],original=console.log;
+ const capability=()=>request({url:origin+"/api/private/ebay/capability",payload:{}});
+ const good={...env,ASSETS:{},DB:{prepare:()=>({first:async()=>null})}};
+ try{
+  console.log=(...args)=>events.push(args);
+  const cases=[
+   [{...good,EBAY_PRIVATE_SEARCH_ENABLED:"false"},f.options,"SEARCH_DISABLED"],
+   [{...good,EBAY_PRIVATE_OWNER_EMAIL:"secret-invalid"},f.options,"OWNER_NOT_CONFIGURED"],
+   [{...good,PUBLIC_BRAND_DOMAIN:""},f.options,"DOMAIN_NOT_CONFIGURED"],
+   [{...good,DB:null},f.options,"AUTH_DATABASE_NOT_CONFIGURED"],
+   [good,{...f.options,loadSession:async()=>null},"SESSION_MISSING_OR_EXPIRED"],
+   [good,{...f.options,loadSession:async()=>({emailNorm:"private-other@example.com"})},"OWNER_SESSION_MISMATCH"],
+   [{...good,EBAY_PRODUCTION_CLIENT_SECRET:""},f.options,"EBAY_CREDENTIALS_NOT_CONFIGURED"],
+   [{...good,ASSETS:null},f.options,"ASSETS_NOT_CONFIGURED"],
+   [{...good,DB:{prepare:()=>{throw Error("PRIVATE_DB_VALUE")}}},f.options,"BUDGET_DATABASE_UNAVAILABLE"]
+  ];
+  for(const [e,o,code] of cases){
+   const r=await handlePrivateEbaySearch(capability(),e,o);
+   assert.equal(r.status,404);assert.deepEqual(await r.json(),{error:"not_found"});
+   assert.deepEqual(events.at(-1),["grailraven_private_search_gate",JSON.stringify({code})]);
+  }
+  assert.equal((await handlePrivateEbaySearch(capability(),good,f.options)).status,204);
+  assert.deepEqual(events.at(-1),["grailraven_private_search_gate",JSON.stringify({code:"AUTHORIZED"})]);
+  assert.ok(!JSON.stringify(events).includes("private-other@example.com"));
+  assert.ok(!JSON.stringify(events).includes("PRIVATE_DB_VALUE"));
+  assert.ok(!JSON.stringify(events).includes("secret-invalid"));
+  assert.equal(f.calls.reserve,0);assert.equal(f.calls.search,0);
+  const n=events.length;
+  assert.equal((await handlePrivateEbaySearch(request({url:origin+"/api/private/ebay/capability",payload:{},patch:{origin:"https://other.invalid"}}),good,f.options)).status,404);
+  assert.equal(events.length,n);
+ }finally{console.log=original;}
+});
