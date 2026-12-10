@@ -103,10 +103,10 @@ def detect(text):
     if best.value<.85 or best.value-second<.25:return None
     return best.language.iso_code_639_1.name.lower()
 
-def segmented(tsv):
+def segmented(tsv, detect_language=detect):
     lines=line_candidates(tsv)
     observations=set()
-    individual=[detect(x[1]) for x in lines]
+    individual=[detect_language(x[1]) for x in lines]
     for code in individual:
         if code:observations.add(code)
     # Join adjacent, geometrically aligned wrapped lines only in the same OCR
@@ -119,7 +119,7 @@ def segmented(tsv):
         height=max(1,box[3]-box[1],box2[3]-box2[1])
         overlap=min(box[2],box2[2])-max(box[0],box2[0])
         if box2[1]-box[3]>2*height or box2[1]<box[1] or overlap<=0:continue
-        code=detect(txt+" "+txt2)
+        code=detect_language(txt+" "+txt2)
         if code and all(x in (None,code) for x in individual[i:i+2]):observations.add(code)
     return observations
 
