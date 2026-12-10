@@ -141,3 +141,34 @@ test("private search recognizes CIB after a game name containing no, while missi
  assert.equal(result.rows.find(r=>r.title===rows[1].title).presentation.tier,"EXCLUDED");
  assert.ok(result.rows.every(r=>r.match.state!=="MATCH"));
 });
+
+test("private search does not mistake a uniquely resolved leading game alias for merchandise",async()=>{
+ const g={id:"ps2:fixture-cup",title:"Moonlit Football",aliases:["Moonlit World Cup","Moonlit World Cup Tournament"],platform:"PS2",coverage:"BASE_ONLY"};
+ const identityResolver=createCatalogueIdentityResolver([g]);
+ const t={...target,catalogueId:g.id,game:g.title,platform:g.platform};
+ const rows=[
+  {source:"ebay",title:"Moonlit World Cup PS2 PAL CIB English cover"},
+  {source:"ebay",title:"Moonlit World Cup Tournament PS2 PAL CIB English cover"},
+  {source:"ebay",title:"Moonlit World Cup PS2 PAL CIB English cover mug"},
+  {source:"ebay",title:"Moonlit World Cup Tournament PS2 PAL poster"},
+  {source:"ebay",title:"Moonlit World Cup PS2 PAL CIB English cover",description:"Missing disc 2"}
+ ];
+ const client={search:async()=>({rows,total:rows.length})};
+ const result=await searchEbayCandidates(t,{identityResolver,privateEvidence:true,client});
+ const find=r=>result.rows.find(x=>x.title===r.title&&x.description===r.description);
+ assert.equal(find(rows[0]).presentation.tier,"LIKELY_MATCH");
+ assert.equal(find(rows[1]).presentation.tier,"LIKELY_MATCH");
+ for(const row of rows.slice(2))assert.equal(find(row).presentation.tier,"EXCLUDED",row.title);
+ assert.ok(result.rows.every(r=>r.match.state!=="MATCH"));
+ const legacy=await searchEbayCandidates(t,{identityResolver,client});
+ assert.equal(legacy.rows.find(r=>r.title===rows[0].title&&!r.description).presentation.tier,"EXCLUDED");
+});
+test("ambiguous aliases cannot suppress merchandise rejection",async()=>{
+ const a={id:"ps2:a",title:"Moonlit Football",aliases:["Moonlit World Cup"],platform:"PS2",coverage:"BASE_ONLY"};
+ const b={id:"ps2:b",title:"Starlit Football",aliases:["Moonlit World Cup"],platform:"PS2",coverage:"BASE_ONLY"};
+ const identityResolver=createCatalogueIdentityResolver([a,b]);
+ const t={...target,catalogueId:a.id,game:a.title,platform:a.platform};
+ const rows=[{source:"ebay",title:"Moonlit World Cup PS2 PAL CIB English cover"}];
+ const result=await searchEbayCandidates(t,{identityResolver,privateEvidence:true,client:{search:async()=>({rows,total:1})}});
+ assert.equal(result.rows[0].presentation.tier,"EXCLUDED");
+});
