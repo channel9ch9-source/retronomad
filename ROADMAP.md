@@ -9,6 +9,8 @@
 
 ## Search quality engineering — 9 December 2026
 
+**Owner feedback — 10 December:** Completeness label “Disc only” is misleading: currently maps to minimum `loose-ok` and accepts boxed/CIB copies. Rename existing minimum-acceptance options explicitly (e.g. “Any usable copy — loose disc or better”, “Box + disc — manual optional”, “Complete in box”). Preserve existing saved-hunt semantics; exact loose-only/boxed-only/sealed preferences require distinct model, evidence and migration decisions, not a silent change. Prioritize search reliability first.
+
 Owner requires useful discovery of all available copies satisfying a selected game's filters, across the entire catalogue, not individual title-specific regex fixes. Aim for maximum measurable recall without claiming exhaustive marketplace coverage or independent physical-copy verification. Current first-page query and incomplete evidence cause separate retrieval and classification limitations. Prioritize this before further hourly alert trials, without changing the existing private pilot's expiry or consent. 
 
 - Build a source-neutral query planner using independently sourced canonical titles, aliases, numeral variants, punctuation and console synonyms; bounded alternate searches, deduplicated IDs, supported category/aspect and GTIN lookup where appropriate. Avoid forcing optional edition/packaging words into discovery queries. Measure incremental recall per request; cover auctions separately where supported; obey shared quota and permission boundaries. 
