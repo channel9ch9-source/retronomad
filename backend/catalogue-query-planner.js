@@ -46,3 +46,30 @@ export function planCatalogueDiscovery(game,{identityResolver,maxQueries=4,maxLe
  for(const console of platforms.slice(2))add(canonical,console,"console-synonym");
  return {catalogueId:game.id,platform:game.platform,status:queries.length?"PLANNED":"NO_SAFE_QUERY",queries};
 }
+
+// Private expanded search only: prefer both PS1 console spellings when
+// this does not displace any existing canonical-platform alias or numeral
+// query. Never trade known name coverage for console coverage blindly.
+// Keep the exact baseline (null), the four-call cap and provider-safe forms.
+export function planPrivateExpandedQueries(game,{identityResolver}={}){
+ const options={identityResolver,maxQueries:4};
+ const standard=planCatalogueDiscovery(game,options);
+ if(!standard.queries.length)return [];
+ const current=standard.queries.filter(q=>q.reason!=="canonical").map(q=>q.query).slice(0,3);
+ if(game.platform!=="PS1")return [null,...current];
+ const canonical=words(game.title);
+ const psx=canonical+" PSX",playstation=canonical+" PlayStation";
+ const safe=q=>[...q].length<=100&&/^[\p{L}\p{N}]+(?: [\p{L}\p{N}]+)*$/u.test(q);
+ const primary=standard.queries.filter(q=>q.reason==="alias"||q.reason==="numeral").map(q=>q.query);
+ const seen=new Set([key(game.title+" PS1")]),candidate=[];
+ for(const q of [psx,playstation,...primary,...current]){
+  if(!safe(q)||seen.has(key(q)))continue;
+  seen.add(key(q));candidate.push(q);
+  if(candidate.length===3)break;
+ }
+ if(!primary.every(q=>candidate.some(c=>key(c)===key(q))))return [null,...current];
+ // If the balanced candidate does not add a missing console spelling,
+ // retain existing order and coverage.
+ if(![psx,playstation].some(q=>candidate.includes(q)&&!current.includes(q)))return [null,...current];
+ return [null,...candidate];
+}
