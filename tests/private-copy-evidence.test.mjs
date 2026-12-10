@@ -112,3 +112,32 @@ test("private seller evidence supports multilingual component-list listings with
  const legacy=await searchEbayCandidates(target,{client,identityResolver:resolver});
  assert.ok(legacy.rows.every(r=>r.copyEvidence===undefined&&r.presentation.tier!=="LIKELY_MATCH"));
 });
+
+
+test("resolved canonical title words do not poison private completeness or language claims",()=>{
+ const classification={catalogueIdentity:{status:"UNIQUE",title:"Moonlit no Circuit"},completeness:"complete",itemType:"GAME"};
+ assert.equal(refinePrivateCompleteness({title:"Moonlit no Circuit PS1 PAL CIB",classification},classification),"complete");
+ assert.equal(refinePrivateCompleteness({title:"Moonlit no Circuit PS1 PAL",classification},classification),"unknown");
+ assert.equal(refinePrivateCompleteness({title:"Moonlit no Circuit PS1 PAL CIB not included",classification},classification),"unknown");
+ const lang={catalogueIdentity:{status:"UNIQUE",title:"English Cover"},completeness:"complete"};
+ assert.equal(collectPrivateCopyEvidence({title:"English Cover PS1 PAL CIB",classification:lang}).englishMaterials,"UNKNOWN");
+ assert.equal(collectPrivateCopyEvidence({title:"English Cover PS1 PAL CIB German cover",classification:lang}).englishMaterials,"CONTRADICTED");
+});
+test("title scoping cannot override explicit missing discs or strip ambiguous name or seller detail",()=>{
+ const c={catalogueIdentity:{status:"UNIQUE",title:"Moonlit no Circuit"},completeness:"incomplete",missingGameDisc:true};
+ assert.equal(refinePrivateCompleteness({title:"Moonlit no Circuit CIB",classification:c},c),"incomplete");
+ const a={catalogueIdentity:{status:"AMBIGUOUS",title:"Moonlit no Circuit"},completeness:"complete"};
+ assert.equal(refinePrivateCompleteness({title:"Moonlit no Circuit CIB",classification:a},a),"unknown");
+ const lang={catalogueIdentity:{status:"UNIQUE",title:"English Cover"}};
+ assert.equal(collectPrivateCopyEvidence({title:"English Cover PS1 PAL",description:"English cover",classification:lang}).englishMaterials,"SUPPORTED");
+});
+test("private search recognizes CIB after a game name containing no, while missing manual remains excluded",async()=>{
+ const g={id:"ps1:moonlit-no-circuit",title:"Moonlit no Circuit",platform:"PS1",coverage:"BASE_ONLY"};
+ const identityResolver=createCatalogueIdentityResolver([g]);
+ const t={...target,catalogueId:g.id,game:g.title};
+ const rows=[{source:"ebay",title:g.title+" PS1 PAL CIB English cover"},{source:"ebay",title:g.title+" PS1 PAL English cover no manual"}];
+ const result=await searchEbayCandidates(t,{identityResolver,privateEvidence:true,client:{search:async()=>({rows,total:rows.length})}});
+ assert.equal(result.rows.find(r=>r.title===rows[0].title).presentation.tier,"LIKELY_MATCH");
+ assert.equal(result.rows.find(r=>r.title===rows[1].title).presentation.tier,"EXCLUDED");
+ assert.ok(result.rows.every(r=>r.match.state!=="MATCH"));
+});

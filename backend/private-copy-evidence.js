@@ -63,9 +63,22 @@ function claimsFrom(text,source,out){
    add(out.releaseClaim,source,"SELLER_UK_RELEASE","positive");
  }
 }
+// Remove a literal leading canonical game name only when the catalogue
+// independently resolved it uniquely. Its words are not seller claims.
+// Do not strip a guessed alias, other title occurrence or description text.
+function scopedSellerTitle(row){
+ const identity=row.classification?.catalogueIdentity;
+ if(identity?.status!=="UNIQUE"||typeof identity.title!=="string"||!identity.title)return row.title;
+ const title=String(row.title||"").normalize("NFC");
+ const canonical=identity.title.normalize("NFC");
+ if(title.slice(0,canonical.length).toLowerCase()!==canonical.toLowerCase())return row.title;
+ const rest=title.slice(canonical.length);
+ if(rest&&/^[\p{L}\p{M}\p{N}]/u.test(rest))return row.title;
+ return rest;
+}
 export function collectPrivateCopyEvidence(row){
  const out={packaging:[],manual:[],gameLanguage:[],releaseClaim:[]};
- for(const [source,text] of [["TITLE",row.title],["SUMMARY",row.description],["DETAIL",row.sellerDescriptionEvidence]])claimsFrom(text,source,out);
+ for(const [source,text] of [["TITLE",scopedSellerTitle(row)],["SUMMARY",row.description],["DETAIL",row.sellerDescriptionEvidence]])claimsFrom(text,source,out);
  for(const [field,key] of [["packaging language","packaging"],["manual language","manual"],["game language","gameLanguage"]]){
   const values=Array.isArray(row.languageSpecifics?.[field])?row.languageSpecifics[field]:[];
   for(const value of values.slice(0,10))addLanguage(out[key],"ITEM_SPECIFIC",grammarText(value));
@@ -90,7 +103,7 @@ const componentKind=s=>/\b(?:disc|disk|discs|disks)$/.test(s)?"disc":/\b(?:case|
 const negativeContents=/\b(?:not|no|missing|without|only|incomplete|unboxed|partial|separate|separately|individually|replacement|repro|replica|unsealed|resealed)\b/;
 function positiveContents(row){
  let full=false,three=false,caseManual=false;
- for(const text of [row.title,row.description,row.sellerDescriptionEvidence]){
+ for(const text of [scopedSellerTitle(row),row.description,row.sellerDescriptionEvidence]){
   for(const part of String(text||"").slice(0,6000).split(/[.!?;\n]+/).slice(0,100)){
    const n=norm(part),g=grammarText(part);
    if(uncertainty.test(n)||negativeContents.test(n)||/\b(?:or|complete your collection|complete the collection|complete a collection)\b/.test(n))continue;
