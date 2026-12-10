@@ -391,3 +391,8 @@ PR #38 merged dacc4c9be1d911004b2babf078ef7180f3c98da8 after 385/385 regression 
 ## Roadmap 9 — cross-platform disc staging (10 December 2026)
 
 Accessible Libretro Redump-derived DAT snapshots pinned c6bfd134a1161805429f1cd28c7a981d25df7b78. Actual independent audit: PS2 13718 rows, 12990 distinct raw serials, 8679 single candidates; Dreamcast 1915 rows, 1655 distinct raw serials, 1285 single candidates. Rows not physical variants. See [CROSS_PLATFORM_DISC_STAGING_V1.md](CROSS_PLATFORM_DISC_STAGING_V1.md). CC BY-SA 4.0 compilation, keep separate pending rights review. Local research-only parser and candidate report, synthetic tests and actual-data CI; no promotion, no hashes/source data retained, no live integration. Continue with scoped packaging reference and private matcher tests after CI. No owner action/deployment.
+
+
+## Roadmap 9 — private multilingual and contents evidence (10 December 2026)
+
+PR #40 merged a9090618bb6dda31e5d951aa5d3eaf98ee115475, both real-data validation 48647848337 and app run 48647848222 successful, 390/390 tests. PS2/Dreamcast full pinned data staging verified, no approved rows. Next private-only grammar changes in [PRIVATE_MULTILINGUAL_CONTENTS_V2.md](PRIVATE_MULTILINGUAL_CONTENTS_V2.md): explicit language lists, independent scopes, ambiguity guard, affirmative three-component list and no negative override, four synthetic regression tests. No live deploy, image processing or shared monitor changes. Continue after CI with region-scope refinement, reviewed reference evidence, realistic photo benchmark, and consolidated owner-only live test.

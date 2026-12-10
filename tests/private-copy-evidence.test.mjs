@@ -64,3 +64,51 @@ test("owner evidence path lifts reference-coverage blocker only when actual clai
  const legacy=await searchEbayCandidates(target,{client,identityResolver:resolver});
  assert.ok(legacy.rows.every(r=>r.copyEvidence===undefined&&r.presentation.tier!=="LIKELY_MATCH"));
 });
+
+
+test("explicit multilingual printed-language lists include English without treating other printed languages as conflicts",()=>{
+ for(const title of ["English and German cover","English & French packaging","Cover printed in English, German and French","English, German and French cover"]){
+  const v=collectPrivateCopyEvidence({title});assert.equal(v.englishMaterials,"SUPPORTED",title);assert.equal(v.attributes.packaging.state,"SUPPORTED",title);
+ }
+ const structured=collectPrivateCopyEvidence({languageSpecifics:{"packaging language":["English, French"]}});
+ assert.equal(structured.englishMaterials,"SUPPORTED");
+ assert.equal(collectPrivateCopyEvidence({title:"French and German cover"}).englishMaterials,"CONTRADICTED");
+});
+test("independent language scopes and ambiguous alternatives stay separate",()=>{
+ for(const title of ["English cover and German manual","English cover, German manual","Cover in English and manual in German"]){
+  const v=collectPrivateCopyEvidence({title});assert.equal(v.attributes.packaging.state,"SUPPORTED",title);assert.equal(v.attributes.manual.state,"CONTRADICTED",title);assert.equal(v.englishMaterials,"CONFLICTING",title);
+ }
+ for(const title of ["English or German cover","English / German cover","Cover in English and German manual","English cover or German cover","Not English and German cover","Possibly English and German cover"]){
+  assert.notEqual(collectPrivateCopyEvidence({title}).englishMaterials,"SUPPORTED",title);
+ }
+ assert.equal(collectPrivateCopyEvidence({title:"English and French game"}).englishMaterials,"UNKNOWN");
+ assert.equal(collectPrivateCopyEvidence({title:"English cover",description:"German cover"}).englishMaterials,"CONFLICTING");
+});
+test("affirmative component enumeration can support contents, not partial, duplicated or uncertain lists",()=>{
+ for(const title of ["Disc, case and manual","Manual + original case + game disc","Includes manual, disc and box"]){
+  assert.equal(refinePrivateCompleteness({title},{completeness:"unknown",itemType:"GAME"}),"complete",title);
+ }
+ for(const title of ["Disc, case and box","Disc or case and manual","Possibly disc, case and manual","Disc, case and manual not included","Only disc, case and manual","Disc, case and manual sold separately"]){
+  assert.equal(refinePrivateCompleteness({title},{completeness:"unknown",itemType:"GAME"}),"unknown",title);
+ }
+ assert.equal(refinePrivateCompleteness({title:"Complete your collection"},{completeness:"complete"}),"unknown");
+ assert.equal(refinePrivateCompleteness({title:"Disc, case and manual"},{completeness:"incomplete",missingGameDisc:true}),"incomplete");
+});
+test("private seller evidence supports multilingual component-list listings without altering shared path",async()=>{
+ const rows=[
+ {source:"ebay",title:"Moonlit Circuit PS1 PAL English & German cover",description:"Disc, case and manual"},
+ {source:"ebay",title:"Moonlit Circuit PS1 PAL English cover and German manual",description:"Disc, case and manual"},
+ {source:"ebay",title:"Moonlit Circuit PS1 PAL English cover",description:"Manual, original case and disc"},
+ {source:"ebay",title:"Moonlit Circuit PS1 PAL English cover",description:"Disc, case and manual. Missing disc 2"}
+ ];
+ const client={search:async()=>({rows,total:rows.length})};
+ const result=await searchEbayCandidates(target,{client,identityResolver:resolver,privateEvidence:true});
+ const find=(r)=>result.rows.find(x=>x.title===r.title&&x.description===r.description);
+ assert.equal(find(rows[0]).presentation.tier,"LIKELY_MATCH");
+ assert.equal(find(rows[1]).presentation.tier,"NEEDS_REVIEW");
+ assert.equal(find(rows[2]).presentation.tier,"LIKELY_MATCH");
+ assert.equal(find(rows[3]).presentation.tier,"EXCLUDED");
+ assert.ok(result.rows.every(r=>r.match.state!=="MATCH"));
+ const legacy=await searchEbayCandidates(target,{client,identityResolver:resolver});
+ assert.ok(legacy.rows.every(r=>r.copyEvidence===undefined&&r.presentation.tier!=="LIKELY_MATCH"));
+});
