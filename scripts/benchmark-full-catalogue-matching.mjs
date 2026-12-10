@@ -8,6 +8,7 @@ import {createCatalogueIdentityResolver} from "../backend/catalogue-identity.js"
 import {planCatalogueDiscovery} from "../backend/catalogue-query-planner.js";
 import {searchEbayCandidates} from "../backend/ebay-browse-provider.js";
 import {newComparison,addComparison} from "./discovery-budget-comparison.mjs";
+import {newPagePressure,addPagePressure,assertPagePressure} from "./discovery-page-pressure.mjs";
 
 const tokenSet=s=>new Set(normalizeCatalogueTitle(s).split(" ").filter(Boolean));
 // Explicit toy retrieval model: all query tokens must occur in title.
@@ -106,6 +107,7 @@ const report={catalogueGames:index.length,gamesEvaluated:0,invalidTargetGames:0,
  discovery:{gamesPlanned:0,gamesNoSafeQuery:0,queries:0,all:discoveryMetric(),groups:{}},
  failureExamples:[],scope:"SYNTHETIC_CLAIM_AND_TOKEN_RETRIEVAL_ONLY"};
 const comparison=newComparison();
+const pagePressure=newPagePressure();
 const start=performance.now();
 let fixtureId=0;
 for(const game of index){
@@ -115,6 +117,7 @@ for(const game of index){
   releasePreference:"pal-compatible",editionPreference:"any",completeness:"cib",condition:"any",englishRequired:true,excludeBundles:true,excludePromo:true,maxDeliveredGbp:50};
  const fixtures=fixtureSet(game,resolver);
  addComparison(comparison,game,fixtures,resolver,simulatedHit);
+ addPagePressure(pagePressure,game,fixtures,resolver);
  // Normal positive samples have a confirmed synthetic delivered total so
  // the price filter doesn't mask language, identity or completeness tests.
  for(const f of fixtures){
@@ -171,4 +174,6 @@ for(const m of Object.values(comparison.plans)){
  assert.ok(m.queries<=m.games*4);
 }
 report.discoveryComparison=comparison;
+assertPagePressure(pagePressure,report.catalogueGames);
+report.pagePressure=pagePressure;
 console.log(JSON.stringify(report,null,2));
