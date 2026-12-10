@@ -38,3 +38,16 @@ test("manual workflow maps explicit input into config preparation and keeps defa
  assert.ok(prepare.includes('MARKETPLACE_PROVIDER:"disabled"'));
  assert.ok(prepare.includes('NOTIFICATION_PROVIDER:"disabled"'));
 });
+
+test("explicit owner search profile enables only interactive owner search",()=>{
+ const vars=buildOwnerTrialDeploymentVars("owner-search-test",now);
+ assert.equal(vars.EBAY_PRIVATE_SEARCH_ENABLED,"true");
+ for(const [k,v] of Object.entries(vars))if(k!=="EBAY_PRIVATE_SEARCH_ENABLED")assert.equal(v,k==="HUNT_REVIEW_TRIAL_UNTIL"?"":"false");
+ assert.equal(ownerTrialConfig({...fixture,...vars},now).monitoring,false);
+ assert.equal(ownerTrialConfig({...fixture,...vars},now).delivery,false);
+});
+test("workflow exposes owner search profile without changing default",async()=>{
+ const workflow=await readFile(new URL("../.github/workflows/deploy-cloudflare.yml",import.meta.url),"utf8");
+ assert.ok(workflow.includes("- owner-search-test"));
+ assert.ok(workflow.includes("default: disabled"));
+});
