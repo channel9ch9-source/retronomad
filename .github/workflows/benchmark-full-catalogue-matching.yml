@@ -3,6 +3,8 @@ on:
   pull_request:
     paths:
       - 'scripts/benchmark-full-catalogue-matching.mjs'
+      - 'scripts/discovery-budget-comparison.mjs'
+      - 'scripts/discovery-page-pressure.mjs'
       - 'backend/catalogue-identity.js'
       - 'backend/catalogue-query-planner.js'
       - 'backend/ebay-*.js'
