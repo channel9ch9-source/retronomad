@@ -9,11 +9,11 @@ const categoryReasons={
  region:["Required region or compatibility is not established.","PAL/UK hardware compatibility is not confirmed.","Exact release market is not confirmed.","PAL-family release is not confirmed.","European PAL release is not confirmed.","Release evidence is not strong enough for this territory requirement.","UK package/release still requires visual confirmation.","This non-UK release still needs PAL compatibility evidence.","Shared PAL release is not yet proven to include the UK market."],
  edition:["Edition remains unclear.","Edition is not confirmed; no evidence of the original or a permitted reissue.","Edition description does not establish an eligible release."],
  completeness:["Contents are incomplete or unclear.","Completeness is not confirmed.","Completeness cannot be safely evaluated.","Copy is described as incomplete; usability requires review."],
- language:["English-friendly packaging/materials are not confirmed."],
+ language:["English-friendly packaging/materials are not confirmed.","Packaging or manual language claims conflict."],
  price:["Delivered GBP price is not available, so the price ceiling cannot be checked."],
  referenceCoverage:["Catalogue title recognized; detailed physical-release reference coverage is limited."]
 };
-const notes=new Set(["Physical copy and seller claims are not independently verified.","Delivered price is unconfirmed."]);
+const notes=new Set(["Physical copy and seller claims are not independently verified.","Delivered price is unconfirmed.","Catalogue title recognized; detailed physical-release reference coverage is limited."]);
 function blockers(row){
  const keys=new Set();
  for(const reason of row.presentation.cautions||[]){
@@ -62,7 +62,7 @@ export async function expandedPrivateDiscovery(target,{identityResolver,client,r
  }
  stats.partial=stats.completed<stats.planned;
  if(!stats.completed)return {error:stats.stopReason==="BUDGET"?"search_budget_exhausted":"marketplace_temporarily_unavailable",status:stats.stopReason==="BUDGET"?429:503};
- const evaluate=()=>searchEbayCandidates(target,{identityResolver,limit,client:{search:async()=>({rows:[...seen.values()],total:seen.size,hasMore:false})}});
+ const evaluate=()=>searchEbayCandidates(target,{identityResolver,limit,privateEvidence:true,client:{search:async()=>({rows:[...seen.values()],total:seen.size,hasMore:false})}});
  const initial=await evaluate();
  const detailStats={attempted:0,retrieved:0,removedUnavailable:0,upgraded:0,stopReason:null};
  // Only inspect promising reviews, with a maximum of two additional

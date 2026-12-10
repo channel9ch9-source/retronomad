@@ -1,0 +1,66 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {collectPrivateCopyEvidence,refinePrivateCompleteness} from "../backend/private-copy-evidence.js";
+import {searchEbayCandidates,normalizeEbayItem} from "../backend/ebay-browse-provider.js";
+import {createCatalogueIdentityResolver} from "../backend/catalogue-identity.js";
+const game={id:"ps1:fixture",title:"Moonlit Circuit",platform:"PS1",coverage:"BASE_ONLY"};
+const resolver=createCatalogueIdentityResolver([game]);
+const target={catalogueId:game.id,game:game.title,platform:game.platform,releasePreference:"pal-compatible",editionPreference:"any",completeness:"cib",condition:"any",englishRequired:true,excludeBundles:true,excludePromo:true};
+test("separate language attributes never derive printed language from game language, generic English version, PAL or disc serial",()=>{
+ for(const title of ["English game","English version","English language","PAL SCES-00867","English manual"]){
+  const v=collectPrivateCopyEvidence({title});
+  assert.equal(v.englishMaterials,"UNKNOWN",title);
+ }
+ assert.equal(collectPrivateCopyEvidence({title:"English game"}).attributes.gameLanguage.state,"SUPPORTED");
+ assert.equal(collectPrivateCopyEvidence({title:"English manual"}).attributes.manual.state,"SUPPORTED");
+});
+test("positive printed claim, negative claim, conflict and indirect UK claim remain distinct",()=>{
+ for(const title of ["English cover","Packaging is in English","Box printed in English"]){
+  const v=collectPrivateCopyEvidence({title});
+  assert.equal(v.englishMaterials,"SUPPORTED",title);
+  assert.equal(v.languageBasis,"PACKAGING_CLAIM");
+ }
+ assert.equal(collectPrivateCopyEvidence({title:"UK PAL"}).languageBasis,"UK_RELEASE_CLAIM");
+ assert.equal(collectPrivateCopyEvidence({title:"Not UK PAL"}).englishMaterials,"UNKNOWN");
+ assert.equal(collectPrivateCopyEvidence({title:"German cover"}).englishMaterials,"CONTRADICTED");
+ assert.equal(collectPrivateCopyEvidence({title:"Cover not in English"}).englishMaterials,"CONTRADICTED");
+ assert.equal(collectPrivateCopyEvidence({title:"English cover",sellerDescriptionEvidence:"French manual."}).englishMaterials,"CONFLICTING");
+ for(const title of ["English cover not included","Possibly English cover","English or German cover","Not English cover"]){
+  assert.notEqual(collectPrivateCopyEvidence({title}).englishMaterials,"SUPPORTED",title);
+ }
+});
+test("explicit language item specifics are separate from ordinary classifier text and have fixed provenance",()=>{
+ const row=normalizeEbayItem({itemId:"v1|123456789012|0",itemWebUrl:"https://www.ebay.co.uk/itm/123456789012",title:"Moonlit Circuit PS1 PAL CIB",localizedAspects:[{name:"Packaging Language",value:"English"},{name:"Game Language",value:"French"},{name:"Language",value:"English"}]});
+ assert.equal(row.itemSpecifics["packaging language"],undefined);
+ const v=collectPrivateCopyEvidence(row);
+ assert.equal(v.englishMaterials,"SUPPORTED");assert.equal(v.attributes.gameLanguage.state,"CONTRADICTED");
+ assert.deepEqual(v.attributes.packaging.claims,[{source:"ITEM_SPECIFIC",code:"EXPLICIT_LANGUAGE",polarity:"positive"}]);
+ assert.ok(!JSON.stringify(v).includes("Moonlit Circuit"));
+});
+test("private completeness distinguishes manual mention from complete physical copy",()=>{
+ for(const title of ["Manual included","Includes manual"])assert.equal(refinePrivateCompleteness({title},{completeness:"complete"}),"unknown");
+ for(const title of ["Boxed with manual","CIB","Complete","Sealed"])assert.equal(refinePrivateCompleteness({title},{completeness:"complete"}),"complete");
+ assert.equal(refinePrivateCompleteness({title:"Complete"},{completeness:"incomplete"}),"incomplete");
+});
+test("owner evidence path lifts reference-coverage blocker only when actual claims support all preferences, leaving legacy path unchanged",async()=>{
+ const rows=[
+ {source:"ebay",title:"Moonlit Circuit PS1 PAL CIB English cover"},
+ {source:"ebay",title:"Moonlit Circuit PS1 PAL CIB English game"},
+ {source:"ebay",title:"Moonlit Circuit PS1 PAL CIB English cover",description:"German manual"},
+ {source:"ebay",title:"Moonlit Circuit PS1 PAL English cover manual included"},
+ {source:"ebay",title:"Moonlit Circuit PAL CIB English cover",itemSpecifics:{platform:["Sony PlayStation"]}},
+ {source:"ebay",title:"Moonlit Circuit PS1 PAL CIB English cover",description:"Missing disc 2"}
+ ];
+ const client={search:async()=>({rows,total:rows.length})};
+ const result=await searchEbayCandidates(target,{client,identityResolver:resolver,privateEvidence:true});
+ const find=t=>result.rows.find(r=>r.title===t);
+ assert.equal(find(rows[0].title).presentation.tier,"LIKELY_MATCH");
+ assert.equal(find(rows[1].title).presentation.tier,"NEEDS_REVIEW");
+ assert.equal(result.rows.find(r=>r.description==="German manual").presentation.tier,"NEEDS_REVIEW");
+ assert.equal(find(rows[3].title).presentation.tier,"NEEDS_REVIEW");
+ assert.equal(find(rows[4].title).presentation.tier,"LIKELY_MATCH");
+ assert.equal(result.rows.find(r=>r.description==="Missing disc 2").presentation.tier,"EXCLUDED");
+ assert.ok(result.rows.every(r=>r.match.state!=="MATCH"));
+ const legacy=await searchEbayCandidates(target,{client,identityResolver:resolver});
+ assert.ok(legacy.rows.every(r=>r.copyEvidence===undefined&&r.presentation.tier!=="LIKELY_MATCH"));
+});

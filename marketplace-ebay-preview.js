@@ -150,6 +150,17 @@
    if(Array.isArray(row.cautions)&&row.cautions.length){
     append(evidenceBox,"strong","","Checks still needed");const ul=append(evidenceBox,"ul","gr-ebay-evidence-list");row.cautions.forEach(v=>append(ul,"li","",v));
    }
+   if(row.copyEvidence){
+    const a=row.copyEvidence.attributes,labels={SUPPORTED:"Seller-supported",CONTRADICTED:"Contradicted",CONFLICTING:"Conflicting",UNKNOWN:"Not established"};
+    append(evidenceBox,"strong","","Separate language evidence");
+    const ul=append(evidenceBox,"ul","gr-ebay-evidence-list");
+    for(const [key,label] of [["packaging","Printed packaging"],["manual","Manual"],["gameLanguage","In-game language"]]){
+     const v=a?.[key];if(!v)continue;
+     const sources=[...new Set((v.claims||[]).map(c=>({TITLE:"title",SUMMARY:"summary",DETAIL:"description",ITEM_SPECIFIC:"item specific"}[c.source])).filter(Boolean))];
+     append(ul,"li","",label+": "+(labels[v.state]||"Not established")+(sources.length?" ("+sources.join(", ")+")":""));
+    }
+    if(row.copyEvidence.languageBasis==="UK_RELEASE_CLAIM")append(evidenceBox,"p","","UK release wording is indirect evidence, not verified English packaging.");
+   }
    const actions=append(body,"div","gr-ebay-actions");
    const href=!fixture()&&safeUrl(row.url);
    if(href){const a=append(actions,"a","","View on eBay ↗");a.href=href;a.target="_blank";a.rel="noopener noreferrer";}
