@@ -1,0 +1,29 @@
+name: Compare general packaging language recognition
+on:
+  pull_request:
+    paths:
+      - 'scripts/benchmark-general-packaging-language.py'
+      - 'scripts/benchmark-packaging-ocr-degradation.py'
+      - 'scripts/benchmark-synthetic-packaging-ocr.py'
+      - 'scripts/requirements-ocr-language-research.txt'
+      - '.github/workflows/benchmark-general-packaging-language.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  synthetic-language:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Install local OCR and pinned language model
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y tesseract-ocr tesseract-ocr-eng fonts-dejavu-core python3-pil python3-venv
+          python3 -m venv --system-site-packages "$RUNNER_TEMP/lid-venv"
+          "$RUNNER_TEMP/lid-venv/bin/pip" install --no-deps --only-binary=:all: --require-hashes -r scripts/requirements-ocr-language-research.txt
+      - name: Compare models on original synthetic images
+        run: |
+          "$RUNNER_TEMP/lid-venv/bin/python" scripts/benchmark-general-packaging-language.py
