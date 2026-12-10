@@ -2,12 +2,16 @@
 // Match complete normalized token spans, never fuzzy substrings. A longer
 // title can disambiguate its own prefix; separate titles or alias collisions
 // remain ambiguous. Base identity alone establishes no physical release.
-import {normalizeCatalogueTitle} from "../shared/catalogue-core.js";
 const platforms=new Set(["PS1","PS2","Dreamcast"]);
 const coverage=new Set(["BASE_ONLY","PALSCOUT_PARTIAL","PALSCOUT_DEEP"]);
-const generic=new Set(["game","games","video game","video games","pal","ntsc","manual","complete","original","disc","disk","boxed","sony","sega","playstation","dreamcast","ps1","ps2","uk","new","used","mint","edition","demo","platinum","black label","case","box"]);
-const norm=value=>normalizeCatalogueTitle(value).replace(/\bviii\b/g,"8").replace(/\bvii\b/g,"7").replace(/\bix\b/g,"9").replace(/\biii\b/g,"3").replace(/\bii\b/g,"2").replace(/\biv\b/g,"4").replace(/\bvi\b/g,"6");
-const admissible=value=>value.length>=3&&!generic.has(value)&&!/^\d+$/.test(value);
+const generic=new Set(["game","games","video game","video games","pal","ntsc","manual","complete","original","disc","disk","boxed","sony","sega","playstation","dreamcast","ps1","ps2","uk","new","used","mint","edition","demo","platinum","black label","case","box","and","or","the","with","for","cib","cover","english","german","french","spanish","italian","dutch","japanese","language"]);
+// The ASCII catalogue slug/search normalizer is intentionally not used for
+// marketplace identity: e.g. Japanese aliases containing ＆ formerly
+// collapsed to the standalone English word "and". Retain Unicode letters,
+// marks and numbers, without changing catalogue IDs or browser search.
+const identityText=value=>String(value||"").normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[’']/g,"").replace(/&/g," and ").replace(/[^\p{L}\p{M}\p{N}]+/gu," ").trim().replace(/\s+/g," ");
+const norm=value=>identityText(value).replace(/\bviii\b/g,"8").replace(/\bvii\b/g,"7").replace(/\bix\b/g,"9").replace(/\biii\b/g,"3").replace(/\bii\b/g,"2").replace(/\biv\b/g,"4").replace(/\bvi\b/g,"6");
+const admissible=value=>[...value].length>=3&&!generic.has(value)&&/\p{L}/u.test(value)&&value.split(" ").some(t=>!generic.has(t));
 const titleOnly=text=>String(text||"").replace(/(?:\+|\b(?:with|includes?|including|bonus|plus|and)\b)\s*(?:a\s+)?(?:final fantasy\s*(?:viii|8)|ff\s*(?:viii|8))\s+demo(?:\s+disc)?\b/gi," ");
 const safeRecord=row=>({id:row.id,title:row.title,platform:row.platform,coverage:coverage.has(row.coverage)?row.coverage:"BASE_ONLY"});
 export function createCatalogueIdentityResolver(index){
@@ -17,7 +21,8 @@ export function createCatalogueIdentityResolver(index){
   if(!row||typeof row.id!=="string"||!row.id||typeof row.title!=="string"||!row.title.trim()||!platforms.has(row.platform)||byId.has(row.id))throw Object.assign(new Error("catalogue_invalid"),{code:"catalogue_invalid"});
   const record=safeRecord(row);byId.set(row.id,record);
   discoveryRecords.set(row.id,{...record,aliases:(Array.isArray(row.aliases)?row.aliases:[]).filter(a=>typeof a==="string").slice(0,100)});
-  for(const label of new Set([row.title,...(Array.isArray(row.aliases)?row.aliases:[])].map(norm).filter(Boolean))){
+  const canonical=norm(row.title);
+  for(const label of new Set([canonical,...(Array.isArray(row.aliases)?row.aliases:[]).map(norm).filter(admissible)].filter(Boolean))){
    const key=row.platform+"|"+label;
    if(!names.has(key))names.set(key,new Set());
    names.get(key).add(row.id);

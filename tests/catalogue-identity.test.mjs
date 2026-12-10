@@ -62,3 +62,31 @@ test("resolver indexes the existing repository catalogue without modifying recor
   assert.equal(full.resolveTarget({game:game.title,platform,catalogueId:game.id}).coverage,"BASE_ONLY");
  }
 });
+
+
+test("non-Latin aliases with ampersands never collapse to conjunctions or metadata words",()=>{
+ const r=createCatalogueIdentityResolver([
+  {id:"ps1:moon",title:"Moonlit Circuit",platform:"PS1",aliases:[]},
+  {id:"ps1:other",title:"Other Game",platform:"PS1",aliases:["料理＆ワインの職人たち","ヴィーナス&ブレイブス","and","English","Game"]},
+  {id:"ps1:accent",title:"Café Racer",platform:"PS1",aliases:["Cafe Racer"]}
+ ]);
+ assert.equal(r.resolveTitle("Moonlit Circuit PS1 PAL CIB English & German cover","PS1").id,"ps1:moon");
+ assert.equal(r.resolveTitle("PS1 PAL English and German cover","PS1").status,"NONE");
+ assert.equal(r.resolveTarget({game:"and",platform:"PS1"}),null);
+ assert.equal(r.resolveTarget({game:"English",platform:"PS1"}),null);
+ assert.equal(r.resolveTarget({game:"料理＆ワインの職人たち",platform:"PS1"}).id,"ps1:other");
+ assert.equal(r.resolveTitle("料理＆ワインの職人たち PS1 PAL","PS1").id,"ps1:other");
+ assert.equal(r.resolveTitle("Cafe Racer PS1","PS1").id,"ps1:accent");
+ assert.equal(r.resolveTitle("Moonlit Circuit and Other Game PS1","PS1").status,"AMBIGUOUS");
+});
+test("actual full catalogue does not mistake printed-language conjunction for another game",async()=>{
+ const document=JSON.parse(await readFile(new URL("../catalogue/base-catalogue.json",import.meta.url),"utf8"));
+ const aliases=JSON.parse(await readFile(new URL("../catalogue/search-aliases.json",import.meta.url),"utf8"));
+ const index=buildCatalogueSearchIndex(document,aliases.aliases||{},aliases.suppressAliases||{});
+ const r=createCatalogueIdentityResolver(index);
+ for(const platform of ["PS1","PS2","Dreamcast"]){
+  const g=index.find(x=>x.platform===platform&&r.resolveTitle(x.title+" "+platform+" PAL CIB English cover",platform).id===x.id);
+  assert.ok(g);
+  assert.equal(r.resolveTitle(g.title+" "+platform+" PAL CIB English & German cover",platform).id,g.id);
+ }
+});

@@ -427,3 +427,8 @@ PR #44 merged 43e936b0e0674b046839faa84ca118e8552c7297, baseline OCR validation 
 ## Roadmap 9 — OCR segmentation and multilingual research
 
 [OCR_BLOCK_SEGMENTATION_V1.md](OCR_BLOCK_SEGMENTATION_V1.md): new 60-image synthetic holdout benchmark compares prior line model, confidence/geometry-gated line windows, and six-language OCR. No eBay photos, production integration, or approved source data. Record real CI results; proceed with catalogue-wide synthetic identity/discovery and filter benchmark.
+
+
+## Roadmap 9 — full-catalogue benchmark and alias correction
+
+See [FULL_CATALOGUE_ALIAS_CORRECTION_V1.md](FULL_CATALOGUE_ALIAS_CORRECTION_V1.md). PRs #46 and #47 merged. OCR 36/60 exact across all three methods, 16/40 positives, no improvement. Full catalogue 8462 games, 134021 cases, 124023 expected tiers, zero false likely, 93 positive exclusions; multilingual ambiguity 7761/8462 due to lossy non-Latin ampersand aliases normalizing to 'and'. Correct backend identity normalization to preserve Unicode and exclude generic metadata aliases; test actual index and rerun full benchmark. Remaining gaps include completeness grammar title-word interference, alias/numeral identity and query recall, and licensed scoped data. No live deployment/photographs.
