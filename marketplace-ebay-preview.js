@@ -112,9 +112,21 @@
     append(controls,"p","",`Expanded search: ${d.completed}/${d.planned} queries completed · ${d.firstQueryUnique} original-query listings · ${d.additionalUnique} additional unique listings · ${d.duplicates} duplicate results removed.`);
     append(controls,"p","",d.partial?"Partial results: "+(d.stopReason==="BUDGET"?"private API budget reached.":"a provider request failed."):"All planned queries completed. First page per query only.");
     if(d.pagesWithMore)append(controls,"p","","More provider pages exist. This test does not check all available inventory.");
+    if(d.quality){
+     const q=d.quality,details=q.details;
+     append(controls,"p","","Automatic detail checks: "+details.retrieved+"/"+details.attempted+" retrieved · "+details.upgraded+" upgraded to likely match · "+details.removedUnavailable+" unavailable removed.");
+     if(details.stopReason)append(controls,"p","","Detail checking stopped: "+(details.stopReason==="BUDGET"?"private API budget reached.":"provider unavailable."));
+     const labels={identity:"Game identity",platform:"Platform",region:"Region",edition:"Edition",completeness:"Contents",language:"English materials",price:"Delivered price",referenceCoverage:"Limited reference coverage",other:"Other checks"};
+     const reasons=Object.entries(q.after.blockers).filter(([,n])=>n>0).sort((a,b)=>b[1]-a[1]);
+     if(reasons.length){
+      append(controls,"strong","","Remaining review blockers (a listing may have several)");
+      const list=append(controls,"ul","gr-ebay-evidence-list");
+      for(const [key,n] of reasons)append(list,"li","",(labels[key]||"Other checks")+": "+n);
+     }
+    }
    }else{
-    const button=append(controls,"button","v2-search-submit","Compare expanded search (up to 4 API calls)");button.type="button";
-    append(controls,"p","","Owner test: search title and console variants using the same preferences; duplicates are removed. Repeats the original first page for comparison.");
+    const button=append(controls,"button","v2-search-submit","Compare expanded search (up to 6 API calls)");button.type="button";
+    append(controls,"p","","Owner test: up to four title and console queries, then up to two detail checks for promising review candidates. Same preferences; duplicates removed.");
     button.addEventListener("click",()=>{if(current()&&!controller&&!detailController)run(target,$("searchStatus"),{expanded:true});});
    }
   }
