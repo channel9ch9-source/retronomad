@@ -368,3 +368,8 @@ PR #35 merged 35ba0d771df773db2040534479bf57ad7100f34e, final head c4d9229f107d8
 ## Roadmap 9 — PSX PAL dataset staging audit (10 December 2026)
 
 See [PSXPAL_STAGING_V1.md](PSXPAL_STAGING_V1.md). Actual pinned file checksum verified, 5,644 rows; initial exact title/alias association yields 4,676 single candidates, 17 ambiguous, 951 unmatched. 394 shared valid EAN groups, 1,053 shared case serial groups, 2 invalid EAN checksums. Offline pinned-input staging core and synthetic tests; no approved references or live changes. Single candidates not independently verified. Next: CI, source rights and mapping quality review, controlled integration only after approval. No owner deployment action.
+
+
+## Roadmap 9 — identity mapping quality (10 December 2026)
+
+PR #36 merged after successful validation run 48637882508. See [PSXPAL_IDENTITY_REVIEW_V1.md](PSXPAL_IDENTITY_REVIEW_V1.md): actual source audit splits 4,676 single associations into 4,092 canonical and 584 alias-only, 17 ambiguous including 7 disjoint primary/alternate title. Conservative extra normalization proposes 138 review-only candidates from 951 unmatched; 44 multi-release rows excluded and 769 still unmatched. No automatic promotion or approved data. Publisher licence review confirms CC BY 4.0 compilation, photos excluded, acknowledged upstream compilation inputs. Safe independent work may proceed without repeatedly prompting owner; owner decisions required for paid services, live deployment, commercial agreements or external contact. Continue next development step directly after validation, within available session.
