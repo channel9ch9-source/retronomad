@@ -414,3 +414,8 @@ PR #42 validated and merged a561c40047c926e8e9bcae07e8c3d431fd1ff03e (399/399 te
 ## Roadmap 9 — synthetic packaging OCR degradation benchmark
 
 PR #43 merged 54a002c1c86159b3865543cf41e5f774a50eab02, validation 48659003803, 405/405 tests. Reference comparison remains optional/test-injected, no approved production references. See [PACKAGING_OCR_DEGRADATION_V1.md](PACKAGING_OCR_DEGRADATION_V1.md) for 50 original fictional renderings across five degradation modes; benchmark current OCR vocabulary and identifier extraction with unseen wording/negative controls, aggregate-only. No real or eBay photos, no production integration/deploy. Record actual results after validation.
+
+
+## Roadmap 9 — general packaging language comparison
+
+PR #44 merged 43e936b0e0674b046839faa84ca118e8552c7297, baseline OCR validation 48659401566 and app 48659401540 green. 50 synthetic images, 30 exact language sets (15 negative controls included), 0 unexpected, 20 missed, 40 serial/PAL recovered, 0/15 novel wording exact. [PACKAGING_LANGUAGE_RESEARCH_V2.md](PACKAGING_LANGUAGE_RESEARCH_V2.md): compare pinned Lingua 2.2.0 general model, fixed confidence and text-length rules, 50 original + 30 newly authored synthetic holdout renderings. No production package, data or photo use. Record actual comparative metrics after CI. Source methods reinforce scope/rights constraints. Continue independently after validation; no owner action/deploy.
