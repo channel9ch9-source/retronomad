@@ -99,7 +99,7 @@ test("expanded results disclose partial budget and provider failures, no retry o
 });
 
 test("expanded search retrieves at most two promising detail rows and measures unresolved attributes",async()=>{
- const r=createCatalogueIdentityResolver([game]);
+ const r=createCatalogueIdentityResolver([game,{id:"ps1:ff8",title:"Final Fantasy VIII",platform:"PS1",aliases:[],coverage:"PALSCOUT_DEEP"}]);
  const row=(n,title)=>({source:"ebay",externalId:"v1|"+String(123456789010+n)+"|0",title});
  const a=row(1,"Final Fantasy VII PS1 PAL black label CIB");
  const b=row(2,"Final Fantasy VII PS1 PAL black label CIB");
