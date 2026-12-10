@@ -1,5 +1,5 @@
 // Owner-initiated bounded search comparison. No cache, persistence or alerts.
-import {planCatalogueDiscovery} from "./catalogue-query-planner.js";
+import {planPrivateExpandedQueries} from "./catalogue-query-planner.js";
 import {searchEbayCandidates} from "./ebay-browse-provider.js";
 const validId=id=>typeof id==="string"&&/^v1\|\d{9,15}\|\d{1,18}$/.test(id);
 // Fixed categories from presentation checks; never count boilerplate as a blocker.
@@ -37,11 +37,10 @@ function summarize(rows){
 export async function expandedPrivateDiscovery(target,{identityResolver,client,reserve,limit=20}={}){
  const game=identityResolver?.resolveDiscoveryRecord?.(target);
  if(!game||!Number.isInteger(limit)||limit<1||limit>20)throw Error("invalid_discovery_target");
- const plan=planCatalogueDiscovery(game,{identityResolver,maxQueries:4});
- if(!plan.queries.length)return {error:"no_safe_query",status:400};
+ const variants=planPrivateExpandedQueries(game,{identityResolver});
+ if(!variants.length)return {error:"no_safe_query",status:400};
  // Baseline is the exact existing provider query; other queries come only
  // from the validated catalogue record. Preserve original result order.
- const variants=[null,...plan.queries.filter(q=>q.reason!=="canonical").map(q=>q.query)].slice(0,4);
  const seen=new Map(),stats={planned:variants.length,attempted:0,completed:0,firstQueryUnique:0,additionalUnique:0,duplicates:0,pagesWithMore:0,partial:false,stopReason:null};
  for(const variant of variants){
   let allowed=false;try{allowed=await reserve()===true;}catch{}
