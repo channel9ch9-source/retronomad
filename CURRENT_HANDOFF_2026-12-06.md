@@ -440,3 +440,8 @@ PR #48 merged after successful 48662569708/48662569736: multilingual 7816/8462 l
 
 
 **Validation result:** PR #49 merged 8f1f34621b5aeecbc8be851627aab8a6418e9607 after successful benchmark 48662906663 and app validation 48662906682; 410/410 regression tests passed. Fixed-corpus comparison with PR #48: 134114 fabricated cases; exact tier 131381 -> 133141 (99.27%), likely 38346 -> 40092, review 27980 -> 26220, excluded 67788 -> 67802, false likely 0 -> 0, positive exclusions remain 91. Canonical and multilingual positives each 7816 -> 8388/8462; component-list positives 8388/8462. Identity ambiguous 878, wrong 39, none 288 across all cases. Simulated retrieval unchanged 26903/41032 baseline vs 38227/41032 expanded, 2805 missed; toy token model, not actual eBay recall. Remaining work: diagnose 91 positive exclusions and numeral/alias identity mismatches; improve PSX/console/alias discovery allocation without exceeding request budget; separately investigate OCR language confidence calibration and rights-approved scoped packaging data. No source promotion, photo processing, public or owner deployment. PRs #46–49 merged and all validations passed. No owner action requested.
+
+
+## Roadmap 9 — complete false exclusion and identity audit
+
+See [FULL_CATALOGUE_FAILURE_AUDIT_V1.md](FULL_CATALOGUE_FAILURE_AUDIT_V1.md). PR #49 log samples indicate alias merchandise collisions and potentially invalid Roman-numeral fixture assumptions. Added exhaustive fixed-corpus diagnostics (all positive exclusions and wrong identities, classification reasons and literal numeral collision flags), unchanged matcher and labels. Validate counts in CI before interpreting full census; then implement narrow fixes with negative controls. No owner action or deployment.
