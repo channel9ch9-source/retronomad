@@ -8,10 +8,35 @@ import { RELEASE_EVIDENCE } from "../shared/release-evidence-data.js";
 const PALScout = createPALScoutClassifier(RELEASE_EVIDENCE);
 const Matcher = createSearchMatcher();
 
-export function classifyCandidate(target, listing, {identityResolver} = {}) {
+// Only neutralize known phrase collisions inside a uniquely resolved literal
+// title prefix, ending at an explicit console boundary. Preserve actual
+// demo titles, suffix claims, descriptions, item specifics and identity.
+function privateAttributeTitle(listing,target,identity,resolver){
+ if(identity?.status!=="UNIQUE"||!target?.catalogueId||identity.id!==target.catalogueId)return undefined;
+ const g=resolver?.resolveDiscoveryRecord?.(target);
+ if(!g||g.id!==identity.id)return undefined;
+ const title=String(listing.title||"").normalize("NFC");
+ const names=[g.title,...g.aliases].map(x=>x.normalize("NFC")).sort((a,b)=>b.length-a.length);
+ const consolePattern={PS1:/^\s+(?:ps1|psx|playstation(?:\s+1)?)\b/i,PS2:/^\s+(?:ps2|playstation\s+2)\b/i,Dreamcast:/^\s+(?:sega\s+)?dreamcast\b/i}[target.platform];
+ for(const name of names){
+  if(title.slice(0,name.length).toLowerCase()!==name.toLowerCase())continue;
+  const rest=title.slice(name.length);
+  if(!consolePattern?.test(rest))continue;
+  if(resolver.resolveTarget({game:name,platform:g.platform})?.id!==g.id||resolver.resolveTitle(name,g.platform)?.id!==g.id)continue;
+  // "Doko Demo" is a transliterated phrase, not a promo claim. Never
+  // suppress standalone demo words in other names or explicit promo claims.
+  const scoped=name.replace(/\bdoko\s+demo\b/gi,"doko_titleword").replace(/\bno\s+game\b/gi,"no_titleword");
+  return scoped===name?undefined:scoped+rest;
+ }
+ return undefined;
+}
+export function classifyCandidate(target, listing, {identityResolver,privateEvidence=false} = {}) {
+  const identity=identityResolver?.resolveTitle(listing.title,target?.platform);
+  const attributeTitle=privateEvidence?privateAttributeTitle(listing,target,identity,identityResolver):undefined;
   const classified = PALScout.classifyMarketplaceListing(listing, {
     platform: target?.platform || "",
-    ...(identityResolver?{catalogueIdentity:identityResolver.resolveTitle(listing.title,target?.platform)}:{})
+    ...(identityResolver?{catalogueIdentity:identity}:{}),
+    ...(attributeTitle!==undefined?{attributeTitle}:{})
   });
   const match = Matcher.evaluate(target || {}, classified);
   return { ...classified, match };
