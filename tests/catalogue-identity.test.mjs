@@ -90,3 +90,31 @@ test("actual full catalogue does not mistake printed-language conjunction for an
   assert.equal(r.resolveTitle(g.title+" "+platform+" PAL CIB English & German cover",platform).id,g.id);
  }
 });
+
+test("narrow XI/XII canonical fallback resolves full leading title with explicit console",()=>{
+ const r=createCatalogueIdentityResolver([
+  {id:"ps2:base",title:"Moonlit Circuit",platform:"PS2"},
+  {id:"ps2:11",title:"Moonlit Circuit 11: Red",platform:"PS2"},
+  {id:"ps2:12",title:"Moonlit Circuit XII",platform:"PS2"},
+  {id:"ps2:literal",title:"Veronica X",platform:"PS2"}
+ ]);
+ assert.equal(r.resolveTitle("Moonlit Circuit XI: Red PS2 PAL","PS2").id,"ps2:11");
+ assert.equal(r.resolveTitle("Moonlit Circuit 12 PlayStation 2 PAL","PS2").id,"ps2:12");
+ assert.equal(r.resolveTitle("Moonlit Circuit XI: Red PAL","PS2").id,"ps2:base");
+ assert.equal(r.resolveTarget({game:"Moonlit Circuit XI: Red",platform:"PS2"}),null);
+ assert.equal(r.resolveTitle("Veronica 10 PS2 PAL","PS2").status,"NONE");
+ assert.equal(r.resolveTitle("Moonlit Circuit 1.XI PS2 PAL","PS2").id,"ps2:base");
+ assert.equal(r.resolveTitle("Moonlit Circuit xi: Red PS2 PAL","PS2").id,"ps2:base");
+});
+test("supplemental numeral lookup preserves exact-name collisions and independent game titles",()=>{
+ const r=createCatalogueIdentityResolver([
+  {id:"ps2:11",title:"Moonlit Circuit 11",platform:"PS2"},
+  {id:"ps2:roman",title:"Moonlit Circuit XI",platform:"PS2"},
+  {id:"ps2:12",title:"Moonlit Circuit XII",platform:"PS2"},
+  {id:"ps2:other",title:"Sun Garden",platform:"PS2"}
+ ]);
+ assert.equal(r.resolveTitle("Moonlit Circuit XI PS2 PAL","PS2").status,"AMBIGUOUS");
+ assert.equal(r.resolveTitle("Moonlit Circuit 11 PS2 PAL","PS2").status,"AMBIGUOUS");
+ assert.equal(r.resolveTitle("Moonlit Circuit 12 PS2 + Sun Garden","PS2").status,"AMBIGUOUS");
+ assert.equal(r.resolveTarget({game:"Moonlit Circuit XI",platform:"PS2"}).id,"ps2:roman");
+});

@@ -11,17 +11,35 @@ const generic=new Set(["game","games","video game","video games","pal","ntsc","m
 // marks and numbers, without changing catalogue IDs or browser search.
 const identityText=value=>String(value||"").normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[’']/g,"").replace(/&/g," and ").replace(/[^\p{L}\p{M}\p{N}]+/gu," ").trim().replace(/\s+/g," ");
 const norm=value=>identityText(value).replace(/\bviii\b/g,"8").replace(/\bvii\b/g,"7").replace(/\bix\b/g,"9").replace(/\biii\b/g,"3").replace(/\bii\b/g,"2").replace(/\biv\b/g,"4").replace(/\bvi\b/g,"6");
+// Narrow supplemental canonical-title lookup: uppercase standalone XI/XII
+// only. V/X can be literal title words; decimal and hyphenated forms are
+// not inferred. Never change exact target resolution or global alias keys.
+const ordinalKey=value=>norm(String(value||"").replace(/(^|\s)(XII|XI)(?=$|[\s:!?])/g,(_,space,n)=>space+(n==="XI"?"11":"12")));
+const ordinalCandidate=value=>/(?:^|\s)(?:11|12|XI|XII)(?=$|[\s:!?])/.test(value);
+const consoleAfter={
+ PS1:[["ps1"],["psx"],["playstation"],["playstation","1"],["sony","playstation"]],
+ PS2:[["ps2"],["playstation","2"],["sony","playstation","2"]],
+ Dreamcast:[["dreamcast"],["sega","dreamcast"]]
+};
 const admissible=value=>[...value].length>=3&&!generic.has(value)&&/\p{L}/u.test(value)&&value.split(" ").some(t=>!generic.has(t));
 const titleOnly=text=>String(text||"").replace(/(?:\+|\b(?:with|includes?|including|bonus|plus|and)\b)\s*(?:a\s+)?(?:final fantasy\s*(?:viii|8)|ff\s*(?:viii|8))\s+demo(?:\s+disc)?\b/gi," ");
 const safeRecord=row=>({id:row.id,title:row.title,platform:row.platform,coverage:coverage.has(row.coverage)?row.coverage:"BASE_ONLY"});
 export function createCatalogueIdentityResolver(index){
  if(!Array.isArray(index)||!index.length)throw Object.assign(new Error("catalogue_unavailable"),{code:"catalogue_unavailable"});
- const maps=new Map(),byId=new Map(),names=new Map(),discoveryRecords=new Map();
+ const maps=new Map(),byId=new Map(),names=new Map(),discoveryRecords=new Map(),ordinalNames=new Map();
  for(const row of index){
   if(!row||typeof row.id!=="string"||!row.id||typeof row.title!=="string"||!row.title.trim()||!platforms.has(row.platform)||byId.has(row.id))throw Object.assign(new Error("catalogue_invalid"),{code:"catalogue_invalid"});
   const record=safeRecord(row);byId.set(row.id,record);
   discoveryRecords.set(row.id,{...record,aliases:(Array.isArray(row.aliases)?row.aliases:[]).filter(a=>typeof a==="string").slice(0,100)});
   const canonical=norm(row.title);
+  if(ordinalCandidate(row.title)){
+   const label=ordinalKey(row.title);
+   if(admissible(label)){
+    const key=row.platform+"|"+label;
+    if(!ordinalNames.has(key))ordinalNames.set(key,[]);
+    ordinalNames.get(key).push({id:row.id,label,tokens:label.split(" "),canonical});
+   }
+  }
   for(const label of new Set([canonical,...(Array.isArray(row.aliases)?row.aliases:[]).map(norm).filter(admissible)].filter(Boolean))){
    const key=row.platform+"|"+label;
    if(!names.has(key))names.set(key,new Set());
@@ -46,6 +64,20 @@ export function createCatalogueIdentityResolver(index){
    for(const candidate of maps.get(platform+"|"+tokens[start])||[]){
     const end=start+candidate.tokens.length;
     if(end<=tokens.length&&candidate.tokens.every((token,i)=>token===tokens[start+i]))hits.push({...candidate,start,end});
+   }
+  }
+  // Only consider a full leading canonical name immediately followed by
+  // an explicit console. A supplemental hit cannot erase an independent
+  // title or a literal exact-name collision of equal span.
+  const ordinalTokens=ordinalKey(titleOnly(title)).split(" ").filter(Boolean);
+  for(let end=1;end<ordinalTokens.length;end++){
+   if(!consoleAfter[platform]?.some(c=>c.every((t,i)=>ordinalTokens[end+i]===t)))continue;
+   const label=ordinalTokens.slice(0,end).join(" ");
+   for(const candidate of ordinalNames.get(platform+"|"+label)||[]){
+    const exact=tokens.slice(0,end).join(" ");
+    if(exact===candidate.canonical)continue;
+    if(!ordinalCandidate(title)&&candidate.canonical===label)continue;
+    hits.push({...candidate,start:0,end});
    }
   }
   const maximal=hits.filter(a=>!hits.some(b=>b.start<=a.start&&b.end>=a.end&&(b.end-b.start)>(a.end-a.start)));
