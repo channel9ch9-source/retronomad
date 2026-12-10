@@ -1,0 +1,31 @@
+name: Benchmark full catalogue synthetic marketplace matching
+on:
+  pull_request:
+    paths:
+      - 'scripts/benchmark-full-catalogue-matching.mjs'
+      - 'backend/catalogue-identity.js'
+      - 'backend/catalogue-query-planner.js'
+      - 'backend/ebay-*.js'
+      - 'backend/private-*.js'
+      - 'shared/catalogue-core.js'
+      - 'shared/palscout-core.js'
+      - 'shared/search-matcher-core.js'
+      - 'catalogue/base-catalogue.json'
+      - 'catalogue/search-aliases.json'
+      - '.github/workflows/benchmark-full-catalogue-matching.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  synthetic-matching:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+      - name: Benchmark actual catalogue and private matcher with fabricated claims
+        run: node scripts/benchmark-full-catalogue-matching.mjs
