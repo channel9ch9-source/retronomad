@@ -3,6 +3,7 @@
 import {Buffer} from "node:buffer";
 import {evaluateNormalizedCandidates,matcherForDiagnostics} from "./search-engine.js";
 import {applyPrivateCopyEvidence} from "./private-copy-evidence.js";
+import {applyPrivateRegionEvidence,refinePrivateRegionMatch} from "./private-region-evidence.js";
 import {rankEbayCandidates} from "./ebay-candidate-ranking.js";
 import {applyEbayEvidenceChecks} from "./ebay-evidence-checks.js";
 import {extractSellerDescriptionEvidence} from "./ebay-description-evidence.js";
@@ -137,6 +138,6 @@ export async function searchEbayCandidates(target,{client,limit=20,offset=0,deta
   }
   // The existing engine treats seller claims as unverified; do not allow a
   // marketplace-only candidate to become a verified match or trigger alerts.
-  const evaluated=evaluateNormalizedCandidates(target,rows,{identityResolver}).map(row=>{if(!privateEvidence)return row;const refined=applyPrivateCopyEvidence(row);return {...refined,match:matcherForDiagnostics().evaluate(target,refined)};}).map(row=>applyEbayEvidenceChecks(target,row,{identityResolver})).map(row=>row.match.state==="MATCH"?{...row,match:{...row.match,state:"REVIEW",reasons:["Physical copy evidence is not independently verified."]}}:row);
+  const evaluated=evaluateNormalizedCandidates(target,rows,{identityResolver}).map(row=>{if(!privateEvidence)return row;const refined=applyPrivateRegionEvidence(target,applyPrivateCopyEvidence(row));return {...refined,match:refinePrivateRegionMatch(target,refined,matcherForDiagnostics().evaluate(target,refined))};}).map(row=>applyEbayEvidenceChecks(target,row,{identityResolver})).map(row=>row.match.state==="MATCH"?{...row,match:{...row.match,state:"REVIEW",reasons:["Physical copy evidence is not independently verified."]}}:row);
   return {provider:"ebay",marketplace:"EBAY_GB",total:result.total,hasMore:result.hasMore===true,rows:rankEbayCandidates(target,evaluated)};
 }
