@@ -422,3 +422,8 @@ PR #44 merged 43e936b0e0674b046839faa84ca118e8552c7297, baseline OCR validation 
 
 
 **Validation result:** PR #45 merged 41d8161a82115b6f46ad40857c0d4823da9dc11f after successful general OCR comparison 48659915914 and application validation 48659915585. On same 80 synthetic images (25 negative controls): baseline 40 exact EN/DE/FR sets, general 45, 0 unexpected supported-language candidates for both; general 35 missed, 56 total abstentions (60 supported-language abstentions), 4 other-language detections (not scored for correctness). Novel wording 0/15 baseline vs 8/15 general; held-out renderings 10/30 vs 14/30, all 25 negative controls with no EN/DE/FR candidate. Positive-only exact 15/55 vs 20/55. Heavy blur general abstained on 16/16. OCR 9.29s, language inference 0.12s reported (not production performance). General model improved novel wording but remains too low recall for deployment; next investigate natural-language segmentation, OCR quality gating and multilingual OCR on new held-out synthetic images, then catalogue-wide matching evaluation with independent fixtures. Source rights and eBay photo permissions unresolved; no approved external reference data, deployment, eBay photo processing, or user action. PRs #42–45 merged; latest confirmed regression count 405. No background execution promised.
+
+
+## Roadmap 9 — OCR segmentation and multilingual research
+
+[OCR_BLOCK_SEGMENTATION_V1.md](OCR_BLOCK_SEGMENTATION_V1.md): new 60-image synthetic holdout benchmark compares prior line model, confidence/geometry-gated line windows, and six-language OCR. No eBay photos, production integration, or approved source data. Record real CI results; proceed with catalogue-wide synthetic identity/discovery and filter benchmark.
