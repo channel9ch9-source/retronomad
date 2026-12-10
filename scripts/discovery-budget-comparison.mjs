@@ -1,6 +1,6 @@
 // Research only: compare four-query allocations on the same fabricated
 // inventory. Title-only candidates are NOT wired to eBay or a Worker.
-import {planCatalogueDiscovery} from "../backend/catalogue-query-planner.js";
+import {planCatalogueDiscovery,planPrivateExpandedQueries} from "../backend/catalogue-query-planner.js";
 const words=value=>String(value??"").normalize("NFKC").replace(/[’']/g,"").replace(/&/g," and ").replace(/[^\p{L}\p{N}]+/gu," ").trim().replace(/\s+/g," ");
 const consoles={PS1:["PS1","PSX","PlayStation"],PS2:["PS2","PlayStation 2"],Dreamcast:["Dreamcast","Sega Dreamcast"]};
 const safe=q=>[...q].length<=100&&/^[\p{L}\p{N}]+(?: [\p{L}\p{N}]+)*$/u.test(q);
@@ -10,13 +10,14 @@ export function comparePlans(game,resolver){
  const full=planCatalogueDiscovery(game,{identityResolver:resolver,maxQueries:6});
  const baseline=game.title+" "+game.platform;
  const current=standard.queries.length?[baseline,...standard.queries.filter(q=>q.reason!=="canonical").map(q=>q.query)].slice(0,4):[];
- if(!current.length)return {current,consoleBalanced:[],titleOnly:[]};
+ if(!current.length)return {current,consoleBalanced:[],titleOnly:[],adaptive:[]};
  const canonical=words(game.title);
  const nameVariants=full.queries.filter(q=>q.reason==="alias"||q.reason==="numeral").map(q=>q.query.slice(0,-game.platform.length-1));
  const priority=full.queries.filter(q=>q.reason==="alias"||q.reason==="numeral").map(q=>q.query);
  const pack=values=>[baseline,...unique(values.filter(q=>safe(q)&&q.toLowerCase()!==baseline.toLowerCase()))].slice(0,4);
  return {
   current,
+  adaptive:planPrivateExpandedQueries(game,{identityResolver:resolver}).map(q=>q??baseline),
   consoleBalanced:pack([...consoles[game.platform].slice(1).map(c=>canonical+" "+c),...priority,...full.queries.filter(q=>q.reason!=="canonical").map(q=>q.query)]),
   titleOnly:pack([canonical,...nameVariants, ...priority])
  };
@@ -36,7 +37,7 @@ export function comparisonInventory(game,fixtures,resolver){
  return [...positive,...negative].filter(r=>{const k=r.title+"|"+r.eligible;if(seen.has(k))return false;seen.add(k);return true;});
 }
 const metric=()=>({games:0,queries:0,positive:0,retrievedPositive:0,negative:0,retrievedNegative:0,groups:{}});
-export function newComparison(){return {scope:"fabricated per-game token retrieval and decoy exposure, not real search recall or result ranking",plans:{current:metric(),consoleBalanced:metric(),titleOnly:metric()}};}
+export function newComparison(){return {scope:"fabricated per-game token retrieval and decoy exposure, not real search recall or result ranking",plans:{current:metric(),consoleBalanced:metric(),titleOnly:metric(),adaptive:metric()}};}
 export function addComparison(report,game,fixtures,resolver,hit){
  const plans=comparePlans(game,resolver),inventory=comparisonInventory(game,fixtures,resolver);
  for(const [name,queries] of Object.entries(plans)){
