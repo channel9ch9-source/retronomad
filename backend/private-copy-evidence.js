@@ -87,7 +87,7 @@ const component="(?:(?:the|original|game|instruction)\\s+)*(?:disc|disk|discs|di
 const separator="\\s+(?:and|,(?:\\s+and)?)\\s+";
 const componentList=new RegExp("\\b("+component+")"+separator+"("+component+")"+separator+"("+component+")\\b","g");
 const componentKind=s=>/\b(?:disc|disk|discs|disks)$/.test(s)?"disc":/\b(?:case|box)$/.test(s)?"case":"manual";
-const negativeContents=/\b(?:not|no|missing|without|only|incomplete|unboxed|partial|separate|replacement|repro|replica|unsealed|resealed)\b/;
+const negativeContents=/\b(?:not|no|missing|without|only|incomplete|unboxed|partial|separate|separately|individually|replacement|repro|replica|unsealed|resealed)\b/;
 function positiveContents(row){
  let full=false,three=false,caseManual=false;
  for(const text of [row.title,row.description,row.sellerDescriptionEvidence]){
