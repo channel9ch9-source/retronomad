@@ -51,7 +51,8 @@ export function createReleaseReferenceIndex(document,{resolveGame}={}){
   const v=possible[0],attributes={};
   // A disc alone can suggest software/release identity but never establishes
   // printed cover/manual variant or actual contents.
-  const packageMatch=relevant.some(x=>x.id.scope==="PACKAGING"&&x.candidates.length===1&&x.candidates[0].id===v.id);
+  // A globally shared packaging identifier cannot be made unique merely by selecting a target.
+  const packageMatch=matches.some(x=>x.id.scope==="PACKAGING"&&x.candidates.length===1&&x.candidates[0].id===v.id);
   for(const [k,a] of Object.entries(v.attributes)){
    if((k==="packaging"||k==="manual")&&!packageMatch)continue;
    attributes[k]={value:structuredClone(a.value),sourceIds:[...a.sourceIds],scope:a.scope,basis:"REFERENCE_VARIANT_ONLY"};
