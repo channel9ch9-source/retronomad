@@ -1,0 +1,31 @@
+name: Evaluate confidence-gated multilingual OCR segmentation
+on:
+  pull_request:
+    paths:
+      - 'scripts/benchmark-ocr-block-segmentation.py'
+      - 'scripts/benchmark-general-packaging-language.py'
+      - 'scripts/benchmark-packaging-ocr-degradation.py'
+      - 'scripts/requirements-ocr-language-research.txt'
+      - '.github/workflows/benchmark-ocr-block-segmentation.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  multilingual-ocr:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Install local OCR and pinned model
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y tesseract-ocr tesseract-ocr-eng tesseract-ocr-deu tesseract-ocr-fra tesseract-ocr-spa tesseract-ocr-ita tesseract-ocr-nld fonts-dejavu-core python3-pil python3-venv
+          python3 -m venv --system-site-packages "$RUNNER_TEMP/lid-venv"
+          "$RUNNER_TEMP/lid-venv/bin/pip" install --no-deps --only-binary=:all: --require-hashes -r scripts/requirements-ocr-language-research.txt
+      - name: Compare offline OCR pipelines on new synthetic fixtures
+        env:
+          OMP_THREAD_LIMIT: "1"
+        run: |
+          "$RUNNER_TEMP/lid-venv/bin/python" scripts/benchmark-ocr-block-segmentation.py
