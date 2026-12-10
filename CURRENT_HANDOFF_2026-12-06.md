@@ -399,3 +399,8 @@ PR #40 merged a9090618bb6dda31e5d951aa5d3eaf98ee115475, both real-data validatio
 
 
 **Validation result:** PR #41 merged 536cbc41699835e46c7b6e8b6444582cd20aa4ae after successful run 48648941850 (394/394 tests, static build, private Worker and schedule checks green). Initial run 48648754657 found false complete claim for components sold separately; fixed before merge. PR #40 pinned PS2/Dreamcast real-data run also passed. Next prioritize region-scope separation (printed-language terms must not establish territory/hardware compatibility), independently scoped packaging evidence and reviewed reference comparison, then more realistic OCR test. No public or private deployment, no eBay photo processing, no approved new source rows. Owner need not repeat search yet. Continue safe steps without per-step confirmation within active session.
+
+
+## Roadmap 9 — scoped private region evidence (10 December 2026)
+
+See [PRIVATE_REGION_EVIDENCE_V1.md](PRIVATE_REGION_EVIDENCE_V1.md). Private only region claims separate language, hardware family, territory and legacy structured barcode evidence. Strict UK unknowns remain review rather than false exclusion. Five regression tests, no source promotion, image processing, monitor changes or deployment. Continue after validation with reviewed reference comparison and realistic image tests.

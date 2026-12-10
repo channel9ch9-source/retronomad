@@ -31,6 +31,7 @@ function publicCandidate(row,{detail=false}={}){
   rank:row.presentation.rank,currency:row.currency,condition:row.conditionText||"",tier:row.presentation.tier,evidence:row.presentation.evidence,cautions:row.presentation.cautions,
   edition:row.classification?.edition||"",completeness:row.classification?.completeness||"",market:row.classification?.marketBucket||"",
   ...(row.copyEvidence?{copyEvidence:row.copyEvidence}:{}),
+  ...(row.regionEvidence?{regionEvidence:row.regionEvidence}:{}),
   ...(detail?{gallery:(row.images||[]).slice(0,12),description:row.description||""}:{})
  };
 }

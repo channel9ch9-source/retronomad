@@ -45,7 +45,7 @@ export function describeEbayCandidate(target,row){
  const pal=genericPal||marketPal;
  if(pal){
   if(marketPal&&c.identifier){evidence.push("Seller-supplied identifier matches a reference release.");rank+=25;}
-  else if(marketPal){evidence.push("Seller wording indicates a European PAL release.");rank+=15;}
+  else if(marketPal){evidence.push(row.regionEvidence?"Scoped seller region evidence indicates a PAL-family release.":"Seller wording indicates a European PAL release.");rank+=15;}
   else {evidence.push("Seller describes the copy as PAL; country is not established.");rank+=8;}
  }else cautions.push("Required region or compatibility is not established.");
  if(pref==="uk-preferred"){
