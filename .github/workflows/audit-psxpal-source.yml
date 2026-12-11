@@ -1,0 +1,40 @@
+name: Audit versioned PSX PAL reference candidates
+on:
+  pull_request:
+    paths:
+      - 'scripts/audit-psxpal-source.mjs'
+      - 'scripts/psxpal-source-audit-core.mjs'
+      - 'tests/psxpal-source-audit.test.mjs'
+      - '.github/workflows/audit-psxpal-source.yml'
+      - 'shared/catalogue-core.js'
+      - 'catalogue/base-catalogue.json'
+      - 'catalogue/search-aliases.json'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  reference-audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Validate parser and conservative candidate staging
+        run: node --test tests/psxpal-source-audit.test.mjs
+      - name: Fetch published version and verify immutable checksum
+        run: |
+          curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --max-time 60 --max-filesize 3000000 'https://raw.githubusercontent.com/psxpaldb/psxpal-dataset/2026.12/psxpal_variants.csv' -o "$RUNNER_TEMP/psxpal.csv"
+          echo "6384ca7f55491417baee7869a916f6035b7000c463b28288f2312499d406ebbb  $RUNNER_TEMP/psxpal.csv" | sha256sum --check
+      - name: Audit real catalogue joins and stage unapproved candidates
+        run: node scripts/audit-psxpal-source.mjs "$RUNNER_TEMP/psxpal.csv" "$RUNNER_TEMP/psxpal-candidates"
+      - name: Preserve attributed research manifests
+        uses: actions/upload-artifact@v4
+        with:
+          name: psxpal-2026-12-reference-candidates-NOT-APPROVED
+          path: ${{ runner.temp }}/psxpal-candidates/*.json
+          retention-days: 30
+          if-no-files-found: error
