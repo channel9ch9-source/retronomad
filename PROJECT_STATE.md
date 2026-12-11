@@ -1,6 +1,6 @@
 # RetroNomad Project State
 
-**11 December 2026** — [Current handoff](CURRENT_HANDOFF_2026-12-06.md) records merged private coverage and classification work through #67 and offline evidence work in #68. See the [consolidated QA plan](PSXPAL_PRIVATE_PILOT_QA.md) before retesting. Last verified manual deployment was #64. The 15 additional PS1 reference proposals and the local photo reader are offline only.
+**11 December 2026** — [Current handoff](CURRENT_HANDOFF_2026-12-06.md) records private coverage and classification changes in #65–67, offline evidence work in #68, and search efficiency, Saved Hunt safety and filter fixes in #69. See the [consolidated QA plan](PSXPAL_PRIVATE_PILOT_QA.md) before retesting. Last verified manual deployment was #64. The 15 additional PS1 reference proposals and the local photo reader are offline only.
 
 > **Current status — 6 December 2026:** Start with [CURRENT_HANDOFF_2026-12-06.md](CURRENT_HANDOFF_2026-12-06.md). It supersedes stale provider, catalogue, artwork and roadmap statements below. Live catalogue 8,462; eBay developer and technical Browse access established, private browser search works; independent Wikidata candidate 5,964 with 59/60 selected searches found; PRs #11, #14 and #15 draft/unmerged. Monitoring/email foundations are simulated, not active. RAWG reply pending. Continue safe development steps without repeated permission requests; no public launch, new spending or catalogue replacement without reviewed release decision.
 
