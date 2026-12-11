@@ -6,6 +6,10 @@ on:
       - 'backend/ebay-private-worker.js'
       - 'tests/private-psxpal-pilot.test.mjs'
       - 'scripts/prepare-psxpal-pilot-review.mjs'
+      - 'scripts/psxpal-uk-review.mjs'
+      - 'shared/release-evidence-data.js'
+      - 'backend/private-release-reference.js'
+      - 'backend/release-reference-index.js'
       - 'scripts/verify-psxpal-pilot-reference.mjs'
       - 'scripts/prepare-psxpal-reviewed-import.mjs'
       - 'scripts/psxpal-reference-approval.mjs'
@@ -47,7 +51,12 @@ jobs:
         run: |
           node scripts/prepare-psxpal-pilot-review.mjs "$RUNNER_TEMP/review-packet/review-packet.json" "$RUNNER_TEMP/pilot-review.json"
           node scripts/prepare-psxpal-reviewed-import.mjs prepare "$RUNNER_TEMP/psxpal.csv" "$RUNNER_TEMP/pilot-proposal" "$RUNNER_TEMP/pilot-review.json"
-          node scripts/verify-psxpal-pilot-reference.mjs "$RUNNER_TEMP/pilot-proposal/proposed-physical-release-references.json"
+          node scripts/verify-psxpal-pilot-reference.mjs "$RUNNER_TEMP/pilot-proposal/proposed-physical-release-references.json" 2
+      - name: Verify proposed UK additions separately without changing the Worker
+        run: |
+          node scripts/prepare-psxpal-pilot-review.mjs "$RUNNER_TEMP/review-packet/review-packet.json" "$RUNNER_TEMP/uk-review.json" --reviewed-uk
+          node scripts/prepare-psxpal-reviewed-import.mjs prepare "$RUNNER_TEMP/psxpal.csv" "$RUNNER_TEMP/uk-proposal" "$RUNNER_TEMP/uk-review.json"
+          node scripts/verify-psxpal-pilot-reference.mjs "$RUNNER_TEMP/uk-proposal/proposed-physical-release-references.json" 17
       - name: Check server-only module matches freshly regenerated proposal
         run: |
           node --input-type=module -e 'import assert from "node:assert/strict"; import {readFileSync} from "node:fs"; import {PSXPAL_PILOT_DOCUMENT} from "./backend/psxpal-pilot-document.js"; assert.deepEqual(PSXPAL_PILOT_DOCUMENT,JSON.parse(readFileSync(process.env.RUNNER_TEMP+"/pilot-proposal/proposed-physical-release-references.json","utf8"))); console.log("Pilot document exactly matches regenerated reviewed proposal.");'

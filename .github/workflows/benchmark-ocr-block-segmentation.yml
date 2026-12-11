@@ -3,6 +3,10 @@ on:
   pull_request:
     paths:
       - 'scripts/benchmark-ocr-block-segmentation.py'
+      - 'scripts/extract_packaging_evidence.py'
+      - 'tests/test_photo_evidence.py'
+      - 'scripts/requirements-photo-evidence.txt'
+      - 'scripts/packaging_text.py'
       - 'scripts/benchmark-general-packaging-language.py'
       - 'scripts/benchmark-packaging-ocr-degradation.py'
       - 'scripts/requirements-ocr-language-research.txt'
@@ -23,7 +27,9 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y tesseract-ocr tesseract-ocr-eng tesseract-ocr-deu tesseract-ocr-fra tesseract-ocr-spa tesseract-ocr-ita tesseract-ocr-nld fonts-dejavu-core python3-pil python3-venv
           python3 -m venv --system-site-packages "$RUNNER_TEMP/lid-venv"
-          "$RUNNER_TEMP/lid-venv/bin/pip" install --no-deps --only-binary=:all: --require-hashes -r scripts/requirements-ocr-language-research.txt
+          "$RUNNER_TEMP/lid-venv/bin/pip" install --no-deps --only-binary=:all: --require-hashes -r scripts/requirements-photo-evidence.txt
+      - name: Check permission gates and local evidence extraction
+        run: '"$RUNNER_TEMP/lid-venv/bin/python" -B tests/test_photo_evidence.py'
       - name: Compare offline OCR pipelines on new synthetic fixtures
         env:
           OMP_THREAD_LIMIT: "1"

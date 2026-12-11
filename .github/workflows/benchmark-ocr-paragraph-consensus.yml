@@ -5,6 +5,7 @@ on:
       - 'scripts/benchmark-ocr-paragraph-consensus.py'
       - 'scripts/benchmark-ocr-confidence-calibration.py'
       - 'scripts/benchmark-ocr-block-segmentation.py'
+      - 'scripts/packaging_text.py'
       - 'scripts/benchmark-general-packaging-language.py'
       - 'scripts/benchmark-packaging-ocr-degradation.py'
       - 'scripts/requirements-ocr-language-research.txt'

@@ -1,0 +1,3 @@
+# Linux x86-64 CPython 3.12. Pillow and Tesseract come from the operating system.
+-r requirements-ocr-language-research.txt
+zxing-cpp==2.3.0 --hash=sha256:dec2805c0e9dec0d7707c97ca5196f98d2730d2dfcea80442807123b9f8ec850

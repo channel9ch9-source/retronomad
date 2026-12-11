@@ -12,3 +12,29 @@ Source: PSX PAL Database (2026), PAL PlayStation release variants, version 2026.
 - Tekken 3 UK original — 0711719742920: HOLD. Source https://www.psxpaldb.com/variants/tekken-3/01237-uk-original-full-jewel-pal-hologram-a/ identifies title and barcode, but https://www.ebay.co.uk/p/47658899 associates barcode with Jak X PS2, and https://www.konsolenkost.com/products/tekken-3-de-ps1 labels it German. These are conflicting metadata observations, not proof of physical barcode reuse. Exclude from pilot and investigate before any approval. This is an important warning that a checksum and unique source row are not universal uniqueness.
 
 All proposed rows must still pass the exact pinned-candidate gate: source URL, EAN, title, named edition, country descriptor, no shared barcode or identity disagreement, candidate digest. If absent, hold rather than substituting a row. No automatic activation, no claim of actual-copy verification, no human signoff fabricated. Proposed export is reviewable, not deployed.
+
+## Additional UK-labelled records for offline review only
+
+On 11 December 2026 Codex checked 15 specific records against the pinned CSV and the existing GrailRaven barcode table. Each has exact title agreement, a unique matching PS1 Original barcode marked UK_EXACT and verified_v2 in that older table, and a UK descriptor in the dataset. Both catalogue joins must still agree under the existing review rules. The two tables may have common upstream sources. This is an AI-assisted documentary comparison, with no separate variant-page check, human sign-off or physical inspection. The source and attribution limits above apply.
+
+| CSV record | Catalogue title |
+| --- | --- |
+| 286 | Final Fantasy VII |
+| 335 | Klonoa: Door to Phantomile |
+| 653 | R-Type Delta |
+| 1242 | Final Fantasy VI |
+| 1247 | Final Fantasy Anthology |
+| 1546 | Resident Evil |
+| 2378 | Resident Evil 2 |
+| 3555 | Fear Effect |
+| 3609 | Dino Crisis |
+| 3876 | Suikoden II |
+| 4039 | Parasite Eve II |
+| 4245 | Vagrant Story |
+| 4441 | Koudelka |
+| 4663 | Final Fantasy IX |
+| 4951 | Dino Crisis 2 |
+
+The optional `--reviewed-uk` argument to `scripts/prepare-psxpal-pilot-review.mjs` uses the exact catalogue IDs, GTINs and candidate digests in `scripts/psxpal-uk-review.mjs`. Each proposal retains the specific source URL. Run the existing packet, review, prepare and verify steps in `.github/workflows/validate-psxpal-pilot.yml` with separate temporary output directories. CI checks 17 records in this offline proposal and independently reproduces the unchanged two-record Worker module. None of the 15 additions are loaded by the app.
+
+Scope is the title association, source edition, packaging identifier and generic PAL. No UK proof, contents, printed language or disc counts follow. In particular, stickers or demos on rows 335 and 1242 cannot establish contents, and the anthology is one release. Set aside rows 141 (MediEvil Platinum), 1324 (Tomb Raider Reprint), 2044 (Tomb Raider II Platinum) and 2045–2046 (Tomb Raider II Ricochet). The existing table calls those barcodes Original. Investigate with permitted physical evidence before relying on either edition claim. Crash Bandicoot 2 and Tekken 3 remain withheld for the earlier reasons.
