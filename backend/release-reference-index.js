@@ -57,7 +57,8 @@ export function createReleaseReferenceIndex(document,{resolveGame}={}){
    if((k==="packaging"||k==="manual")&&!packageMatch)continue;
    attributes[k]={value:structuredClone(a.value),sourceIds:[...a.sourceIds],scope:a.scope,basis:"REFERENCE_VARIANT_ONLY"};
   }
-  return {status:packageMatch?"PACKAGING_REFERENCE":"DISC_REFERENCE_ONLY",variantIds,attributes};
+  return {status:packageMatch?"PACKAGING_REFERENCE":"DISC_REFERENCE_ONLY",variantIds,attributes,
+   ...(packageMatch?{packagingEdition:v.edition}:{})};
  }
  return {size:variants.size,lookup};
 }

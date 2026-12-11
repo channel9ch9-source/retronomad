@@ -10,7 +10,10 @@ const material="(?:cover|manual|booklet|instructions|packaging|box|case(?: artwo
 const territory="(?:uk|british|england|european|europe|german|germany|french|france|italian|italy|spanish|spain|japanese|japan|american|usa|us|australian|australia)";
 const regionWord="(?:pal(?:\\s+(?:uk|eu|europe|fr|de|it|es|aus))?|ntsc(?:\\s+(?:j|u\\s+c|u|us))?|"+territory+")";
 function cleanText(text,target){
- let n=norm(text);
+ let n=norm(text)
+  // Strip the delivery or seller clause, never the preceding PAL/NTSC claim.
+  .replace(/\b(?:free )?(?:uk |domestic |international )(?:postage|shipping|delivery|dispatch)\b/g," ")
+  .replace(/\buk (?:based )?(?:seller|stock)\b/g," ");
  const title=norm(target.game);
  if(title)n=n.replace(new RegExp("\\b"+esc(title)+"\\b","g")," ");
  n=n.replace(new RegExp("\\b"+regionWord+"(?:\\s+(?:and|or)\\s+"+regionWord+")*\\s+"+material+"\\b","g")," ");
@@ -47,14 +50,20 @@ function scan(n,source,claims,platform){
 export function collectPrivateRegionEvidence(row,target){
  const claims=[];
  for(const [source,raw] of [["TITLE",row.title],["SUMMARY",row.description],["DETAIL",row.sellerDescriptionEvidence]]){
-  for(const part of String(raw||"").slice(0,6000).split(/[.!?;\n]+/).slice(0,100))scan(cleanText(part,target),source,claims,target.platform);
+  // A question is not an assertion. Text after a title ending in "?"
+  // can still supply independent region evidence.
+  for(const part of String(raw||"").slice(0,6000).split(/[.!;\n]+/).slice(0,100)){
+   scan(cleanText(part.slice(part.lastIndexOf("?")+1),target),source,claims,target.platform);
+  }
  }
  const values=key=>Array.isArray(row.itemSpecifics?.[key])?row.itemSpecifics[key].slice(0,10):[];
  for(const v of values("region code")){
+  if(typeof v!=="string"||v.includes("?"))continue;
   const n=norm(v);
-  if(/^(?:pal|pal europe|europe pal|pal eu)$/.test(n))add(claims,"REGION_CODE","PAL_GENERIC");
+  if(/^(?:pal|pal europe(?: australia)?|europe pal|pal eu)$/.test(n))add(claims,"REGION_CODE","PAL_GENERIC");
+  else if(/^(?:pal uk|uk pal)$/.test(n))add(claims,"REGION_CODE","UK_RELEASE");
   else if(/^(?:ntsc j|ntsc japan)$/.test(n))add(claims,"REGION_CODE","NTSC_J");
-  else if(/^(?:ntsc u c|ntsc u|ntsc us|ntsc usa)$/.test(n))add(claims,"REGION_CODE","NTSC_U");
+  else if(/^(?:ntsc u c(?: us canada)?|ntsc u|ntsc us|ntsc usa)$/.test(n))add(claims,"REGION_CODE","NTSC_U");
   else if(n==="ntsc")add(claims,"REGION_CODE","NTSC_GENERIC");
  }
  for(const v of values("mpn")){

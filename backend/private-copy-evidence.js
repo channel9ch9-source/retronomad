@@ -1,3 +1,4 @@
+import {hasPrivateGameSet} from "./private-game-sets.js";
 // Private interactive evidence model. Fixed, bounded claims with provenance.
 // No photo retrieval, provider retention, inferred language from disc IDs,
 // or training data. Unknown is distinct from contradictory evidence.
@@ -59,7 +60,7 @@ function claimsFrom(text,source,out){
     addLanguage(out[key],source,m[2],!!m[1]||negativePrefix.test(prefix));
    }
   }
-  if(!uncertain&&/\b(?:uk pal|pal uk|uk version|british version|only for sale in the uk)\b/.test(n)&&!/\b(?:not|no|non|unlike|rather than)\s+(?:(?:an?|the)\s+)?(?:uk pal|pal uk|uk version|british version|only for sale in the uk)\b/.test(n))
+  if(!uncertain&&!/\buk (?:based|seller|postage|post|shipping|delivery|dispatch|stock|only)\b/.test(n)&&/\b(?:uk pal|pal uk|uk version|british version|only for sale in the uk)\b/.test(n)&&!/\b(?:not|no|non|unlike|rather than)\s+(?:(?:an?|the)\s+)?(?:uk pal|pal uk|uk version|british version|only for sale in the uk)\b/.test(n))
    add(out.releaseClaim,source,"SELLER_UK_RELEASE","positive");
  }
 }
@@ -102,50 +103,120 @@ const componentList=new RegExp("\\b("+component+")"+separator+"("+component+")"+
 const componentKind=s=>/\b(?:disc|disk|discs|disks)$/.test(s)?"disc":/\b(?:case|box)$/.test(s)?"case":"manual";
 const negativeContents=/\b(?:not|no|missing|without|only|incomplete|unboxed|partial|separate|separately|individually|replacement|repro|replica|unsealed|resealed)\b/;
 function positiveContents(row){
- let full=false,three=false,caseManual=false;
+ let full=false,three=false,boxedManual=false;
  for(const text of [scopedSellerTitle(row),row.description,row.sellerDescriptionEvidence]){
   for(const part of String(text||"").slice(0,6000).split(/[.!?;\n]+/).slice(0,100)){
-   const n=norm(part),g=grammarText(part);
+   const n=norm(part.replace(/(?:\bw\s*\/|\/\s*w)\s*(?=(?:the\s+)?(?:instruction\s+)?(?:manuals?|booklet|instructions)\b)/gi,"with ")),g=grammarText(part);
    if(uncertainty.test(n)||negativeContents.test(n)||/\b(?:or|complete your collection|complete the collection|complete a collection)\b/.test(n))continue;
    if(/\b(?:cib|complete|sealed)\b/.test(n))full=true;
-   if(/\b(?:boxed(?: copy)?|box|case)\s+(?:(?:with|and)\s+)?(?:the\s+)?(?:instruction\s+)?(?:manuals?|booklet|instructions)\b/.test(n))caseManual=true;
+   if(/\bboxed(?: copy)?\s+(?:(?:with|and)\s+)?(?:the\s+)?(?:instruction\s+)?(?:manuals?|booklet|instructions)\b/.test(n))boxedManual=true;
    for(const m of g.matchAll(componentList))if(new Set(m.slice(1,4).map(componentKind)).size===3)three=true;
   }
  }
- return {full,three,caseManual};
+ return {full,three,boxedManual};
 }
 export function refinePrivateCompleteness(row,c){
  if(c.missingGameDisc===true||c.itemType&&c.itemType!=="GAME")return c.completeness;
  // Keep all legacy explicit negative / partial states intact.
  if(c.completeness!=="complete"&&c.completeness!=="unknown")return c.completeness;
- const {full,three,caseManual}=positiveContents(row);
- if(c.completeness==="complete")return full||three||caseManual?"complete":"unknown";
- return three?"complete":"unknown";
+ const {full,three,boxedManual}=positiveContents(row);
+ if(three||boxedManual)return "complete";
+ return c.completeness==="complete"&&full?"complete":"unknown";
 }
-// Private preview only: recognize explicit edition claims that the legacy
-// classifier misses. Do not infer Original from absence of a budget label.
-export function refinePrivateEdition(row,c){
- if(c.edition!=="Original / not flagged"||c.itemType!=="GAME"||c.isBundle||c.isPromo||c.conflicts?.length)return c.edition;
+// Check individual sources before accepting CIB shorthand. A missing bonus
+// disc or a qualified statement is not proof a required game disc is absent.
+function contentsWarnings(row,c){
+ if(c.itemType!=="GAME"||c.missingGameDisc)return;
+ for(const text of [scopedSellerTitle(row),row.description,row.sellerDescriptionEvidence]){
+  for(const part of String(text||"").slice(0,6000).split(/[.!;\n]+/)){
+   const n=norm(part.replace(/\bw\s*\/\s*o\b/gi,"without"));
+   const manual=/\b(?:(?:no|without|missing) (?:the )?(?:instruction )?(?:manual|booklet|instructions)|(?:manual|booklet|instructions) (?:(?:is|are) )?(?:missing|absent|not included|not supplied))\b/.test(n);
+   const disc=/\b(?:(?:disc|disk)(?: ?\d+)? (?:is )?(?:missing|absent|not included|not supplied)|missing (?:the )?(?:first |second |third |fourth |game )?(?:disc|disk)(?: ?\d+)?)\b/.test(n);
+   const partial=/\b(?:disc|disk) ?\d+ only\b/.test(n);
+   if(!manual&&!disc&&!partial&&!/\b(?:manual|booklet|disc|disk) (?:may|might|could) be missing\b/.test(n))continue;
+   if(uncertainty.test(n.replace(/\bnot (?:included|supplied)\b/g,""))||part.includes("?")||/\b(?:demo|bonus|soundtrack|extras?|passport|nothing missing|not missing)\b/.test(n)){
+    c.conflicts=[...new Set([...c.conflicts,"Check which components are included."])];
+   }else if(disc||partial){
+    c.completeness="incomplete";
+    if(disc)c.missingGameDisc=true;
+   }else if(manual&&["complete","unknown"].includes(c.completeness)){
+    c.completeness="no_manual";
+   }
+  }
+ }
+}
+// Only explicit edition claims. "Standard Edition" and a year alone do not
+// distinguish the first release from a later reprint. Never combine fields
+// to form an edition phrase. Free text must describe this copy directly.
+const editionPatterns=[
+ ["Original",/\b(?:original (?:(?:uk|pal|european|europe) ){0,2}(?:release|edition|version)|(?:first|1st) (?:print|printing|pressing|edition))\b/],
+ ["Original / black label",/\bblack label\b/],
+ ["Platinum",/\bplatinum\b/],
+ ["Budget / reissue",/\b(?:reissue(?:d)?|re release(?:d)?|rerelease(?:d)?|reprint|greatest hits|essentials|value series|white label)\b/]
+];
+const editionFamily=value=>value.startsWith("Original")?"original":"reissue";
+const componentSuffix=/^\s+(?:case|box|manual|cover|artwork|disc|disk|insert|booklet)\b/;
+function editionEvidence(row,c){
  const identity=c.catalogueIdentity;
- if(identity?.status!=="UNIQUE"||typeof identity.title!=="string")return c.edition;
+ if(c.itemType!=="GAME"||c.isBundle||c.isPromo||c.conflicts?.length||identity?.status!=="UNIQUE")return null;
  const title=norm(row.title),name=norm(identity.title);
- if(!name)return c.edition;
+ if(!name)return null;
  const padded=" "+title+" ",needle=" "+name+" ",at=padded.indexOf(needle);
- if(at<0||padded.indexOf(needle,at+needle.length-1)>=0)return c.edition;
- // Only evidence after the literal canonical title; never a word in a title.
+ if(at<0||padded.indexOf(needle,at+needle.length-1)>=0)return null;
+ const claims=[];
+ let disputed=false;
+ function inspect(raw,source){
+  const n=norm(raw).replace(/\bfrom my (?:personal )?collection\b/g,"").replace(/\bwith (?:a )?bonus demo(?: disc)?\b/g,"").trim();
+  for(const [value,pattern] of editionPatterns){
+   const hit=n.match(pattern);
+   if(!hit)continue;
+   const prefix=n.slice(0,hit.index).trim(),suffix=n.slice(hit.index+hit[0].length);
+   const direct=source==="TITLE"||(!suffix&&(!prefix||/^(?:this (?:copy|game) is|this is|it is|edition)(?: (?:the|an?))?$/.test(prefix)));
+   if(!direct||componentSuffix.test(suffix)||uncertainty.test(n)||raw.includes("?")||
+      /\b(?:not|no|non|without|rather than|or|bootleg|fake|replica|repro|reproduction|counterfeit|replacement|custom|bundle|collection|job lot|demo|promo|promotional|resale|limited|collectors|collector|special|directors cut|director s cut)\b/.test(n)){
+    disputed=true;
+    continue;
+   }
+   claims.push({value,source});
+  }
+ }
+ // Avoid treating edition words in a catalogue title as seller evidence.
  const suffix=padded.slice(at+needle.length).trim();
- if(!suffix||uncertainty.test(title)||/\b(?:not|no|non|without|rather than|or|bootleg|fake|replica|repro|reproduction|counterfeit|replacement|custom|bundle|collection|job lot|demo|promo|promotional|resale|limited|collectors|collector|special|directors cut|director s cut)\b/.test(title))return c.edition;
- const original=/\b(?:original (?:(?:uk|pal|european|europe) ){0,2}(?:release|edition|version)|first (?:print|pressing))\b/.test(suffix);
- const reissue=/\b(?:reissue(?:d)?|re release(?:d)?|rerelease(?:d)?)\b/.test(suffix);
- if(original===reissue||/\b(?:reissue(?:d)?|re release(?:d)?|rerelease(?:d)?) (?:case|box|manual|cover|artwork|disc|disk)\b/.test(suffix))return c.edition;
- return original?"Original":"Budget / reissue";
+ if(!uncertainty.test(title)&&!/\b(?:not|no|non|without|possibly|fake|bootleg|repro)\b/.test(padded.slice(0,at))){
+  inspect(suffix+(String(row.title).includes("?")?"?":""),"TITLE");
+ }else disputed=true;
+ for(const [source,text] of [["SUMMARY",row.description],["DETAIL",row.sellerDescriptionEvidence]]){
+  for(const part of String(text||"").slice(0,6000).split(/[.!;\n]+/))inspect(part,source);
+ }
+ const editions=row.itemSpecifics?.edition;
+ if(Array.isArray(editions))for(const value of editions)inspect(value,"ITEM_SPECIFIC");
+ const families=new Set(claims.map(x=>editionFamily(x.value)));
+ const known=editionPatterns.some(([value])=>value===c.edition);
+ if(known)families.add(editionFamily(c.edition));
+ if(families.size>1||disputed&&(known||claims.length))return {conflict:true};
+ if(disputed||!claims.length||(!known&&c.edition!=="Original / not flagged"))return null;
+ // Prefer the source naming the specific recognised edition.
+ return claims.find(x=>x.value===c.edition)||claims[0];
 }
-export function applyPrivateCopyEvidence(row){
+export function refinePrivateEdition(row,c){
+ if(c.edition!=="Original / not flagged")return c.edition;
+ return editionEvidence(row,c)?.value||c.edition;
+}
+export function applyPrivateCopyEvidence(row,target,identityResolver){
  const copyEvidence=collectPrivateCopyEvidence(row),c={...row.classification};
  c.englishFriendly=copyEvidence.englishMaterials==="SUPPORTED"?true:copyEvidence.englishMaterials==="CONTRADICTED"?false:null;
+ if(!c.isBundle&&target&&hasPrivateGameSet(row,target,identityResolver))c.isBundle=true;
  const prior=c.completeness;
+ contentsWarnings(row,c);
  c.completeness=refinePrivateCompleteness(row,c);
- c.edition=refinePrivateEdition(row,c);
+ const evidence=editionEvidence(row,c);
+ if(evidence?.conflict){
+  c.edition="Unknown";
+  c.conflicts=[...new Set([...c.conflicts,"Edition claims are conflicting or unclear."])];
+ }else if(evidence){
+  c.edition=evidence.value;
+  copyEvidence.editionSource=evidence.source;
+ }
  if(c.completeness==="unknown")c.completenessConfidence="None";
  else if(prior==="unknown"&&c.completeness==="complete")c.completenessConfidence="Medium";
  return {...row,classification:c,copyEvidence};

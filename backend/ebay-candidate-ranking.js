@@ -55,7 +55,10 @@ export function describeEbayCandidate(target,row){
  }
  const edition=String(c.edition||"").toLowerCase();
  const editionKnown=KNOWN_EDITION.has(edition);
- if(editionKnown){evidence.push("Edition evidence: "+c.edition+".");rank+=10;}
+ if(editionKnown){
+  const source={TITLE:"listing title",SUMMARY:"summary",DETAIL:"seller description",ITEM_SPECIFIC:"item specifics"}[row.copyEvidence?.editionSource];
+  evidence.push("Edition evidence: "+c.edition+(source?" ("+source+")":"")+".");rank+=10;
+ }
  else if(target.editionPreference!=="any")cautions.push("Edition remains unclear.");
  const contentsKnown=KNOWN_CONTENTS.has(c.completeness);
  if(contentsKnown){
@@ -69,6 +72,7 @@ export function describeEbayCandidate(target,row){
  }
  if(row.releaseReference?.status==="PACKAGING_REFERENCE")evidence.push("Seller-supplied barcode identifies a reviewed reference variant; actual packaging and contents remain unverified.");
  if(row.releaseReference?.status==="DISC_REFERENCE_ONLY")evidence.push("Reviewed disc reference found; packaging is not established.");
+ if(row.releaseReference?.discrepancies.some(d=>d.attribute==="edition"))cautions.push("The packaging barcode points to a different edition from the seller’s claim.");
  if(c.majorDamage===true)cautions.push("Condition evidence indicates damage.");
  if(c.isBundle===true)cautions.push("Multiple games are indicated.");
  if(c.isPromo===true||c.itemType!=="GAME"||c.missingGameDisc===true)cautions.push("Listing may not contain the requested usable retail copy.");

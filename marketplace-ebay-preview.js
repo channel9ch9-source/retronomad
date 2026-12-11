@@ -140,7 +140,8 @@
    append(body,"h3","v2-title",row.title||"Untitled candidate");
    const marketLabels={UK_EXACT:"UK reference match",UK_SHARED_PAL:"Shared UK/PAL",UK_VISUAL_REQUIRED:"UK claimed; check packaging",PAL_EUROPE:"European PAL",PAL_SHARED:"Shared PAL",UK_COMPATIBLE_EU_ENGLISH:"European English release",NON_UK_EXACT:"Non-UK release"};
    const contentsLabels={complete:"Complete (claimed)",no_manual:"No manual",disc_only:"Disc only",incomplete:"Incomplete",unknown:"Contents unconfirmed"};
-   append(body,"p","v2-meta-line",[row.edition,contentsLabels[row.completeness]||row.completeness,marketLabels[row.market]||row.market,row.condition].filter(Boolean).join(" · "));
+   const edition=["Original / not flagged","Unknown"].includes(row.edition)?"Edition unconfirmed":row.edition;
+   append(body,"p","v2-meta-line",[edition,contentsLabels[row.completeness]||row.completeness,marketLabels[row.market]||row.market,row.condition].filter(Boolean).join(" · "));
    const evidenceBox=append(body,"details","gr-ebay-evidence");
    evidenceBox.open=row.detailLoaded===true;
    append(evidenceBox,"summary","","Matching evidence and checks");

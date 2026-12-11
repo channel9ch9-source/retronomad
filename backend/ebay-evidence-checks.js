@@ -1,3 +1,4 @@
+import {privateAliasRemainder} from "./catalogue-identity.js";
 // Additional checks for normalized eBay candidates. Keep seller text distinct
 // from platform, edition and physical-copy verification.
 import {classifierForDiagnostics} from "./search-engine.js";
@@ -22,29 +23,8 @@ function titleWithoutTarget(title,target){
  const words=normalize(target.game);
  return words?(" "+normalize(title)+" ").replace(" "+words+" "," ").trim():normalize(title);
 }
-// Private seller evidence may use a literal, independently resolved leading
-// catalogue alias. Do not hide product wording outside that name, ambiguous
-// aliases, guessed numeral substitutions or any seller description.
-function privateAliasRemainder(row,target,resolver){
- const identity=row.classification?.catalogueIdentity;
- if(!row.copyEvidence||!target.catalogueId||identity?.status!=="UNIQUE"||identity.id!==target.catalogueId)return null;
- const game=resolver?.resolveDiscoveryRecord?.(target);
- if(!game||game.id!==identity.id)return null;
- const title=String(row.title||"").normalize("NFC");
- const names=[game.title,...game.aliases].filter(x=>typeof x==="string"&&x).map(x=>x.normalize("NFC")).sort((a,b)=>b.length-a.length);
- for(const name of names){
-  if(title.slice(0,name.length).toLowerCase()!==name.toLowerCase())continue;
-  const rest=title.slice(name.length);
-  if(rest&&/^[\p{L}\p{M}\p{N}]/u.test(rest))continue;
-  const matched=resolver.resolveTitle(name,target.platform);
-  if(matched?.status!=="UNIQUE"||matched.id!==identity.id)continue;
-  if(resolver.resolveTarget({game:name,platform:target.platform})?.id!==identity.id)continue;
-  return rest;
- }
- return null;
-}
 function nonGameMerchandise(row,target,resolver){
- const rest=privateAliasRemainder(row,target,resolver);
+ const rest=row.copyEvidence?privateAliasRemainder(row,target,resolver):null;
  const text=rest===null?titleWithoutTarget(row.title,target):normalize(rest);
  const product=/\b(?:mug(?:s)?(?: cup)?|cup(?:s)?|t shirt|tee shirt|hoodie|poster|keyring|keychain|mouse mat|mousepad|sticker(?:s)?|fridge magnet|coaster(?:s)?)\b/;
  if(!product.test(text))return false;
