@@ -34,7 +34,7 @@ function summarize(rows){
  }
  return counts;
 }
-export async function expandedPrivateDiscovery(target,{identityResolver,client,reserve,limit=20}={}){
+export async function expandedPrivateDiscovery(target,{identityResolver,client,reserve,limit=20,releaseReferenceIndex}={}){
  const game=identityResolver?.resolveDiscoveryRecord?.(target);
  if(!game||!Number.isInteger(limit)||limit<1||limit>20)throw Error("invalid_discovery_target");
  const variants=planPrivateExpandedQueries(game,{identityResolver});
@@ -61,7 +61,7 @@ export async function expandedPrivateDiscovery(target,{identityResolver,client,r
  }
  stats.partial=stats.completed<stats.planned;
  if(!stats.completed)return {error:stats.stopReason==="BUDGET"?"search_budget_exhausted":"marketplace_temporarily_unavailable",status:stats.stopReason==="BUDGET"?429:503};
- const evaluate=()=>searchEbayCandidates(target,{identityResolver,limit,privateEvidence:true,client:{search:async()=>({rows:[...seen.values()],total:seen.size,hasMore:false})}});
+ const evaluate=()=>searchEbayCandidates(target,{identityResolver,limit,privateEvidence:true,releaseReferenceIndex,client:{search:async()=>({rows:[...seen.values()],total:seen.size,hasMore:false})}});
  const initial=await evaluate();
  const detailStats={attempted:0,retrieved:0,removedUnavailable:0,upgraded:0,stopReason:null};
  // Only inspect promising reviews, with a maximum of two additional
