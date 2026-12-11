@@ -125,8 +125,8 @@
      }
     }
    }else{
-    const button=append(controls,"button","v2-search-submit","Compare expanded search (up to 6 API calls)");button.type="button";
-    append(controls,"p","","Owner test: up to four title and console queries, then up to two detail checks for promising review candidates. Same preferences; duplicates removed.");
+    const button=append(controls,"button","v2-search-submit","Find more listings");button.type="button";
+    append(controls,"p","","Search for more copies using alternative game names and console names, and check additional listing details. Your filters stay the same.");
     button.addEventListener("click",()=>{if(current()&&!controller&&!detailController)run(target,$("searchStatus"),{expanded:true});});
    }
   }
@@ -239,7 +239,7 @@
   }catch(e){
    if(ctrl.signal.aborted)return;
    $("resultsHeading").textContent="eBay search unavailable";$("resultNote").textContent="No current listings can be shown.";
-   status.textContent=e.status===429?"Private preview search budget reached.":ownerEnabled?"Private search unavailable. Sign in again or check preview configuration.":"Search failed. Check the local preview server and try again.";
+   status.textContent=e.status===429?"Today's private testing limit has been reached. Try again when the allowance refreshes.":ownerEnabled?"Private search unavailable. Sign in again or check preview configuration.":"Search failed. Check the local preview server and try again.";
   }finally{if(controller===ctrl)controller=null;}
  }
  let initialized=false;
