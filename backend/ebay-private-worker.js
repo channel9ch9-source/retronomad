@@ -89,7 +89,7 @@ export async function handlePrivateEbaySearch(request,env,{loadSession,loadCatal
   // A separate low ceiling for owner-only trials. No quota bypass, and do not
   // create schema on request. Missing DB table causes reserve to fail closed.
   const budget=budgetFactory(env.DB,{interactiveLimit:30,monitorLimit:0});
-  const result=await handleEbaySearch(input,{enabled:true,identityResolver,client,reserve:()=>budget.reserve("interactive"),limit:20,allowExpanded:true,releaseReferenceIndex});
+  const result=await handleEbaySearch(input,{enabled:true,identityResolver,client,reserve:()=>budget.reserve("interactive"),limit:50,detailLimit:4,allowExpanded:true,releaseReferenceIndex});
   const headers=new Headers(result.headers);
   headers.set("cache-control","private, no-store");
   headers.set("x-frame-options","DENY");

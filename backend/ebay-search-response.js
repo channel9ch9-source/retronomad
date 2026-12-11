@@ -36,7 +36,7 @@ function publicCandidate(row,{detail=false}={}){
   ...(detail?{gallery:(row.images||[]).slice(0,12),description:row.description||""}:{})
  };
 }
-export async function handleEbaySearch(request,{enabled=false,identityResolver,client,reserve,limit=20,allowExpanded=false,releaseReferenceIndex}={}){
+export async function handleEbaySearch(request,{enabled=false,identityResolver,client,reserve,limit=20,detailLimit=2,allowExpanded=false,releaseReferenceIndex}={}){
  if(!enabled)return json({error:"marketplace_not_available"},503);
  const url=new URL(request.url);
  const detail=url.pathname===EBAY_DETAIL_PATH;
@@ -63,7 +63,7 @@ export async function handleEbaySearch(request,{enabled=false,identityResolver,c
  if(typeof reserve!=="function"||!client||(detail&&typeof client.getItem!=="function"))return json({error:"marketplace_not_available"},503);
  try{
   if(expanded){
-   const result=await expandedPrivateDiscovery(target,{identityResolver,client,reserve,limit,releaseReferenceIndex:privateIndex});
+   const result=await expandedPrivateDiscovery(target,{identityResolver,client,reserve,limit,detailLimit,releaseReferenceIndex:privateIndex});
    if(result.error)return json({error:result.error},result.status);
    return json({provider:"eBay",marketplace:"EBAY_GB",fetchedAt:new Date().toISOString(),nextOffset:null,discovery:result.discovery,candidates:result.rows.map(row=>publicCandidate(row))});
   }
