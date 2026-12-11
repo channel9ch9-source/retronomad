@@ -137,8 +137,8 @@ export function refinePrivateEdition(row,c){
  if(!suffix||uncertainty.test(title)||/\b(?:not|no|non|without|rather than|or|bootleg|fake|replica|repro|reproduction|counterfeit|replacement|custom|bundle|collection|job lot|demo|promo|promotional|resale|limited|collectors|collector|special|directors cut|director s cut)\b/.test(title))return c.edition;
  const original=/\b(?:original (?:(?:uk|pal|european|europe) ){0,2}(?:release|edition|version)|first (?:print|pressing))\b/.test(suffix);
  const reissue=/\b(?:reissue(?:d)?|re release(?:d)?|rerelease(?:d)?)\b/.test(suffix);
- if(original===reissue)return c.edition;
- return original?"Original / black label":"Budget / reissue";
+ if(original===reissue||/\b(?:reissue(?:d)?|re release(?:d)?|rerelease(?:d)?) (?:case|box|manual|cover|artwork|disc|disk)\b/.test(suffix))return c.edition;
+ return original?"Original":"Budget / reissue";
 }
 export function applyPrivateCopyEvidence(row){
  const copyEvidence=collectPrivateCopyEvidence(row),c={...row.classification};
