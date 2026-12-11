@@ -122,11 +122,30 @@ export function refinePrivateCompleteness(row,c){
  if(c.completeness==="complete")return full||three||caseManual?"complete":"unknown";
  return three?"complete":"unknown";
 }
+// Private preview only: recognize explicit edition claims that the legacy
+// classifier misses. Do not infer Original from absence of a budget label.
+export function refinePrivateEdition(row,c){
+ if(c.edition!=="Original / not flagged"||c.itemType!=="GAME"||c.isBundle||c.isPromo||c.conflicts?.length)return c.edition;
+ const identity=c.catalogueIdentity;
+ if(identity?.status!=="UNIQUE"||typeof identity.title!=="string")return c.edition;
+ const title=norm(row.title),name=norm(identity.title);
+ if(!name)return c.edition;
+ const padded=" "+title+" ",needle=" "+name+" ",at=padded.indexOf(needle);
+ if(at<0||padded.indexOf(needle,at+needle.length-1)>=0)return c.edition;
+ // Only evidence after the literal canonical title; never a word in a title.
+ const suffix=padded.slice(at+needle.length).trim();
+ if(!suffix||uncertainty.test(title)||/\b(?:not|no|non|without|rather than|or|bootleg|fake|replica|repro|reproduction|counterfeit|replacement|custom|bundle|collection|job lot|demo|promo|promotional|resale|limited|collectors|collector|special|directors cut|director s cut)\b/.test(title))return c.edition;
+ const original=/\b(?:original (?:(?:uk|pal|european|europe) ){0,2}(?:release|edition|version)|first (?:print|pressing))\b/.test(suffix);
+ const reissue=/\b(?:reissue(?:d)?|re release(?:d)?|rerelease(?:d)?)\b/.test(suffix);
+ if(original===reissue)return c.edition;
+ return original?"Original / black label":"Budget / reissue";
+}
 export function applyPrivateCopyEvidence(row){
  const copyEvidence=collectPrivateCopyEvidence(row),c={...row.classification};
  c.englishFriendly=copyEvidence.englishMaterials==="SUPPORTED"?true:copyEvidence.englishMaterials==="CONTRADICTED"?false:null;
  const prior=c.completeness;
  c.completeness=refinePrivateCompleteness(row,c);
+ c.edition=refinePrivateEdition(row,c);
  if(c.completeness==="unknown")c.completenessConfidence="None";
  else if(prior==="unknown"&&c.completeness==="complete")c.completenessConfidence="Medium";
  return {...row,classification:c,copyEvidence};
