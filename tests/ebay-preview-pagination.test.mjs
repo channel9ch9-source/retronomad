@@ -122,3 +122,20 @@ test("private preview initialization preserves a restored hunt ceiling, includin
   assert.equal(h.get("maxPrice").value,expected);
  }
 });
+
+test("query coverage is a collapsed owner-only snapshot with no new requests",async()=>{
+ for(const partial of [false,true]){
+  const onlyHere=partial?null:{likely:1,review:2,excluded:0};
+  const discovery={planned:2,completed:partial?1:2,partial,stopReason:partial?"BUDGET":null,firstQueryUnique:4,additionalUnique:0,duplicates:partial?0:1,
+   quality:{details:{attempted:0,retrieved:0,upgraded:0,removedUnavailable:0},after:{blockers:{}},queries:partial?[{returned:4,onlyHere}]:[{returned:4,onlyHere},{returned:1,onlyHere:{likely:0,review:0,excluded:0}}]}};
+  const h=harness([{candidates:[],discovery}],{owner:true});
+  await h.api.init();await h.api.run(target,h.get("searchStatus"),{expanded:true});
+  const panel=h.all(h.get("liveResults")).find(n=>n.tag==="details");
+  assert.ok(panel&&!panel.open);
+  const content=h.all(panel).map(n=>n.textContent).join(" ");
+  assert.match(content,/4 returned/);
+  if(partial){assert.match(content,/Overlap cannot be compared/);assert.doesNotMatch(content,/Only here/);}
+  else assert.match(content,/1 likely, 2 need review, 0 excluded/);
+  assert.equal(h.calls.length,2);
+ }
+});

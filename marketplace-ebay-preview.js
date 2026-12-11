@@ -126,6 +126,16 @@
      const q=d.quality,details=q.details;
      append(controls,"p","","Automatic detail checks: "+details.retrieved+"/"+details.attempted+" retrieved · "+details.upgraded+" upgraded to likely match · "+details.removedUnavailable+" unavailable removed.");
      if(details.stopReason)append(controls,"p","","Detail checking stopped: "+(details.stopReason==="BUDGET"?"private API budget reached.":"provider unavailable."));
+     if(Array.isArray(q.queries)&&q.queries.length){
+      const panel=append(controls,"details","gr-ebay-evidence");
+      append(panel,"summary","","What each search found");
+      append(panel,"p","",d.partial?"Some searches did not finish. Overlap cannot be compared.":"Each count covers one first page. The breakdown shows listings found on that page alone, after automatic checks and before any manual inspection.");
+      const list=append(panel,"ol","gr-ebay-evidence-list");
+      for(const {returned,onlyHere} of q.queries){
+       const extra=onlyHere?" · Only here — "+onlyHere.likely+" likely, "+onlyHere.review+" need review, "+onlyHere.excluded+" excluded":"";
+       append(list,"li","",returned+" returned"+extra);
+      }
+     }
      const labels={identity:"Game identity",platform:"Platform",region:"Region",edition:"Edition",completeness:"Contents",language:"English materials",price:"Delivered price",referenceCoverage:"Limited reference coverage",other:"Other checks"};
      const reasons=Object.entries(q.after.blockers).filter(([,n])=>n>0).sort((a,b)=>b[1]-a[1]);
      if(reasons.length){

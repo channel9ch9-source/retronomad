@@ -191,3 +191,40 @@ test("detail replacement rechecks only fresh snapshots and preserves complete ev
  const full=await searchEbayCandidates(target,{identityResolver,privateEvidence:true,client:{search:async()=>({rows:[...keyed.values()]})}});
  assert.deepEqual(actual.rows,full.rows);
 });
+
+test("private query comparison credits only exclusive results after automatic inspection",async()=>{
+ const row=(i,suffix)=>({source:"ebay",externalId:"v1|"+String(123456789010+i)+"|0",title:"Final Fantasy VII PS1 PAL UK "+suffix});
+ const shared=row(1,"Black label CIB"),first=row(2,"Black label CIB");
+ const upgraded=row(3,"Black label"),gone=row(4,"Black label");
+ const wrong=row(5,"Black label disc only"),review=row(6,"Black label");
+ const pages=[[shared,first,first],[shared,upgraded,gone],[wrong,shared,review],[]];
+ const resolver=createCatalogueIdentityResolver([{...game,aliases:["FF7"]}]);
+ const run=async(budget)=>{
+  let searches=0,checks=0,reserved=0;
+  const client={search:async()=>({rows:pages[searches++]}),getItem:async id=>{
+   checks++;
+   if(id===upgraded.externalId)return {...upgraded,title:upgraded.title+" CIB"};
+   if(id===gone.externalId)return null;
+   return review;
+  }};
+  const response=await handleEbaySearch(new Request(url+"&discovery=expanded"),{
+   enabled:true,allowExpanded:true,identityResolver:resolver,client,detailLimit:4,reserve:()=>++reserved<=budget
+  });
+  const {discovery}=await response.json();
+  assert.equal(searches+checks,Math.min(reserved,budget));
+  assert.ok(!JSON.stringify(discovery.quality.queries).includes("v1|"));
+  return discovery;
+ };
+ const full=await run(8);
+ assert.equal(full.quality.details.upgraded,1);
+ assert.equal(full.quality.details.removedUnavailable,1);
+ assert.deepEqual(full.quality.queries,[
+  {returned:2,onlyHere:{likely:1,review:0,excluded:0}},
+  {returned:3,onlyHere:{likely:1,review:0,excluded:0}},
+  {returned:3,onlyHere:{likely:0,review:1,excluded:1}},
+  {returned:0,onlyHere:{likely:0,review:0,excluded:0}}
+ ]);
+ const partial=await run(2);
+ assert.deepEqual(partial.quality.queries,[{returned:2,onlyHere:null},{returned:3,onlyHere:null}]);
+ assert.equal(partial.partial,true);
+});
