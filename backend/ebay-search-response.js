@@ -32,10 +32,11 @@ function publicCandidate(row,{detail=false}={}){
   edition:row.classification?.edition||"",completeness:row.classification?.completeness||"",market:row.classification?.marketBucket||"",
   ...(row.copyEvidence?{copyEvidence:row.copyEvidence}:{}),
   ...(row.regionEvidence?{regionEvidence:row.regionEvidence}:{}),
+  ...(row.releaseReference?{releaseReference:{status:row.releaseReference.status,basis:"REFERENCE_ONLY",copyVerified:false,identifierCount:row.releaseReference.identifierCount,unrecognizedCount:row.releaseReference.unrecognizedCount,invalidCount:row.releaseReference.invalidCount,discrepancies:row.releaseReference.discrepancies.map(d=>({attribute:d.attribute,code:d.code,basis:"REFERENCE_ONLY"}))}}:{}),
   ...(detail?{gallery:(row.images||[]).slice(0,12),description:row.description||""}:{})
  };
 }
-export async function handleEbaySearch(request,{enabled=false,identityResolver,client,reserve,limit=20,allowExpanded=false}={}){
+export async function handleEbaySearch(request,{enabled=false,identityResolver,client,reserve,limit=20,allowExpanded=false,releaseReferenceIndex}={}){
  if(!enabled)return json({error:"marketplace_not_available"},503);
  const url=new URL(request.url);
  const detail=url.pathname===EBAY_DETAIL_PATH;
@@ -55,12 +56,14 @@ export async function handleEbaySearch(request,{enabled=false,identityResolver,c
   if(url.searchParams.getAll("itemId").length!==1||!/^v1\|\d{9,15}\|\d{1,18}$/.test(itemId||""))return json({error:"invalid_item_id"},400);
   url.searchParams.delete("itemId");
  }
+ // The optional index is server-injected only for the private path.
+ const privateIndex=allowExpanded?releaseReferenceIndex:undefined;
  const target=parseEbaySearchTarget(url);
  if(!target||!identityResolver?.resolveTarget(target))return json({error:"invalid_target"},400);
  if(typeof reserve!=="function"||!client||(detail&&typeof client.getItem!=="function"))return json({error:"marketplace_not_available"},503);
  try{
   if(expanded){
-   const result=await expandedPrivateDiscovery(target,{identityResolver,client,reserve,limit});
+   const result=await expandedPrivateDiscovery(target,{identityResolver,client,reserve,limit,releaseReferenceIndex:privateIndex});
    if(result.error)return json({error:result.error},result.status);
    return json({provider:"eBay",marketplace:"EBAY_GB",fetchedAt:new Date().toISOString(),nextOffset:null,discovery:result.discovery,candidates:result.rows.map(row=>publicCandidate(row))});
   }
@@ -68,10 +71,10 @@ export async function handleEbaySearch(request,{enabled=false,identityResolver,c
   if(detail){
    const row=await client.getItem(itemId,target);
    if(!row||row.externalId!==itemId)return json({error:"listing_unavailable"},404);
-   const result=await searchEbayCandidates(target,{client:{search:async()=>({total:1,rows:[row]})},identityResolver,limit:1,privateEvidence:allowExpanded});
+   const result=await searchEbayCandidates(target,{client:{search:async()=>({total:1,rows:[row]})},identityResolver,limit:1,privateEvidence:allowExpanded,releaseReferenceIndex:privateIndex});
    return json({provider:"eBay",marketplace:"EBAY_GB",fetchedAt:new Date().toISOString(),candidate:publicCandidate(result.rows[0],{detail:true})});
   }
-  const result=await searchEbayCandidates(target,{client,identityResolver,limit,offset,privateEvidence:allowExpanded});
+  const result=await searchEbayCandidates(target,{client,identityResolver,limit,offset,privateEvidence:allowExpanded,releaseReferenceIndex:privateIndex});
   return json({provider:"eBay",marketplace:"EBAY_GB",fetchedAt:new Date().toISOString(),nextOffset:result.hasMore&&offset+limit<5*limit?offset+limit:null,candidates:result.rows.map(row=>publicCandidate(row))});
  }catch(error){
   if(detail&&[404,410].includes(error?.status))return json({error:"listing_unavailable"},404);
