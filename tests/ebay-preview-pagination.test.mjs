@@ -16,7 +16,7 @@ function harness(responses,{owner=false,requested=true,denied=false}={}){
  const doc={getElementById:get,createElement:t=>new Node(t),addEventListener(){}};
  const calls=[],requests=[];let time=1000;
  const window={APP_CONFIG:owner?{accountSyncEnabled:true}:{ebayPreviewEnabled:true,ebayPreviewFixture:true},location:owner?new URL("https://grailraven.com/search"+(requested?"?privatePreview=1":"")):new URL("http://127.0.0.1:8789/search"),addEventListener(){}};
- const context={window,document:doc,URL,URLSearchParams,AbortController,AbortSignal,Date:class extends Date{static now(){return time;}},setTimeout:()=>1,clearTimeout(){},fetch:async (url,init)=>{calls.push(url);requests.push({url,init});if(url.endsWith("/capability"))return new Response(null,{status:denied?404:204});assert.ok(responses.length);return Response.json(responses.shift());}};
+ const context={window,document:doc,URL,URLSearchParams,AbortController,AbortSignal,Date:class extends Date{static now(){return time;}},setTimeout:()=>1,clearTimeout(){},fetch:async (url,init)=>{calls.push(url);requests.push({url,init});if(url.endsWith("/capability"))return new Response(null,{status:denied?404:204});assert.ok(responses.length);const response=responses.shift();return response instanceof Response?response:Response.json(response);}};
  vm.runInNewContext(source,context);
  function all(n){return [n,...n.children.flatMap(all)];}
  const button=text=>all(get("liveResults")).find(n=>n.tag==="button"&&n.textContent===text);
@@ -75,4 +75,18 @@ test("hosted preview is opt-in and only sends POST after server capability confi
  for(const {url,init} of h.requests){assert.equal(init.method,"POST");assert.equal(init.credentials,"same-origin");assert.equal(init.cache,"no-store");assert.ok(!url.includes("?"));}
  assert.equal(JSON.parse(h.requests[2].init.body).offset,"20");
  assert.equal(JSON.parse(h.requests[3].init.body).itemId,entry.itemId);
+});
+
+test("failed expansion preserves unexpired prior results and explains private quota exhaustion",async()=>{
+ const entry=row("v1|123456789001|0","Existing copy","LIKELY_MATCH",10);
+ const h=harness([{candidates:[entry],nextOffset:50},Response.json({error:"search_budget_exhausted"},{status:429})],{owner:true});
+ await h.api.init();await h.api.run(target,h.get("searchStatus"));
+ assert.ok(h.button("Find more listings"));
+ await h.api.run(target,h.get("searchStatus"),{expanded:true});
+ assert.deepEqual(h.titles(),["Existing copy"]);
+ assert.match(h.get("searchStatus").textContent,/previous results are still available/);
+ h.advance(300001);
+ await h.button("Check more eBay listings").events.click();
+ assert.equal(h.get("resultsHeading").textContent,"Results expired");
+ assert.equal(h.calls.length,3);
 });
