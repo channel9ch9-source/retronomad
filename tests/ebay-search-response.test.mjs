@@ -144,3 +144,23 @@ test("server-injected reference index is advisory and isolated to private baseli
  const unavailable=await (await handleEbaySearch(request(),{...options,releaseReferenceIndex:undefined})).json();
  assert.equal(unavailable.candidates[0].releaseReference,undefined);
 });
+
+test("owner coverage can inspect 50 rows per query with four reserved detail checks, deduplication and no result truncation",async()=>{
+ const rows=Array.from({length:50},(_,i)=>({source:"ebay",externalId:"v1|"+String(123456789100+i)+"|0",title:"Final Fantasy VII PS1 PAL black label CIB"}));
+ const additional=Array.from({length:50},(_,i)=>({...rows[i],externalId:"v1|"+String(123456789200+i)+"|0"}));
+ let reserved=0,searches=0;const checked=[];
+ const req=new Request(url.replace("englishRequired=false","englishRequired=true")+"&discovery=expanded");
+ const options={enabled:true,allowExpanded:true,limit:50,detailLimit:4,identityResolver,reserve:()=>{reserved++;return true;},client:{
+  search:async(t,o)=>{assert.equal(o.limit,50);searches++;return {rows:searches===1?rows:additional,hasMore:true};},
+  getItem:async(id)=>{checked.push(id);return {...[...rows,...additional].find(r=>r.externalId===id),sellerDescriptionEvidence:"English packaging and manual included."};}
+ }};
+ const response=await handleEbaySearch(req,options);
+ assert.equal(response.status,200);
+ const data=await response.json();
+ assert.equal(data.candidates.length,100);
+ assert.equal(data.discovery.firstQueryUnique,50);
+ assert.equal(data.discovery.additionalUnique,50);
+ assert.equal(checked.length,4);assert.equal(new Set(checked).size,4);
+ assert.equal(reserved,searches+4);assert.ok(reserved<=8);
+ assert.equal(data.discovery.quality.details.upgraded,4);
+});
