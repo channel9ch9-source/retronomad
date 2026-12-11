@@ -34,6 +34,22 @@ function summarize(rows){
  }
  return counts;
 }
+// Count listings exclusive to a single completed page, regardless of query
+// order. No listing IDs or search text in the breakdown. An incomplete run
+// cannot tell us whether another planned query would have found a copy.
+function queryCoverage(pages,rows,partial){
+ const counts=pages.map(ids=>({returned:ids.size,onlyHere:partial?null:{likely:0,review:0,excluded:0}}));
+ if(partial)return counts;
+ for(const row of rows){
+  const first=pages.findIndex(ids=>ids.has(row.externalId));
+  if(first<0||pages.some((ids,i)=>i!==first&&ids.has(row.externalId)))continue;
+  const tally=counts[first].onlyHere;
+  if(row.presentation.tier==="LIKELY_MATCH")tally.likely++;
+  else if(row.presentation.tier==="NEEDS_REVIEW")tally.review++;
+  else if(row.presentation.tier==="EXCLUDED")tally.excluded++;
+ }
+ return counts;
+}
 export async function expandedPrivateDiscovery(target,{identityResolver,client,reserve,limit=20,detailLimit=2,releaseReferenceIndex}={}){
  const game=identityResolver?.resolveDiscoveryRecord?.(target);
  if(!game||!Number.isInteger(limit)||limit<1||limit>50||!Number.isInteger(detailLimit)||detailLimit<0||detailLimit>4)throw Error("invalid_discovery_target");
@@ -43,6 +59,7 @@ export async function expandedPrivateDiscovery(target,{identityResolver,client,r
  // Baseline is the exact existing provider query; other queries come only
  // from the validated catalogue record. Preserve original result order.
  const seen=new Map(),stats={planned:variants.length,attempted:0,completed:0,firstQueryUnique:0,additionalUnique:0,duplicates:0,pagesWithMore:0,partial:false,stopReason:null};
+ const pages=[];
  for(const variant of variants){
   let allowed=false;try{allowed=await reserve()===true;}catch{}
   if(!allowed){stats.stopReason="BUDGET";break;}
@@ -52,6 +69,7 @@ export async function expandedPrivateDiscovery(target,{identityResolver,client,r
    if(!Array.isArray(page?.rows)||page.rows.length>limit||page.rows.some(row=>!validId(row?.externalId)))throw Error("invalid_provider_page");
   }catch{stats.stopReason="PROVIDER";break;}
   stats.completed++;
+  pages.push(new Set(page.rows.map(row=>row.externalId)));
   if(page.hasMore===true)stats.pagesWithMore++;
   for(const row of page.rows){
    // Do not combine claims or cherry-pick the most favourable duplicate.
@@ -98,5 +116,6 @@ export async function expandedPrivateDiscovery(target,{identityResolver,client,r
  const rows=detailStats.retrieved||detailStats.removedUnavailable?evaluator.rank([...seen.values()]):initial;
  const initialReview=new Set(initial.filter(row=>row.presentation.tier==="NEEDS_REVIEW").map(row=>row.externalId));
  detailStats.upgraded=rows.filter(row=>row.presentation.tier==="LIKELY_MATCH"&&initialReview.has(row.externalId)).length;
- return {rows,discovery:{...stats,quality:{before:summarize(initial),after:summarize(rows),details:detailStats}}};
+ const queries=queryCoverage(pages,rows,stats.partial);
+ return {rows,discovery:{...stats,quality:{before:summarize(initial),after:summarize(rows),details:detailStats,queries}}};
 }

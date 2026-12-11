@@ -1,6 +1,6 @@
 # Current owner-approved priorities — 8 December 2026
 
-**11 December 2026** — See the [latest handoff](CURRENT_HANDOFF_2026-12-06.md). Prioritise collector search coverage and trustworthy copy evidence, then a consolidated owner-only retest after approval. Assess provider capacity, notification delivery and desktop/mobile usability before public testing. Use only permitted images for photo work.
+**11 December 2026** — See the [latest handoff](CURRENT_HANDOFF_2026-12-06.md). Prioritise collector search coverage and trustworthy copy evidence, then a consolidated owner-only retest after approval. Use the [per-query comparison](PSXPAL_PRIVATE_PILOT_QA.md) to identify which requests add useful copies. Assess provider capacity, notification delivery and desktop/mobile usability before public testing. Use only permitted images for photo work.
 
 **Functionality and marketplace API readiness first; branding and appearance second; controlled public testing last.** GrailRaven remains the working name. Do not purchase a domain, rename, or start cosmetic redesign ahead of the functional/API readiness review. No public launch or new spending without explicit owner approval.
 

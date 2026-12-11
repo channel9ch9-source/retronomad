@@ -29,3 +29,17 @@ No pagination, repeated searches, additional English-only runs or retries in thi
 5. Compare the number of usable, distinct copies and the effort to identify them. Check that explanations agree with evidence and record misleading likely results separately. More rows alone do not show higher recall. This bounded first-page sample cannot measure all available inventory.
 
 Before any wider testing, separately establish provider rights and capacity, actual notification delivery with consent, and desktop/mobile usability. The unconfirmed notification trial is outside this owner-search budget.
+
+## Which searches add coverage?
+
+Open **What each search found** after expansion. The list order follows the planner. The built catalogue and planner on 11 December produced the following queries.
+
+| Game | 1 | 2 | 3 | 4 |
+| --- | --- | --- | --- | --- |
+| Final Fantasy VII | Final Fantasy VII PS1 | Final Fantasy 7 PS1 | FF7 PS1 | Final Fantasy VII PlayStation |
+| Silent Hill 2 | Silent Hill 2 PS2 | Silent Hill II PS2 | 寂静岭2 PS2 | Silent Hill 2 PlayStation 2 |
+| Shenmue | Shenmue Dreamcast | Project Berkley Dreamcast | Shenmue Sega Dreamcast | Shenmue Isshou Yokosuka Dreamcast |
+
+For each slot record the number returned and the three **Only here** counts. Returned means distinct normalised IDs on that page, including listings that other queries also retrieved. Only here means found by that query and none of the other completed searches, split into likely, review and excluded after automatic inspection. Unavailable listings removed by that inspection do not count in those three totals. Repeated IDs do not gain extra credit. Later manual checks do not rewrite this snapshot. Partial search runs withhold the comparison. The original standard search is a separate observation.
+
+These counts help identify calls that add possible copies. They cannot measure all available stock or show what would have been returned on later pages. If the same slot repeatedly adds no useful copies, investigate a bounded alternative in its place. Do not discard catalogue aliases based on a single page, or weaken the matcher to make a query look productive.
