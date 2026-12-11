@@ -34,9 +34,9 @@ function summarize(rows){
  }
  return counts;
 }
-export async function expandedPrivateDiscovery(target,{identityResolver,client,reserve,limit=20,releaseReferenceIndex}={}){
+export async function expandedPrivateDiscovery(target,{identityResolver,client,reserve,limit=20,detailLimit=2,releaseReferenceIndex}={}){
  const game=identityResolver?.resolveDiscoveryRecord?.(target);
- if(!game||!Number.isInteger(limit)||limit<1||limit>20)throw Error("invalid_discovery_target");
+ if(!game||!Number.isInteger(limit)||limit<1||limit>50||!Number.isInteger(detailLimit)||detailLimit<0||detailLimit>4)throw Error("invalid_discovery_target");
  const variants=planPrivateExpandedQueries(game,{identityResolver});
  if(!variants.length)return {error:"no_safe_query",status:400};
  // Baseline is the exact existing provider query; other queries come only
@@ -64,11 +64,12 @@ export async function expandedPrivateDiscovery(target,{identityResolver,client,r
  const evaluate=()=>searchEbayCandidates(target,{identityResolver,limit,privateEvidence:true,releaseReferenceIndex,client:{search:async()=>({rows:[...seen.values()],total:seen.size,hasMore:false})}});
  const initial=await evaluate();
  const detailStats={attempted:0,retrieved:0,removedUnavailable:0,upgraded:0,stopReason:null};
- // Only inspect promising reviews, with a maximum of two additional
+ // Only inspect promising reviews, with a maximum of four additional
  // reservations. No repeated lookup per ID, no change to matching rules.
  if(!stats.partial&&typeof client.getItem==="function"){
-  const eligible=initial.rows.filter(row=>row.presentation.tier==="NEEDS_REVIEW"&&!row.classification?.conflicts?.length&&row.presentation.evidence.includes("Listing title names the requested game.")&&row.presentation.evidence.includes("Listing explicitly names the requested platform.")&&[...blockers(row)].some(key=>["region","edition","completeness","language"].includes(key)));
-  for(const row of eligible.slice(0,2)){
+  const resolvable=new Set(["region","edition","completeness","language"]);
+  const eligible=initial.rows.filter(row=>row.presentation.tier==="NEEDS_REVIEW"&&!row.classification?.conflicts?.length&&row.presentation.evidence.includes("Listing title names the requested game.")&&row.presentation.evidence.includes("Listing explicitly names the requested platform.")&&blockers(row).size>0&&[...blockers(row)].every(key=>resolvable.has(key))).sort((a,b)=>blockers(a).size-blockers(b).size||b.presentation.rank-a.presentation.rank);
+  for(const row of eligible.slice(0,detailLimit)){
    let allowed=false;try{allowed=await reserve()===true;}catch{}
    if(!allowed){detailStats.stopReason="BUDGET";break;}
    detailStats.attempted++;
