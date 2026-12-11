@@ -1,6 +1,8 @@
 # RetroNomad Decisions
 
-Last updated: 23 September 2026
+**11 December 2026 — Evidence scope**. Keep reference facts, seller statements and observations of a particular copy separate. Conflicting editions need review. The [local photo reader](OFFLINE_COPY_EVIDENCE.md) is limited to explicitly permitted material. Further documentary reference proposals stay outside the deployed pilot until separately approved. See the [handoff](CURRENT_HANDOFF_2026-12-06.md).
+
+Historical notes from September 2026
 
 This file records durable product, architecture and evidence decisions for RetroNomad so future work does not depend on reconstructing old ChatGPT conversations.
 

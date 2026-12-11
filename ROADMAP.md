@@ -1,5 +1,7 @@
 # Current owner-approved priorities — 8 December 2026
 
+**11 December 2026** — See the [latest handoff](CURRENT_HANDOFF_2026-12-06.md). Prioritise collector search coverage and trustworthy copy evidence, then a consolidated owner-only retest after approval. Assess provider capacity, notification delivery and desktop/mobile usability before public testing. Use only permitted images for photo work.
+
 **Functionality and marketplace API readiness first; branding and appearance second; controlled public testing last.** GrailRaven remains the working name. Do not purchase a domain, rename, or start cosmetic redesign ahead of the functional/API readiness review. No public launch or new spending without explicit owner approval.
 
 1. Complete real automatic notification testing, delivered-price handling and evidence/matching reliability. Owner-only trial retains separate consent, expiry, one query per hourly tick and one email per account per rolling day. Proposed local owner monitoring cap 100 rather than five; shared/public limits unchanged.

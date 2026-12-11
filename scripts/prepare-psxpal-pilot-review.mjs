@@ -1,6 +1,8 @@
 // Explicit documentary review recommendations, not human sign-off or deployment.
 import {readFile,writeFile} from "node:fs/promises";
-const [input,output]=process.argv.slice(2);
+import {reviewedUKRows} from "./psxpal-uk-review.mjs";
+const [input,output,option,...extra]=process.argv.slice(2);
+if(extra.length||option!==undefined&&option!=="--reviewed-uk")throw Error("Unknown review option");
 if(!input||!output)throw Error("Provide pinned review packet and new output review JSON");
 const packet=JSON.parse(await readFile(input,"utf8"));
 const scope="PACKAGING_GTIN_AND_RELEASE_DESCRIPTORS_ONLY";
@@ -19,6 +21,15 @@ for(const rec of recommendations){
  selected.push({sourceRecord:row.sourceRecord,catalogueId:row.catalogueId,sourceUrl:row.sourceUrl,digest:row.digest,decision:"APPROVE_REFERENCE_FACTS",scope,reviewedBy:reviewer,reviewedAt:"2026-12-11",evidenceNote:rec.evidenceNote});
 }
 if(!selected.length)throw Error("No exact eligible pilot records");
+if(option==="--reviewed-uk"){
+ if(selected.length!==2||selected[0].sourceRecord!==292||selected[1].sourceRecord!==329)throw Error("Pilot baseline changed");
+ for(const row of reviewedUKRows(packet)){
+  selected.push({...row,decision:"APPROVE_REFERENCE_FACTS",scope,reviewedBy:"Codex (AI-assisted comparison of pinned CSV to legacy records)",reviewedAt:"2026-12-11"});
+ }
+ for(const sourceRecord of [141,1324,2044,2045,2046]){
+  held.push({sourceRecord,reason:"LEGACY_EDITION_DISAGREEMENT"});
+ }
+}
 const draft={status:"PROPOSED_PILOT_NOT_ACTIVATED",manifestHash:packet.manifestHash,rights:{decision:"APPROVED_FOR_REFERENCE_FACTS",sourceVersion:packet.source.version,sourceSha256:packet.source.sha256,licence:packet.source.licence,scope,reviewedBy:reviewer,reviewedAt:"2026-12-11",provenanceNotes:"Publisher explicitly licenses dataset facts CC BY 4.0 for commercial reuse; credit required, photos excluded. Publisher upstream provenance not independently guaranteed. Limited documentary pilot only."},rows:selected,held:[...held,{title:"Tekken 3",gtin:"0711719742920",reason:"CONFLICTING_EXTERNAL_CATALOGUE_METADATA"}]};
 await writeFile(output,JSON.stringify(draft,null,2)+"\n",{flag:"wx"});
 console.log(JSON.stringify({status:draft.status,selected:selected.length,held:draft.held},null,2));
