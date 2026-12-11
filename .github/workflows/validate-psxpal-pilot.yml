@@ -51,6 +51,12 @@ jobs:
       - name: Check server-only module matches freshly regenerated proposal
         run: |
           node --input-type=module -e 'import assert from "node:assert/strict"; import {readFileSync} from "node:fs"; import {PSXPAL_PILOT_DOCUMENT} from "./backend/psxpal-pilot-document.js"; assert.deepEqual(PSXPAL_PILOT_DOCUMENT,JSON.parse(readFileSync(process.env.RUNNER_TEMP+"/pilot-proposal/proposed-physical-release-references.json","utf8"))); console.log("Pilot document exactly matches regenerated reviewed proposal.");'
+      - name: Confirm pilot data is not served as public static assets
+        run: |
+          node scripts/build-cloudflare.mjs
+          test ! -e dist/public/backend
+          test ! -e dist/public/psxpal-pilot-document.js
+          test ! -e dist/public/catalogue/physical-release-references.json
       - uses: actions/upload-artifact@v4
         with:
           name: psxpal-pilot-proposal-NOT-DEPLOYED
