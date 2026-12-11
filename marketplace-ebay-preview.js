@@ -223,7 +223,9 @@
  }
  async function run(target,status,{expanded=false}={}){
   if(!enabled())return;
-  stop();hideExamples();$("resultsHeading").textContent="Searching eBay UK…";
+  const previous=expanded&&current()&&targetParams(active.target).toString()===targetParams(target).toString()?active:null;
+  if(previous){if(controller||detailController)return;}else stop();
+  hideExamples();$("resultsHeading").textContent="Searching eBay UK…";
   status.textContent="Checking "+(fixture()?"synthetic preview":"live eBay UK")+" candidates…";
   const ctrl=new AbortController();controller=ctrl;
   const params=targetParams(target);
@@ -233,11 +235,15 @@
    const data=await response.json().catch(()=>({}));
    if(ctrl.signal.aborted)return;
    if(!response.ok)throw Object.assign(new Error("unavailable"),{status:response.status});
+   clearTimeout(expiry);
    active={data,target,expiresAt:Date.now()+300000};render();
    status.textContent=fixture()?"Synthetic fixture preview.":data.discovery?.partial?"Expanded search returned partial results.":data.discovery?"Expanded eBay UK search completed.":"Live eBay UK search completed.";
    expiry=setTimeout(expire,300000);
   }catch(e){
    if(ctrl.signal.aborted)return;
+   if(previous&&active===previous&&current()){
+    render();status.textContent=e.status===429?"Private testing limit reached. Your previous results are still available.":"Could not find more listings. Your previous results are still available.";return;
+   }
    $("resultsHeading").textContent="eBay search unavailable";$("resultNote").textContent="No current listings can be shown.";
    status.textContent=e.status===429?"Today's private testing limit has been reached. Try again when the allowance refreshes.":ownerEnabled?"Private search unavailable. Sign in again or check preview configuration.":"Search failed. Check the local preview server and try again.";
   }finally{if(controller===ctrl)controller=null;}
