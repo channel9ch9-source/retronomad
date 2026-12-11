@@ -2,6 +2,9 @@ name: Validate proposed PSX PAL pilot references
 on:
   pull_request:
     paths:
+      - 'backend/psxpal-pilot-document.js'
+      - 'backend/ebay-private-worker.js'
+      - 'tests/private-psxpal-pilot.test.mjs'
       - 'scripts/prepare-psxpal-pilot-review.mjs'
       - 'scripts/verify-psxpal-pilot-reference.mjs'
       - 'scripts/prepare-psxpal-reviewed-import.mjs'
@@ -33,7 +36,7 @@ jobs:
         with:
           node-version: 22
       - name: Validate reconciliation and fail-closed safeguards
-        run: node --test tests/psxpal-edition-review.test.mjs tests/psxpal-reference-approval.test.mjs
+        run: node --test tests/psxpal-edition-review.test.mjs tests/psxpal-reference-approval.test.mjs tests/private-psxpal-pilot.test.mjs
       - name: Retrieve exact source commit
         run: |
           curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --max-time 60 --max-filesize 2000000 'https://raw.githubusercontent.com/psxpaldb/psxpal-dataset/14b30b73b12a67e69ab8b9f3195f244f98984e15/psxpal_variants.csv' -o "$RUNNER_TEMP/psxpal.csv"
@@ -45,6 +48,9 @@ jobs:
           node scripts/prepare-psxpal-pilot-review.mjs "$RUNNER_TEMP/review-packet/review-packet.json" "$RUNNER_TEMP/pilot-review.json"
           node scripts/prepare-psxpal-reviewed-import.mjs prepare "$RUNNER_TEMP/psxpal.csv" "$RUNNER_TEMP/pilot-proposal" "$RUNNER_TEMP/pilot-review.json"
           node scripts/verify-psxpal-pilot-reference.mjs "$RUNNER_TEMP/pilot-proposal/proposed-physical-release-references.json"
+      - name: Check server-only module matches freshly regenerated proposal
+        run: |
+          node --input-type=module -e 'import assert from "node:assert/strict"; import {readFileSync} from "node:fs"; import {PSXPAL_PILOT_DOCUMENT} from "./backend/psxpal-pilot-document.js"; assert.deepEqual(PSXPAL_PILOT_DOCUMENT,JSON.parse(readFileSync(process.env.RUNNER_TEMP+"/pilot-proposal/proposed-physical-release-references.json","utf8"))); console.log("Pilot document exactly matches regenerated reviewed proposal.");'
       - uses: actions/upload-artifact@v4
         with:
           name: psxpal-pilot-proposal-NOT-DEPLOYED
