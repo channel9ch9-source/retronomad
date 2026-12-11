@@ -121,3 +121,26 @@ test("expanded search retrieves at most two promising detail rows and measures u
  assert.equal(data.candidates.find(x=>x.itemId===b.externalId).tier,"EXCLUDED");
  assert.ok(!JSON.stringify(data).includes("sellerDescriptionEvidence"));
 });
+
+test("server-injected reference index is advisory and isolated to private baseline, expanded and detail modes",async()=>{
+ const {createReleaseReferenceIndex}=await import("../backend/release-reference-index.js");
+ const source={id:"test-source",kind:"AUTHORIZED_DATABASE",rights:"APPROVED_FOR_REFERENCE_FACTS",citation:"Synthetic fixture only",reviewedBy:"Fixture",reviewedAt:"2026-12-11"};
+ const barcode="0000000000017";
+ const index=createReleaseReferenceIndex({schemaVersion:1,sources:[source],variants:[{id:"test-variant",catalogueId:game.id,title:game.title,platform:game.platform,edition:"Original",market:"PAL",identifiers:[{kind:"GTIN",scope:"PACKAGING",value:barcode,sourceIds:[source.id]}],attributes:{}}]},{resolveGame:t=>identityResolver.resolveTarget(t)});
+ const listing={source:"ebay",externalId:"v1|123456789012|0",title:"Final Fantasy VII PS1 PAL UK black label CIB",itemSpecifics:{ean:[barcode]}};
+ const options={enabled:true,allowExpanded:true,identityResolver,releaseReferenceIndex:index,reserve:()=>true,client:{search:async()=>({rows:[listing]}),getItem:async()=>listing}};
+ for(const address of [url,url+"&discovery=expanded","https://preview.invalid"+EBAY_DETAIL_PATH+"?"+params+"&itemId="+encodeURIComponent(listing.externalId)]){
+  const response=await handleEbaySearch(new Request(address),options);
+  assert.equal(response.status,200);
+  const data=await response.json(),candidate=data.candidate||data.candidates[0];
+  assert.equal(candidate.releaseReference.status,"PACKAGING_REFERENCE");
+  assert.equal(candidate.releaseReference.copyVerified,false);
+  assert.equal(candidate.releaseReference.basis,"REFERENCE_ONLY");
+  assert.ok(!JSON.stringify(candidate.releaseReference).includes(barcode));
+  assert.equal(candidate.releaseReference.attributes,undefined);
+ }
+ const legacy=await (await handleEbaySearch(request(),{...options,allowExpanded:false})).json();
+ assert.equal(legacy.candidates[0].releaseReference,undefined);
+ const unavailable=await (await handleEbaySearch(request(),{...options,releaseReferenceIndex:undefined})).json();
+ assert.equal(unavailable.candidates[0].releaseReference,undefined);
+});
