@@ -19,7 +19,7 @@ test("pilot is off by default and resolves only the two actual source records",(
   assert.equal(result.status,"PACKAGING_REFERENCE");
   assert.deepEqual(result.attributes,{});
  }
- assert.throws(()=>loadPrivatePilotReference({PSXPAL_PRIVATE_PILOT_ENABLED:"true"},createCatalogueIdentityResolver([])),/invalid_release_reference_identity/);
+ assert.throws(()=>loadPrivatePilotReference({PSXPAL_PRIVATE_PILOT_ENABLED:"true"},createCatalogueIdentityResolver([{id:"ps1:other-fixture",title:"Other Fixture Game",platform:"PS1",coverage:"BASE_ONLY",aliases:[]}])),/invalid_release_reference_identity/);
 });
 test("owner-only worker pilot provides advisory barcode status without promotion or extra outbound requests",async()=>{
  let calls=0,reservations=0,loads=0;
