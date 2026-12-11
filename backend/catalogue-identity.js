@@ -58,7 +58,7 @@ export function createCatalogueIdentityResolver(index){
   }
   return ids.size===1?byId.get([...ids][0]):null;
  }
- function resolveTitle(title,platform){
+ function resolveTitle(title,platform,{privateEvidence=false}={}){
   const tokens=norm(titleOnly(title)).split(" ").filter(Boolean),hits=[];
   for(let start=0;start<tokens.length;start++){
    for(const candidate of maps.get(platform+"|"+tokens[start])||[]){
@@ -80,7 +80,14 @@ export function createCatalogueIdentityResolver(index){
     hits.push({...candidate,start:0,end});
    }
   }
-  const maximal=hits.filter(a=>!hits.some(b=>b.start<=a.start&&b.end>=a.end&&(b.end-b.start)>(a.end-a.start)));
+  let maximal=hits.filter(a=>!hits.some(b=>b.start<=a.start&&b.end>=a.end&&(b.end-b.start)>(a.end-a.start)));
+  // Black is also a PS2 game. Ignore only a trailing edition phrase after
+  // an independent title. Preserve explicit joins and longer game names.
+  if(privateEvidence&&platform==="PS2"&&/\bblack[ -]+label\b/i.test(title)&&
+     !/(?:[+&/,]|\b(?:and|with|plus)\b)\s*black\b/i.test(title)){
+   maximal=maximal.filter(hit=>!(hit.label==="black"&&tokens[hit.end]==="label"&&
+    maximal.some(other=>other.end<=hit.start&&other.id!==hit.id)));
+  }
   const ids=[...new Set(maximal.map(x=>x.id))];
   if(ids.length!==1)return {status:ids.length?"AMBIGUOUS":"NONE"};
   const hit=maximal.find(x=>x.id===ids[0]);
@@ -88,4 +95,26 @@ export function createCatalogueIdentityResolver(index){
  }
  function resolveDiscoveryRecord(target){const record=resolveTarget(target);if(!record)return null;const g=discoveryRecords.get(record.id);return {...g,aliases:[...g.aliases]};}
  return {resolveTarget,resolveTitle,resolveDiscoveryRecord,size:byId.size};
+}
+
+// Private seller evidence may use a literal, independently resolved leading
+// catalogue alias. Do not hide product wording outside that name, ambiguous
+// aliases, guessed numeral substitutions or any seller description.
+export function privateAliasRemainder(row,target,resolver){
+ const identity=row.classification?.catalogueIdentity;
+ if(!target.catalogueId||identity?.status!=="UNIQUE"||identity.id!==target.catalogueId)return null;
+ const game=resolver?.resolveDiscoveryRecord?.(target);
+ if(!game||game.id!==identity.id)return null;
+ const title=String(row.title||"").normalize("NFC");
+ const names=[game.title,...game.aliases].filter(x=>typeof x==="string"&&x).map(x=>x.normalize("NFC")).sort((a,b)=>b.length-a.length);
+ for(const name of names){
+  if(title.slice(0,name.length).toLowerCase()!==name.toLowerCase())continue;
+  const rest=title.slice(name.length);
+  if(rest&&/^[\p{L}\p{M}\p{N}]/u.test(rest))continue;
+  const matched=resolver.resolveTitle(name,target.platform);
+  if(matched?.status!=="UNIQUE"||matched.id!==identity.id)continue;
+  if(resolver.resolveTarget({game:name,platform:target.platform})?.id!==identity.id)continue;
+  return rest;
+ }
+ return null;
 }

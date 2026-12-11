@@ -31,7 +31,7 @@ function privateAttributeTitle(listing,target,identity,resolver){
  return undefined;
 }
 export function classifyCandidate(target, listing, {identityResolver,privateEvidence=false} = {}) {
-  const identity=identityResolver?.resolveTitle(listing.title,target?.platform);
+  const identity=identityResolver?.resolveTitle(listing.title,target?.platform,{privateEvidence});
   const attributeTitle=privateEvidence?privateAttributeTitle(listing,target,identity,identityResolver):undefined;
   const classified = PALScout.classifyMarketplaceListing(listing, {
     platform: target?.platform || "",

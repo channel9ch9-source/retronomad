@@ -38,6 +38,18 @@ export function comparePrivateReleaseReference(target,row,index){
  if(invalidCount||unknown)return empty("INCOMPLETE_REFERENCE_EVIDENCE",count,unknown,invalidCount);
  if(!["PACKAGING_REFERENCE","DISC_REFERENCE_ONLY"].includes(combined.status))return empty(combined.status,count);
  const result={...empty(combined.status,count),attributes:combined.attributes};
+ // A packaging GTIN can disprove agreement, never fill an unknown edition.
+ const family=value=>{
+  switch(String(value||"").toLowerCase()){
+   case "original":case "original / black label":return "original";
+   case "platinum":case "reprint":case "budget / reissue":return "reissue";
+   default:return null;
+  }
+ };
+ const expectedEdition=family(combined.packagingEdition),claimedEdition=family(row.classification?.edition);
+ if(combined.status==="PACKAGING_REFERENCE"&&expectedEdition&&claimedEdition&&expectedEdition!==claimedEdition){
+  result.discrepancies.push({attribute:"edition",code:"SELLER_EDITION_DIFFERS_FROM_REFERENCE",basis:"REFERENCE_ONLY"});
+ }
  for(const key of ["packaging","manual","gameLanguage"]){
   const expected=combined.attributes[key],seller=row.copyEvidence?.attributes?.[key]?.state;
   if(!expected||!Array.isArray(expected.value))continue;

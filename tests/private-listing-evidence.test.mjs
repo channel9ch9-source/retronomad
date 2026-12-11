@@ -1,0 +1,113 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {createCatalogueIdentityResolver} from "../backend/catalogue-identity.js";
+import {searchEbayCandidates} from "../backend/ebay-browse-provider.js";
+import {loadPrivatePilotReference} from "../backend/ebay-private-worker.js";
+import {PSXPAL_PILOT_DOCUMENT} from "../backend/psxpal-pilot-document.js";
+
+const games=[
+ ["Final Fantasy VII","PS1"],["Silent Hill 2","PS2"],["Silent Hill 3","PS2"],["Black","PS2"],
+ ["Shenmue","Dreamcast"],["Moonlit Circuit","Dreamcast"],["Neon Rally","Dreamcast"],
+ ["Moonlit Circuit Collection","Dreamcast"],["Neon Rally 2","Dreamcast"],["Neon Rally 3","Dreamcast"],
+ ["Arcade Action","PS2"],["Who Am I?","PS1"]
+].map(([title,platform],i)=>({title,platform,id:i?"fixture:"+i:"ps1:final-fantasy-vii",coverage:"BASE_ONLY"}));
+games[10].aliases=["Arcade Action: 30 Games"];
+const identityResolver=createCatalogueIdentityResolver(games);
+const releaseReferenceIndex=loadPrivatePilotReference({PSXPAL_PRIVATE_PILOT_ENABLED:"true"},identityResolver);
+async function evaluate(index,claims,overrides={},privateEvidence=true){
+ const {title:game,platform,id:catalogueId}=games[index];
+ const target={game,platform,catalogueId,releasePreference:"pal-compatible",editionPreference:"budget-ok",completeness:"cib",
+  condition:"any",englishRequired:false,excludeBundles:true,excludePromo:true,...overrides};
+ const rows=claims.map((claim,i)=>({source:"ebay",i,...(typeof claim==="string"?{title:game+" "+platform+" "+claim}:claim)}));
+ const result=await searchEbayCandidates(target,{identityResolver,privateEvidence,releaseReferenceIndex,client:{search:async()=>({rows})}});
+ assert.ok(result.rows.every(r=>r.match.state!=="MATCH"));
+ return result.rows.sort((a,b)=>a.i-b.i);
+}
+function expectTier(rows,tier){
+ for(const r of rows)assert.equal(r.presentation.tier,tier,JSON.stringify([r.title,r.sellerDescriptionEvidence,r.itemSpecifics,r.presentation.cautions]));
+}
+test("owner search retains affirmative boxed shorthand and explicit components, without manufacturing CIB",async()=>{
+ const positive=["boxed w/ manual","boxed /w manual","boxed / W instruction manual","boxed with booklet","all discs, case and manual"];
+ expectTier(await evaluate(0,positive.map(s=>"PAL Black Label "+s)),"LIKELY_MATCH");
+ const negative=["boxed w/o manual","boxed w/ manual not included","manual included","case and manual only","case and booklet","boxed /w replacement manual","disc, manual and case sold separately"];
+ for(const row of await evaluate(0,negative.map(s=>"PAL Black Label "+s)))assert.notEqual(row.presentation.tier,"LIKELY_MATCH",row.title);
+});
+test("negative detail beats title CIB even across a sentence boundary",async()=>{
+ const title="Final Fantasy VII PS1 PAL black label CIB";
+ const withDetails=values=>values.map(sellerDescriptionEvidence=>({title,sellerDescriptionEvidence}));
+ expectTier(await evaluate(0,withDetails(["No instruction manual.","Missing the manual.","Instruction booklet is missing.","Without the manual.","Manual is not included.","Boxed w/o manual.","Disc 1 only."])),"EXCLUDED");
+ const missing=withDetails(["Disc 2 is missing.","Disc 2 not included.","Missing the second disc.","The game disc is missing."]);
+ expectTier(await evaluate(0,missing,{completeness:"any"}),"EXCLUDED");
+ expectTier(await evaluate(0,withDetails(["No discs are missing.","All discs included."])), "LIKELY_MATCH");
+ expectTier(await evaluate(0,withDetails(["Bonus disc is missing.","Manual may be missing."])),"NEEDS_REVIEW");
+});
+test("private edition evidence distinguishes explicit details and structured claims from standard or speculative wording",async()=>{
+ const title="Silent Hill 2 PS2 PAL CIB";
+ const fields=value=>({title,itemSpecifics:{edition:[value]}});
+ const description=sellerDescriptionEvidence=>({title,sellerDescriptionEvidence});
+ const rows=await evaluate(1,[fields("Original UK Release"),fields("Re-release"),description("This is a reissue."),description("Original UK release."),fields("First pressing")]);
+ expectTier(rows,"LIKELY_MATCH");
+ assert.deepEqual(rows.map(r=>r.classification.edition),["Original","Budget / reissue","Budget / reissue","Original","Original"]);
+ assert.ok(rows[0].presentation.evidence.some(x=>x.includes("item specifics")));
+ assert.ok(rows[2].presentation.evidence.some(x=>x.includes("description")));
+ expectTier(await evaluate(1,[fields("Standard Edition"),fields("Special two-disc set"),description("Possibly a reissue."),description("Reissue case available separately."),description("I also sell the original UK release."),description("Not a reissue."),description("Original release?"),description("Special two-disc set.")]),"NEEDS_REVIEW");
+ expectTier(await evaluate(1,[fields("Reissue")],{editionPreference:"original"}),"EXCLUDED");
+ expectTier(await evaluate(1,[fields("Original UK Release")],{},false),"NEEDS_REVIEW");
+});
+test("edition disputes and negated legacy labels never qualify as affirmative evidence",async()=>{
+ const title="Final Fantasy VII PS1 PAL black label CIB";
+ const rows=await evaluate(0,[{title,itemSpecifics:{edition:["Reissue"]}},{title,sellerDescriptionEvidence:"This is the Platinum edition."},{title,description:"Not black label."},{title:"Final Fantasy VII PS1 PAL CIB",itemSpecifics:{edition:["Original release","Reissue"]}}]);
+ expectTier(rows,"NEEDS_REVIEW");
+ for(const r of rows)assert.ok(r.presentation.cautions.some(s=>/edition/i.test(s)));
+ expectTier(await evaluate(0,[{title,itemSpecifics:{edition:["Reissue"]}}],{editionPreference:"any"}),"NEEDS_REVIEW");
+});
+test("a unique packaging reference can contradict an edition, never supply a missing edition",async()=>{
+ const itemSpecifics={ean:[PSXPAL_PILOT_DOCUMENT.variants[0].identifiers[0].value]};
+ const rows=await evaluate(0,["black label","","Platinum"].map(e=>({title:"Final Fantasy VII PS1 PAL CIB "+e,itemSpecifics})));
+ expectTier(rows.slice(0,2),"NEEDS_REVIEW");
+ assert.equal(rows[0].releaseReference.discrepancies[0].attribute,"edition");
+ expectTier([rows[2]],"LIKELY_MATCH");
+});
+test("region evidence retains explicit codes without deriving UK identity from a seller or postage",async()=>{
+ const code=value=>({title:"Shenmue Dreamcast CIB original release",itemSpecifics:{"region code":[value]}});
+ const rows=await evaluate(4,[code("PAL (UK)"),code("PAL (Europe, Australia)"),"PAL CIB black label free UK postage","PAL UK seller black label CIB"]);
+ expectTier(rows,"LIKELY_MATCH");
+ for(const r of rows.slice(1)){
+  assert.equal(r.regionEvidence.territory,"UNKNOWN");
+  assert.equal(r.copyEvidence.englishMaterials,"UNKNOWN");
+ }
+ expectTier(await evaluate(4,[code("PAL (UK)")],{releasePreference:"uk-only"}),"NEEDS_REVIEW");
+ expectTier(await evaluate(4,["UK seller black label CIB","UK postage black label CIB","PAL console compatible black label CIB","PAL compatible black label CIB",code("PAL?")]),"NEEDS_REVIEW");
+ expectTier(await evaluate(4,[code("NTSC-U/C (US/Canada)")]),"EXCLUDED");
+ expectTier(await evaluate(4,[{...code("NTSC-J"),description:"PAL version."}]),"NEEDS_REVIEW");
+});
+test("PS2 Black as a game stays distinct from black label edition wording",async()=>{
+ expectTier(await evaluate(1,["PAL black label CIB"]),"LIKELY_MATCH");
+ expectTier(await evaluate(3,["PAL CIB original release"]),"LIKELY_MATCH");
+ const row=(await evaluate(1,[{title:"Silent Hill 2 + Black PS2 PAL CIB"}]))[0];
+ assert.notEqual(row.presentation.tier,"LIKELY_MATCH");
+});
+test("single-game searches separate bundles from a multi-disc copy, bonus extras or an official collection",async()=>{
+ const multi=["PAL CIB original release set of 2 games","PAL CIB black label 3 game collection","PAL 2 games CIB black label",
+  {title:"Moonlit Circuit Dreamcast PAL CIB black label",sellerDescriptionEvidence:"Includes three games."},
+  {title:"Moonlit Circuit + Neon Rally Dreamcast PAL CIB"}];
+ const rows=await evaluate(5,multi);
+ expectTier(rows,"EXCLUDED");
+ assert.ok(rows.every(r=>r.classification.isBundle));
+ expectTier(await evaluate(5,multi,{excludeBundles:false}),"NEEDS_REVIEW");
+ expectTier(await evaluate(5,["PAL CIB black label 2 disc set","PAL CIB black label from my collection","PAL CIB original release with bonus demo disc","PAL CIB original release 2 game discs"]),"LIKELY_MATCH");
+ expectTier(await evaluate(7,["PAL CIB black label"]),"LIKELY_MATCH");
+ expectTier(await evaluate(1,["PAL CIB black label two-disc set"]),"LIKELY_MATCH");
+});
+test("abbreviated series sets require distinct catalogue games, not disc numbers or scores",async()=>{
+ const set=title=>({title:title+" Dreamcast PAL CIB black label"});
+ expectTier(await evaluate(8,[set("Neon Rally 2 + 3"),set("Neon Rally 2 & 3 collection"),set("Neon Rally 2/3 double pack")]),"EXCLUDED");
+ expectTier(await evaluate(8,[set("Neon Rally 2 & 3 discs"),set("Neon Rally 2 9/10"),set("Neon Rally 2 + 3 bonus discs")]),"LIKELY_MATCH");
+});
+test("counts and punctuation inside a title are not listing claims",async()=>{
+ const copy={title:"Arcade Action: 30 Games PS2 PAL CIB"};
+ expectTier(await evaluate(10,[copy],{editionPreference:"any"}),"LIKELY_MATCH");
+ expectTier(await evaluate(10,[{title:copy.title+" set of 3 games"}],{editionPreference:"any"}),"EXCLUDED");
+ expectTier(await evaluate(11,["PAL CIB"],{editionPreference:"any"}),"LIKELY_MATCH");
+ expectTier(await evaluate(11,["PAL? CIB"],{editionPreference:"any"}),"NEEDS_REVIEW");
+});
