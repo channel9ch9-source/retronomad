@@ -1,0 +1,43 @@
+name: Review pinned PSX PAL edition and title candidates
+on:
+  pull_request:
+    paths:
+      - 'scripts/review-psxpal-editions.mjs'
+      - 'scripts/psxpal-edition-review.mjs'
+      - 'scripts/psxpal-join-reconciliation.mjs'
+      - 'scripts/psxpal-source-audit-core.mjs'
+      - 'scripts/psxpal-staging-core.mjs'
+      - 'scripts/psxpal-identity-review.mjs'
+      - 'tests/psxpal-edition-review.test.mjs'
+      - '.github/workflows/review-psxpal-editions.yml'
+      - 'catalogue/base-catalogue.json'
+      - 'catalogue/search-aliases.json'
+      - 'shared/catalogue-core.js'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  reconciliation:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Validate reconciliation and fail-closed safeguards
+        run: node --test tests/psxpal-edition-review.test.mjs
+      - name: Retrieve exact source commit
+        run: |
+          curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --max-time 60 --max-filesize 2000000 'https://raw.githubusercontent.com/psxpaldb/psxpal-dataset/14b30b73b12a67e69ab8b9f3195f244f98984e15/psxpal_variants.csv' -o "$RUNNER_TEMP/psxpal.csv"
+          echo "6384ca7f55491417baee7869a916f6035b7000c463b28288f2312499d406ebbb  $RUNNER_TEMP/psxpal.csv" | sha256sum --check
+      - name: Reconcile real release candidates
+        run: node scripts/review-psxpal-editions.mjs "$RUNNER_TEMP/psxpal.csv" "$RUNNER_TEMP/edition-review"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: psxpal-edition-review-2026-12-NOT-APPROVED
+          path: ${{ runner.temp }}/edition-review/*.json
+          retention-days: 30
+          if-no-files-found: error

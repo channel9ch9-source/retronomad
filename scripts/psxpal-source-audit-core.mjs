@@ -41,11 +41,11 @@ const gtinKey=s=>s.padStart(14,"0");
 const countries=s=>s.split("|").map(x=>x.trim()).filter(Boolean);
 const add=(map,k,v)=>{if(!map.has(k))map.set(k,new Set());map.get(k).add(v);};
 const editionAllowed=new Set(["Original","Reprint","Platinum","Value Series Black Label"]);
-export function auditPsxPal(rows,index){
+export function auditPsxPal(rows,index,{nameKeyForReview=nameKey,editionTypes=editionAllowed}={}){
  const names=new Map(),games=new Map(),barcodes=new Map(),urls=new Map(),serials=new Map();
  for(const g of index.filter(g=>g.platform==="PS1")){
   games.set(g.id,g);
-  for(const name of [g.title,...(g.aliases||[])])if(nameKey(name))add(names,nameKey(name),g.id);
+  for(const name of [g.title,...(g.aliases||[])])if(nameKeyForReview(name))add(names,nameKeyForReview(name),g.id);
  }
  // Count barcode ambiguity globally, including unresolved rows and placeholders.
  for(const [i,r] of rows.entries()){
@@ -57,7 +57,7 @@ export function auditPsxPal(rows,index){
  const joined=new Set(),candidateGames=new Set(),candidates=[],quarantine=[];
  for(const [i,r] of rows.entries()){
   const reasons=[];
-  const a=names.get(nameKey(r.title))||new Set(),b=names.get(nameKey(r.alt_title))||new Set();
+  const a=names.get(nameKeyForReview(r.title))||new Set(),b=names.get(nameKeyForReview(r.alt_title))||new Set();
   const ids=new Set([...a,...b]);
   const identity=a.size===1&&b.size===1&&[...a][0]!==[...b][0]?"conflicting":a.size>1||b.size>1||ids.size>1?"ambiguous":ids.size===1?"unique":"unmatched";
   counts.identity[identity]++;
@@ -71,7 +71,7 @@ export function auditPsxPal(rows,index){
   if(!r.ean){counts.eanAbsent++;reasons.push("NO_RECORDED_GTIN");}
   else{counts.eanRecorded++;if(validGtin(r.ean)){counts.eanValid++;if(g)counts.uniqueIdentityWithValidGtin++;if(barcodes.get(gtinKey(r.ean)).size!==1)reasons.push("SHARED_GTIN");}else{counts.eanInvalid++;reasons.push("INVALID_GTIN");}}
   if(r.no_ean&&r.ean)reasons.push("GTIN_NEGATIVE_FLAG_CONFLICT");
-  if(!editionAllowed.has(r.release_type))reasons.push("RELEASE_TYPE_NOT_REVIEWED");
+  if(!editionTypes.has(r.release_type))reasons.push("RELEASE_TYPE_NOT_REVIEWED");
   if(!countries(r.countries).length)reasons.push("MARKET_UNKNOWN");
   if(!/^https:\/\/www\.psxpaldb\.com\/variants\/[a-z0-9-]+\/[a-z0-9_-]+\/$/i.test(r.url)||urls.get(r.url)?.size!==1)reasons.push("SOURCE_ROW_URL_UNCERTAIN");
   // Exact title or alias is a candidate join, not human-verified identity.
