@@ -1,6 +1,6 @@
 // Owner-initiated bounded search comparison. No cache, persistence or alerts.
 import {planPrivateExpandedQueries} from "./catalogue-query-planner.js";
-import {searchEbayCandidates} from "./ebay-browse-provider.js";
+import {createEbayRowEvaluator} from "./ebay-browse-provider.js";
 const validId=id=>typeof id==="string"&&/^v1\|\d{9,15}\|\d{1,18}$/.test(id);
 // Fixed categories from presentation checks; never count boilerplate as a blocker.
 const categoryReasons={
@@ -37,6 +37,7 @@ function summarize(rows){
 export async function expandedPrivateDiscovery(target,{identityResolver,client,reserve,limit=20,detailLimit=2,releaseReferenceIndex}={}){
  const game=identityResolver?.resolveDiscoveryRecord?.(target);
  if(!game||!Number.isInteger(limit)||limit<1||limit>50||!Number.isInteger(detailLimit)||detailLimit<0||detailLimit>4)throw Error("invalid_discovery_target");
+ const evaluator=createEbayRowEvaluator({...target,game:game.title,catalogueId:game.id},{identityResolver,privateEvidence:true,releaseReferenceIndex});
  const variants=planPrivateExpandedQueries(game,{identityResolver});
  if(!variants.length)return {error:"no_safe_query",status:400};
  // Baseline is the exact existing provider query; other queries come only
@@ -61,15 +62,25 @@ export async function expandedPrivateDiscovery(target,{identityResolver,client,r
  }
  stats.partial=stats.completed<stats.planned;
  if(!stats.completed)return {error:stats.stopReason==="BUDGET"?"search_budget_exhausted":"marketplace_temporarily_unavailable",status:stats.stopReason==="BUDGET"?429:503};
- const evaluate=()=>searchEbayCandidates(target,{identityResolver,limit,privateEvidence:true,releaseReferenceIndex,client:{search:async()=>({rows:[...seen.values()],total:seen.size,hasMore:false})}});
- const initial=await evaluate();
+ // Replace each raw snapshot in place, retaining first-seen provider order.
+ // Entries live only within this request. Only fresh details need a new pass.
+ for(const [id,row] of seen)seen.set(id,evaluator.evaluate(row));
+ const initial=evaluator.rank([...seen.values()]);
  const detailStats={attempted:0,retrieved:0,removedUnavailable:0,upgraded:0,stopReason:null};
  // Only inspect promising reviews, with a maximum of four additional
  // reservations. No repeated lookup per ID, no change to matching rules.
  if(!stats.partial&&typeof client.getItem==="function"){
   const resolvable=new Set(["region","edition","completeness","language"]);
-  const eligible=initial.rows.filter(row=>row.presentation.tier==="NEEDS_REVIEW"&&!row.classification?.conflicts?.length&&row.presentation.evidence.includes("Listing title names the requested game.")&&row.presentation.evidence.includes("Listing explicitly names the requested platform.")&&blockers(row).size>0&&[...blockers(row)].every(key=>resolvable.has(key))).sort((a,b)=>blockers(a).size-blockers(b).size||b.presentation.rank-a.presentation.rank);
-  for(const row of eligible.slice(0,detailLimit)){
+  const eligible=[];
+  for(const row of initial){
+   if(row.presentation.tier!=="NEEDS_REVIEW"||row.classification?.conflicts?.length)continue;
+   const evidence=row.presentation.evidence;
+   if(!evidence.includes("Listing title names the requested game.")||!evidence.includes("Listing explicitly names the requested platform."))continue;
+   const keys=blockers(row);
+   if(keys.size&&[...keys].every(key=>resolvable.has(key)))eligible.push({row,count:keys.size});
+  }
+  eligible.sort((a,b)=>a.count-b.count||b.row.presentation.rank-a.row.presentation.rank);
+  for(const {row} of eligible.slice(0,detailLimit)){
    let allowed=false;try{allowed=await reserve()===true;}catch{}
    if(!allowed){detailStats.stopReason="BUDGET";break;}
    detailStats.attempted++;
@@ -81,11 +92,11 @@ export async function expandedPrivateDiscovery(target,{identityResolver,client,r
    if(detail===null){seen.delete(row.externalId);detailStats.removedUnavailable++;continue;}
    if(detail?.source!=="ebay"||detail.externalId!==row.externalId){detailStats.stopReason="PROVIDER";break;}
    // Use a fresh snapshot, not a merge that could hide contradictions.
-   seen.set(row.externalId,detail);detailStats.retrieved++;
+   seen.set(row.externalId,evaluator.evaluate(detail));detailStats.retrieved++;
   }
  }
- const result=detailStats.retrieved||detailStats.removedUnavailable?await evaluate():initial;
- const initialReview=new Set(initial.rows.filter(row=>row.presentation.tier==="NEEDS_REVIEW").map(row=>row.externalId));
- detailStats.upgraded=result.rows.filter(row=>row.presentation.tier==="LIKELY_MATCH"&&initialReview.has(row.externalId)).length;
- return {rows:result.rows,discovery:{...stats,quality:{before:summarize(initial.rows),after:summarize(result.rows),details:detailStats}}};
+ const rows=detailStats.retrieved||detailStats.removedUnavailable?evaluator.rank([...seen.values()]):initial;
+ const initialReview=new Set(initial.filter(row=>row.presentation.tier==="NEEDS_REVIEW").map(row=>row.externalId));
+ detailStats.upgraded=rows.filter(row=>row.presentation.tier==="LIKELY_MATCH"&&initialReview.has(row.externalId)).length;
+ return {rows,discovery:{...stats,quality:{before:summarize(initial),after:summarize(rows),details:detailStats}}};
 }

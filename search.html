@@ -123,6 +123,11 @@
         <label class="v2-check"><input id="regionUs" type="checkbox"> NTSC-U (US marketplace)</label>
         <label class="v2-check"><input id="regionJp" type="checkbox" disabled> NTSC-J (Japan) <span class="v2-planned">Planned</span></label>
         <label class="v2-check"><input id="regionEu" type="checkbox"> Other Europe</label>
+        <select id="ukScope" class="v2-select" aria-label="UK release preference">
+          <option value="uk-preferred">Prefer UK releases</option>
+          <option value="uk-only">UK release only</option>
+          <option value="shared-pal">UK or shared UK PAL</option>
+        </select>
       </div>
       <div class="v2-filtergroup">
         <h3>Release</h3>
@@ -142,6 +147,7 @@
         <label class="v2-check"><input id="completeCib" type="checkbox" checked> CIB (complete in box)</label>
         <label class="v2-check"><input id="completeBoxDisc" type="checkbox"> Box + disc (manual optional)</label>
         <label class="v2-check"><input id="completeDisc" type="checkbox"> Loose disc or better</label>
+        <label class="v2-check"><input id="excludeBundles" type="checkbox" checked> Exclude multi-game bundles</label>
       </div>
       <div class="v2-filtergroup">
         <h3>Condition</h3>
@@ -259,7 +265,6 @@
       <select id="edition" class="gr-hidden"><option value="original">Original release only</option><option value="any">Any edition</option><option value="budget-ok">Original or budget/reissue</option></select>
       <select id="complete" class="gr-hidden"><option value="cib">Complete in box</option><option value="manual-optional">Case + game; manual optional</option><option value="loose-ok">Loose copy acceptable</option><option value="any">Any completeness</option></select>
       <input id="english" class="gr-hidden" type="checkbox" checked>
-      <input id="excludeBundles" class="gr-hidden" type="checkbox" checked>
       <input id="excludePromo" class="gr-hidden" type="checkbox" checked>
       <span id="sourceBadge" class="gr-hidden">NO LIVE SOURCE CONNECTED</span>
     </section>
@@ -393,7 +398,9 @@ function renderCatalogueSelection(game,resolution,row,providers=[]){
 function numberOrNull(v){const n=Number(String(v||"").replace(/[^0-9.]/g,""));return Number.isFinite(n)&&n>0?n:null;}
 function syncLegacyFields(){
   const uk=document.querySelector("#regionUk").checked,eu=document.querySelector("#regionEu").checked;
-  document.querySelector("#release").value=uk&&!eu?"uk-preferred":eu&&!uk?"europe-pal":"pal-compatible";
+  const scope=document.querySelector("#ukScope");
+  scope.disabled=!uk||eu||document.querySelector("#regionUs").checked;
+  document.querySelector("#release").value=uk&&!eu?scope.value:eu&&!uk?"europe-pal":"pal-compatible";
   const budget=document.querySelector("#releaseBudget").checked||document.querySelector("#releaseReissue").checked;
   const onlyOriginal=document.querySelector("#releaseOriginal").checked&&!budget&&!document.querySelector("#releaseLimited").checked;
   document.querySelector("#edition").value=onlyOriginal?"original":budget?"budget-ok":"any";
@@ -404,7 +411,8 @@ function syncLegacyFields(){
 function applyTargetToVisibleFilters(t={}){
  const release=String(t.releasePreference||"pal-compatible");
  const us=t.compatibility==="US_NTSC_U"||release==="us";
- const uk=release==="uk-preferred"||release==="uk-only";
+ const uk=["uk-preferred","uk-only","shared-pal"].includes(release);
+ document.querySelector("#ukScope").value=uk?release:"uk-preferred";
  const eu=release==="europe-pal";
  document.querySelector("#regionUs").checked=us;
  document.querySelector("#regionUk").checked=!us&&(uk||(!uk&&!eu));
@@ -422,7 +430,8 @@ function applyTargetToVisibleFilters(t={}){
  document.querySelector("#completeDisc").checked=complete==="loose-ok";
 
  document.querySelector("#condition").value=t.condition||"any";
- document.querySelector("#maxPrice").value=t.maxDeliveredGbp!=null?"£"+t.maxDeliveredGbp:"£100";
+ document.querySelector("#maxPrice").value=t.maxDeliveredGbp>0?"£"+t.maxDeliveredGbp:"";
+ document.querySelector("#excludeBundles").checked=t.excludeBundles!==false;
  document.querySelector("#english").checked=t.englishRequired===true;
  document.querySelector("#englishSwitch").classList.toggle("on",document.querySelector("#english").checked);
  syncLegacyFields();
@@ -685,7 +694,7 @@ function markResultsNeedRefresh(){
  document.querySelector("#saveBtn").disabled=true;
  window.currentTarget=null;
 }
-const filterIds=["regionUk","regionUs","regionJp","regionEu","releaseOriginal","releaseBudget","releaseReissue","releaseLimited","editionStandard","editionCollector","editionPromo","completeCib","completeBoxDisc","completeDisc","condition","maxPrice"];
+const filterIds=["ukScope","regionUk","regionUs","regionJp","regionEu","releaseOriginal","releaseBudget","releaseReissue","releaseLimited","editionStandard","editionCollector","editionPromo","completeCib","completeBoxDisc","completeDisc","excludeBundles","condition","maxPrice"];
 filterIds.forEach(id=>{const el=document.querySelector("#"+id);const changed=()=>{syncLegacyFields();resetSaveButtonLabel();markResultsNeedRefresh();};el?.addEventListener("change",changed);el?.addEventListener("input",changed);});
 document.querySelector("#englishToggle").addEventListener("click",()=>{
  const input=document.querySelector("#english"),sw=document.querySelector("#englishSwitch");
@@ -694,7 +703,9 @@ document.querySelector("#englishToggle").addEventListener("click",()=>{
 document.querySelector("#resetFilters").addEventListener("click",()=>{
  ["regionUs","regionJp","regionEu","releaseBudget","releaseReissue","releaseLimited","editionCollector","editionPromo","completeBoxDisc","completeDisc"].forEach(id=>document.querySelector("#"+id).checked=false);
  ["regionUk","releaseOriginal","editionStandard","completeCib"].forEach(id=>document.querySelector("#"+id).checked=true);
- document.querySelector("#condition").value="any";document.querySelector("#maxPrice").value="£100";
+ document.querySelector("#condition").value="any";document.querySelector("#maxPrice").value=window.GrailRavenEbayPreview?.enabled()?"":"£100";
+ document.querySelector("#excludeBundles").checked=true;
+ document.querySelector("#ukScope").value="uk-preferred";
  document.querySelector("#english").checked=true;document.querySelector("#englishSwitch").classList.add("on");
  syncLegacyFields();resetSaveButtonLabel();markResultsNeedRefresh();
 });
@@ -784,6 +795,8 @@ document.querySelector("#saveBtn").addEventListener("click",async()=>{
 })();
 syncLegacyFields();
 window.GrailRavenUSMarketplace?.init();
+// The region handlers above may also update a second checkbox.
+for(const id of ["regionUk","regionEu","regionUs"])document.getElementById(id).addEventListener("change",syncLegacyFields);
 const ebayPreviewReady=window.GrailRavenEbayPreview?.init();
 if(!new URLSearchParams(location.search).get("hunt")&&!new URLSearchParams(location.search).get("game")){
  const initial=catalogueIndex.find(g=>g.title==="Silent Hill"&&g.platform==="PS1")||null;

@@ -1,7 +1,8 @@
 // Private shared-check executor. No scheduler, writes, email delivery or
 // persistence of listing data. Do not use the incumbent monitor's listing queue.
 import {planEbayHuntChecks} from "./ebay-hunt-plan.js";
-import {searchEbayCandidates} from "./ebay-browse-provider.js";
+import {describeEbayCandidate} from "./ebay-candidate-ranking.js";
+import {createEbayRowEvaluator,searchEbayCandidates} from "./ebay-browse-provider.js";
 // Fixed categories only, never log listing text, identifiers or arbitrary reasons.
 // Counts represent candidate evaluations (the same listing can serve two hunts).
 const REVIEW_CATEGORIES={
@@ -15,14 +16,29 @@ const REVIEW_CATEGORIES={
  other:["Listing item type requires review.","Bundle status is not confirmed.","Major-damage status is not confirmed."]
 };
 const NON_BLOCKING_NOTES=new Set(["Physical copy and seller claims are not independently verified.","Delivered price is unconfirmed.","Catalogue title recognized; detailed physical-release reference coverage is limited."]);
-function countReviewReasons(row,counts){
+function countReviewReasons(presentation,counts){
  const keys=new Set();
- for(const caution of row.presentation.cautions||[]){
+ for(const caution of presentation.cautions||[]){
   if(NON_BLOCKING_NOTES.has(caution))continue;
   keys.add(Object.keys(REVIEW_CATEGORIES).find(key=>REVIEW_CATEGORIES[key].includes(caution))||"other");
  }
  if(!keys.size)keys.add("other");
  for(const key of keys)counts[key]++;
+}
+// Only veto an existing possible copy. Use the same snapshot after detail
+// selection, with no extra requests, new permissions or positive promotions.
+function finalHuntDecisions(target,rows,identityResolver){
+ const game=identityResolver.resolveTarget(target);
+ if(!game)throw Error("catalogue_target_unresolved");
+ const canonical={...target,game:game.title,catalogueId:game.id};
+ const baseline=createEbayRowEvaluator(canonical,{identityResolver});
+ const scoped=createEbayRowEvaluator(canonical,{identityResolver,privateEvidence:true});
+ return rows.map(snapshot=>{
+  const original=describeEbayCandidate(canonical,baseline.evaluate(snapshot).candidate);
+  if(original.tier!=="LIKELY_MATCH")return original;
+  const check=describeEbayCandidate(canonical,scoped.evaluate(snapshot).candidate);
+  return check.tier==="LIKELY_MATCH"?original:check;
+ });
 }
 export async function evaluateEbayHuntBatch(hunts,{enabled=false,identityResolver,client,reserve,now=new Date(),limit=20,maxGroups=25,maxHunts=250}={}){
  if(!enabled)return {status:"DISABLED",outcomes:[],requests:0};
@@ -107,14 +123,14 @@ export async function evaluateEbayHuntPlan(plan,{identityResolver,client,reserve
    }
    for(const hunt of group.hunts){
     if(!await eligible(hunt)){outcomes.push(withheld(hunt));continue;}
-    const evaluated=await searchEbayCandidates(hunt.target,{client:{search:async()=>checked},identityResolver,limit});
-    if(groupCoverage)for(const row of evaluated.rows){
-     if(row.presentation.tier==="LIKELY_MATCH")groupCoverage.likelyRows++;
-     else if(row.presentation.tier==="NEEDS_REVIEW"){groupCoverage.reviewRows++;countReviewReasons(row,groupCoverage.reviewReasons);}
-     else if(row.presentation.tier==="EXCLUDED")groupCoverage.excludedRows++;
+    const decisions=finalHuntDecisions(hunt.target,checked.rows,identityResolver);
+    if(groupCoverage)for(const decision of decisions){
+     if(decision.tier==="LIKELY_MATCH")groupCoverage.likelyRows++;
+     else if(decision.tier==="NEEDS_REVIEW"){groupCoverage.reviewRows++;countReviewReasons(decision,groupCoverage.reviewReasons);}
+     else if(decision.tier==="EXCLUDED")groupCoverage.excludedRows++;
     }
-    const likely=evaluated.rows.some(r=>r.presentation.tier==="LIKELY_MATCH");
-    const uncertain=evaluated.rows.some(r=>r.presentation.tier==="NEEDS_REVIEW");
+    const likely=decisions.some(r=>r.tier==="LIKELY_MATCH");
+    const uncertain=decisions.some(r=>r.tier==="NEEDS_REVIEW");
     // Existing alerts promise verified exact matches. Seller-supported
     // candidates must not trigger that promise, even in dry-run.
     outcomes.push({huntId:hunt.huntId,status:likely?"POSSIBLE_COPY":uncertain?"REVIEW_REQUIRED":"NO_CANDIDATE_IN_PAGE",notificationEligible:false});

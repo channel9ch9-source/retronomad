@@ -130,11 +130,11 @@ function contentsWarnings(row,c){
  for(const text of [scopedSellerTitle(row),row.description,row.sellerDescriptionEvidence]){
   for(const part of String(text||"").slice(0,6000).split(/[.!;\n]+/)){
    const n=norm(part.replace(/\bw\s*\/\s*o\b/gi,"without"));
-   const manual=/\b(?:(?:no|without|missing) (?:the )?(?:instruction )?(?:manual|booklet|instructions)|(?:manual|booklet|instructions) (?:(?:is|are) )?(?:missing|absent|not included|not supplied))\b/.test(n);
-   const disc=/\b(?:(?:disc|disk)(?: ?\d+)? (?:is )?(?:missing|absent|not included|not supplied)|missing (?:the )?(?:first |second |third |fourth |game )?(?:disc|disk)(?: ?\d+)?)\b/.test(n);
+   const manual=/\b(?:(?:no|without|missing) (?:the )?(?:instruction )?(?:manual|booklet|instructions)|(?:manual|booklet|instructions) (?:(?:is|are|was|were|has been|have been) )?(?:missing|absent|lost|not included|not supplied))\b/.test(n);
+   const disc=/\b(?:(?:disc|disk)(?: ?\d+)? (?:(?:is|was|has been) )?(?:missing|absent|lost|not included|not supplied)|missing (?:the )?(?:first |second |third |fourth |game )?(?:disc|disk)(?: ?\d+)?)\b/.test(n);
    const partial=/\b(?:disc|disk) ?\d+ only\b/.test(n);
    if(!manual&&!disc&&!partial&&!/\b(?:manual|booklet|disc|disk) (?:may|might|could) be missing\b/.test(n))continue;
-   if(uncertainty.test(n.replace(/\bnot (?:included|supplied)\b/g,""))||part.includes("?")||/\b(?:demo|bonus|soundtrack|extras?|passport|nothing missing|not missing)\b/.test(n)){
+   if(uncertainty.test(n.replace(/\bnot (?:included|supplied)\b/g,""))||part.includes("?")||/\b(?:demo|bonus|soundtrack|extras?|passport|nothing missing|not missing|found|replaced|recovered)\b/.test(n)){
     c.conflicts=[...new Set([...c.conflicts,"Check which components are included."])];
    }else if(disc||partial){
     c.completeness="incomplete";

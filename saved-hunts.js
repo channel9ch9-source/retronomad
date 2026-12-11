@@ -11,7 +11,7 @@
   if(globalThis.crypto&&typeof globalThis.crypto.randomUUID==="function")return "hunt_"+globalThis.crypto.randomUUID();
   return "hunt_"+Date.now().toString(36)+"_"+Math.random().toString(36).slice(2,10);
  }
- function numberOrNull(v){const n=Number(v);return Number.isFinite(n)&&n>=0?n:null;}
+ function numberOrNull(v){const n=Number(v);return Number.isFinite(n)&&n>0?n:null;}
  function normaliseTarget(t={}){
   return{
    catalogueId:String(t.catalogueId||"").trim(),

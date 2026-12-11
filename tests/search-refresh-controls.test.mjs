@@ -74,3 +74,36 @@ test("primary action is directly below the platform pills with responsive grid a
  assert.match(page,/\.v2-search-submit\{width:100%;[^}]*min-height:46px/);
  assert.match(page,/\.v2-search-submit:focus-visible\{outline:2px solid/);
 });
+
+test("saving and reopening a hunt keeps a blank price blank and restores bundle choices",async()=>{
+ const saved=await readFile(new URL("../saved-hunts.js",import.meta.url),"utf8");
+ const server=await readFile(new URL("../backend/alerts-worker.js",import.meta.url),"utf8");
+ const fields=new Map();
+ const document={querySelector(id){
+  if(!fields.has(id))fields.set(id,{classList:{toggle(){}}});
+  return fields.get(id);
+ }};
+ const window={};
+ const ctx=vm.createContext({window,document});
+ vm.runInContext(saved,ctx);
+ const sync=vm.runInContext("("+server.slice(server.indexOf("function normaliseTarget("),server.indexOf("function validateIncomingHunt("))+")",ctx);
+ const restore=vm.runInContext(page.slice(page.indexOf("function syncLegacyFields("),page.indexOf("function resetSaveButtonLabel("))+"\napplyTargetToVisibleFilters",ctx);
+ for(const [price,expected] of [[null,null],[undefined,null],["",null],[0,null],["0",null],[44.5,44.5],[100,100]]){
+  const target={game:"Fictional circuit",platform:"PS1",maxDeliveredGbp:price,excludeBundles:false,completeness:"loose-ok"};
+  const local=window.RetroNomadSavedHunts.normaliseTarget(target);
+  assert.equal(local.maxDeliveredGbp,expected);
+  assert.equal(sync(target).maxDeliveredGbp,expected);
+  restore(sync(local));
+  assert.equal(fields.get("#maxPrice").value,expected===null?"":"£"+expected);
+  assert.equal(fields.get("#complete").value,"loose-ok");
+  assert.equal(fields.get("#excludeBundles").checked,false);
+ }
+ for(const releasePreference of ["uk-only","shared-pal","uk-preferred","pal-compatible","europe-pal"]){
+  restore({releasePreference});
+  assert.equal(fields.get("#release").value,releasePreference);
+  assert.equal(fields.get("#ukScope").disabled,["pal-compatible","europe-pal"].includes(releasePreference));
+ }
+ restore({});
+ assert.equal(fields.get("#excludeBundles").checked,true);
+ assert.equal((page.match(/id="excludeBundles"/g)||[]).length,1);
+});

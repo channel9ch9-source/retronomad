@@ -1,13 +1,31 @@
-# Private PSX PAL pilot — activation and bounded live QA
+# Owner-only search and reference checks
 
-Status: implementation only; default OFF. No live deployment or marketplace calls in development. Two exact references from validated PR #63 artifact 16475976106: Final Fantasy VII German and Spanish Platinum (rows 292 and 329). Crash Bandicoot 2 and Tekken 3 withheld. Source: PSX PAL Database (2026), v2026.12, CC BY 4.0, AI-assisted documentary source review; no human physical inspection or owner approval. Source and review limitations in PSXPAL_PILOT_SOURCE_REVIEW_2026-12-11.md. CI must confirm the server module equals a fresh regenerated proposal.
+## Status on 11 December 2026
 
-## Owner-only activation (after validation and owner decision)
+The last verified deployment was #64, with the pilot reported enabled by the owner. No current flag value has been independently confirmed. The Worker module contains two PSX PAL Database v2026.12 packaging references, rows 292 and 329, for German and Spanish Platinum Final Fantasy VII. The [separate documentary proposal](PSXPAL_PILOT_SOURCE_REVIEW_2026-12-11.md) adds 15 UK-labelled rows offline. Do not activate those as part of this QA. The earlier owner trial found no conclusive live example of either pilot code.
 
-Existing private eBay search controls and authenticated owner must already be configured. Set Worker variable PSXPAL_PRIVATE_PILOT_ENABLED to exact string true only when approving this limited trial. Unset or false disables reference injection. This is a separate flag from EBAY_PRIVATE_SEARCH_ENABLED; do not change the latter or enable monitoring/email. Deploy the validated revision via the existing Cloudflare process; do not publish reference data as static assets. If the catalogue no longer contains the reviewed game, enabled pilot fails closed before provider calls. Roll back by removing the flag or setting false.
+## Before any live request
 
-## Live QA (not performed)
+Obtain owner approval for the production deployment, configuration and bounded owner test. Use the validated main revision and the existing owner-only search profile. Keep public marketplace access, scheduling and email off. Do not change limits. Check the actual deployed revision, owner session and server variables first. The search profile controls `EBAY_PRIVATE_SEARCH_ENABLED` and does not explicitly set `PSXPAL_PRIVATE_PILOT_ENABLED`. Do not assume the latter survives a deployment. Only the exact string `true` enables the two-row pilot. If unavailable, report that comparison as untested. Flag changes and rollback need separate permission unless already authorised.
 
-Use owner preview at /search?privatePreview=1 while signed into the owner account. Keep existing interactive budget 30/day; no scheduling or additional credentials. Start with Final Fantasy VII PS1, PAL-compatible, budget reissues allowed, English requirement off to inspect listings. Run one standard search, one expanded comparison (up to six reserved calls), and inspect at most two listings. Confirm that matching scoped EANs show advisory reference status, unknown EANs/missing identifiers show no match/no identifier, and no result is described as verified. Enable English packaging requirement and check a listing with missing language evidence remains review-only. Use a second title as a negative-control search if needed; no need to find a live conflicting listing. No guarantee live listings contain either pilot barcode. Record aggregate outcome counts and visible UI behavior only, no seller details or persistent marketplace payload. If no pilot EAN present, record inconclusive coverage rather than fabricate a success. Roll back flag if misclassification, regression or unusual provider errors.
+The interactive ceiling is 30 reservations across 25 hourly buckets covering a rolling 24 hours. The earlier Shenmue expansion ran out of capacity. Confirm a clean allowance before starting. Each outbound Browse search or detail attempt needs its own reservation, even when the provider fails. The following is a maximum plan, not a reason to use every slot.
 
-The two rows identify source-described PAL Platinum packaging references. The UI intentionally shows match status, not a claim that seller's edition, market, language, authenticity, condition or completeness is verified. Links provide attribution and license. This limited pilot does not alter the matching policy to use barcode as affirmative evidence for seller claims, or run OCR against live photos.
+| Owner action per game | Maximum reservations | Three games |
+| --- | ---: | ---: |
+| One standard search | 1 | 3 |
+| Find more listings, first page per query | 4 | 12 |
+| Automatic details in that expansion | 4 | 12 |
+| Optional manual inspection after all three comparisons | 1 | 3 |
+| Total | 10 | 30 |
+
+No pagination, repeated searches, additional English-only runs or retries in this pass. Defer any manual inspections unless remaining capacity is known. A prior reservation reduces available capacity. Stop on missing authorisation, quota exhaustion, unexpected provider errors or suspected misleading results. Never bypass the cap. No additional credentials, storage, public testing, marketplace OCR, notification trial or delivery tests.
+
+## Record aggregates only
+
+1. At `/search?privatePreview=1` as the authenticated owner, use Final Fantasy VII on PS1, Silent Hill 2 on PS2 and Shenmue on Dreamcast. Keep UK PAL and Other Europe selected together, original and budget/reissues allowed, standard, complete in box, any usable condition, English off, exclude bundles and promos, and no delivered-price ceiling.
+2. For each game, record standard unique, likely, review and excluded counts. Expand once. Record completed/planned queries, first query unique, additional unique, duplicates, partial results and whether further pages exist. The expanded first query is a fresh request. Never add the standalone standard count to expanded totals.
+3. Record automatic attempts, retrieved, unavailable, upgraded, likely/review/excluded after inspection, and remaining blockers by category. Count visible multi-game mistakes, wrong edition or region, and missed contents warnings. In manual spot checks prioritise a likely copy whose wording could be misleading. Check the seller’s own photos visually only. Do not preserve titles, URLs, IDs, images, seller details or raw payloads.
+4. A matching scoped EAN may give advisory packaging reference status. Missing, unknown or conflicting identifiers cannot establish the copy, contents, packaging language, condition or authenticity. No matching pilot code means inconclusive coverage. An item price plus postage estimate is not confirmed delivery.
+5. Compare the number of usable, distinct copies and the effort to identify them. Check that explanations agree with evidence and record misleading likely results separately. More rows alone do not show higher recall. This bounded first-page sample cannot measure all available inventory.
+
+Before any wider testing, separately establish provider rights and capacity, actual notification delivery with consent, and desktop/mobile usability. The unconfirmed notification trial is outside this owner-search budget.

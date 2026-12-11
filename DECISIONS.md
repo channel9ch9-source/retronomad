@@ -1,6 +1,6 @@
 # RetroNomad Decisions
 
-**11 December 2026 — Evidence scope**. Keep reference facts, seller statements and observations of a particular copy separate. Conflicting editions need review. The [local photo reader](OFFLINE_COPY_EVIDENCE.md) is limited to explicitly permitted material. Further documentary reference proposals stay outside the deployed pilot until separately approved. See the [handoff](CURRENT_HANDOFF_2026-12-06.md).
+**11 December 2026 — Evidence scope**. Keep reference facts, seller statements and observations of a particular copy separate. Conflicting editions need review. Saved Hunt candidates must still satisfy the original decision before a second seller-evidence check can veto a possible notice. Blank or legacy zero price ceilings mean uncapped. The [local photo reader](OFFLINE_COPY_EVIDENCE.md) is limited to explicitly permitted material. Further documentary reference proposals stay outside the deployed pilot until separately approved. See the [handoff](CURRENT_HANDOFF_2026-12-06.md).
 
 Historical notes from September 2026
 
