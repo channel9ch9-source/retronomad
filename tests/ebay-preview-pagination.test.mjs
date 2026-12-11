@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 import vm from "node:vm";
 const source=await readFile(new URL("../marketplace-ebay-preview.js",import.meta.url),"utf8");
-function harness(responses,{owner=false,requested=true,denied=false}={}){
+function harness(responses,{owner=false,requested=true,denied=false,ownerHeaders={}}={}){
  const nodes=new Map();
  class Node {
   constructor(tag="div"){this.tag=tag;this.children=[];this.events={};this.style={};this.textContent="";this.options=[{}, {}, {}];this.selectedIndex=0;}
@@ -16,7 +16,7 @@ function harness(responses,{owner=false,requested=true,denied=false}={}){
  const doc={getElementById:get,createElement:t=>new Node(t),addEventListener(){}};
  const calls=[],requests=[];let time=1000;
  const window={APP_CONFIG:owner?{accountSyncEnabled:true}:{ebayPreviewEnabled:true,ebayPreviewFixture:true},location:owner?new URL("https://grailraven.com/search"+(requested?"?privatePreview=1":"")):new URL("http://127.0.0.1:8789/search"),addEventListener(){}};
- const context={window,document:doc,URL,URLSearchParams,AbortController,AbortSignal,Date:class extends Date{static now(){return time;}},setTimeout:()=>1,clearTimeout(){},fetch:async (url,init)=>{calls.push(url);requests.push({url,init});if(url.endsWith("/capability"))return new Response(null,{status:denied?404:204});assert.ok(responses.length);const response=responses.shift();return response instanceof Response?response:Response.json(response);}};
+ const context={window,document:doc,URL,URLSearchParams,AbortController,AbortSignal,Date:class extends Date{static now(){return time;}},setTimeout:()=>1,clearTimeout(){},fetch:async (url,init)=>{calls.push(url);requests.push({url,init});if(url.endsWith("/capability"))return new Response(null,{status:denied?404:204,headers:ownerHeaders});assert.ok(responses.length);const response=responses.shift();return response instanceof Response?response:Response.json(response);}};
  vm.runInNewContext(source,context);
  function all(n){return [n,...n.children.flatMap(all)];}
  const button=text=>all(get("liveResults")).find(n=>n.tag==="button"&&n.textContent===text);
@@ -138,4 +138,23 @@ test("query coverage is a collapsed owner-only snapshot with no new requests",as
   else assert.match(content,/1 likely, 2 need review, 0 excluded/);
   assert.equal(h.calls.length,2);
  }
+});
+
+test("private preview shows remaining reservations and UTC refill after owner authorisation only",async()=>{
+ const ownerHeaders={"x-grailraven-search-limit":"30","x-grailraven-search-remaining":"1","x-grailraven-search-full-at":"2026-12-12T20:00:00.000Z","x-grailraven-psxpal":"on"};
+ const h=harness([
+  Response.json({candidates:[]},{headers:{...ownerHeaders,"x-grailraven-search-remaining":"0"}}),
+  Response.json({error:"not_found"},{status:404})
+ ],{owner:true,ownerHeaders});
+ await h.api.init();
+ const info=h.get("privateSearchAllowance");
+ assert.equal(h.calls.length,1);assert.equal(info.hidden,false);
+ assert.match(info.textContent,/1 of 30/);assert.match(info.textContent,/12 Dec.*20:00 UTC/);assert.match(info.textContent,/pilot on/);
+ await h.api.run(target,h.get("searchStatus"));
+ assert.match(info.textContent,/0 of 30/);
+ await h.api.run(target,h.get("searchStatus"));
+ assert.equal(info.textContent,"");assert.equal(info.hidden,true);
+ const denied=harness([],{owner:true,denied:true,ownerHeaders});
+ await denied.api.init();
+ assert.equal(denied.get("privateSearchAllowance").textContent,"");
 });

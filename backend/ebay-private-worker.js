@@ -12,6 +12,16 @@ export const PRIVATE_EBAY_SEARCH_PATH="/api/private/ebay/search";
 export const PRIVATE_EBAY_DETAIL_PATH="/api/private/ebay/item";
 export const PRIVATE_EBAY_CAPABILITY_PATH="/api/private/ebay/capability";
 const MAX_INPUT=8192,MAX_INDEX=4*1024*1024;
+const privateLimits=Object.freeze({interactiveLimit:30,monitorLimit:0});
+function allowanceHeaders(snapshot,env){
+ if(!snapshot)return {};
+ return {
+  "x-grailraven-search-remaining":String(snapshot.remaining),
+  "x-grailraven-search-limit":String(snapshot.limit),
+  ...(snapshot.fullAt?{"x-grailraven-search-full-at":snapshot.fullAt}:{}),
+  "x-grailraven-psxpal":String(env.PSXPAL_PRIVATE_PILOT_ENABLED)==="true"?"on":"off"
+ };
+}
 const reply=(error,status)=>Response.json({error},{status,headers:{"cache-control":"private, no-store","x-content-type-options":"nosniff","referrer-policy":"no-referrer","x-frame-options":"DENY","content-security-policy":"default-src 'none'; frame-ancestors 'none'"}});
 async function boundedText(response,max){
  if(!response.body)throw Error("body_unavailable");
@@ -76,9 +86,11 @@ export async function handlePrivateEbaySearch(request,env,{loadSession,loadCatal
    if(!env.EBAY_PRODUCTION_CLIENT_ID||!env.EBAY_PRODUCTION_CLIENT_SECRET)return deny("EBAY_CREDENTIALS_NOT_CONFIGURED");
    if(!env.ASSETS)return deny("ASSETS_NOT_CONFIGURED");
    try{if(await boundedText(request,MAX_INPUT)!=="{}"){note("CAPABILITY_BODY_INVALID");return reply("invalid_request",400);}}catch{return deny("CAPABILITY_BODY_UNREADABLE");}
-   try{await env.DB.prepare("SELECT used FROM ebay_api_budget LIMIT 1").first();}catch{return deny("BUDGET_DATABASE_UNAVAILABLE");}
+   let snapshot;
+   try{snapshot=await createEbayCallBudget(env.DB,privateLimits).snapshot("interactive");}catch{}
+   if(!snapshot)return deny("BUDGET_DATABASE_UNAVAILABLE");
    note("AUTHORIZED");
-   return new Response(null,{status:204,headers:{"cache-control":"private, no-store","x-content-type-options":"nosniff","referrer-policy":"no-referrer","x-frame-options":"DENY"}});
+   return new Response(null,{status:204,headers:{"cache-control":"private, no-store","x-content-type-options":"nosniff","referrer-policy":"no-referrer","x-frame-options":"DENY",...allowanceHeaders(snapshot,env)}});
   }
   let input;
   try{input=internalRequest(request,JSON.parse(await boundedText(request,MAX_INPUT)));}catch{return reply("invalid_request",400);}
@@ -88,9 +100,11 @@ export async function handlePrivateEbaySearch(request,env,{loadSession,loadCatal
   const client=clientFactory({clientId:env.EBAY_PRODUCTION_CLIENT_ID,clientSecret:env.EBAY_PRODUCTION_CLIENT_SECRET});
   // A separate low ceiling for owner-only trials. No quota bypass, and do not
   // create schema on request. Missing DB table causes reserve to fail closed.
-  const budget=budgetFactory(env.DB,{interactiveLimit:30,monitorLimit:0});
+  const budget=budgetFactory(env.DB,privateLimits);
   const result=await handleEbaySearch(input,{enabled:true,identityResolver,client,reserve:()=>budget.reserve("interactive"),limit:50,detailLimit:4,allowExpanded:true,releaseReferenceIndex});
   const headers=new Headers(result.headers);
+  const snapshot=await budget.snapshot?.("interactive");
+  for(const [key,value] of Object.entries(allowanceHeaders(snapshot,env)))headers.set(key,value);
   headers.set("cache-control","private, no-store");
   headers.set("x-frame-options","DENY");
   headers.set("content-security-policy","default-src 'none'; frame-ancestors 'none'");
