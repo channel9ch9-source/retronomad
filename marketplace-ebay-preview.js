@@ -161,6 +161,29 @@
     }
     if(row.copyEvidence.languageBasis==="UK_RELEASE_CLAIM")append(evidenceBox,"p","","UK release wording is indirect evidence, not verified English packaging.");
    }
+   if(row.releaseReference){
+    const labels={
+     PACKAGING_REFERENCE:"Seller barcode matches a reference for this game.",
+     IDENTITY_CONFLICT:"A recorded identifier points to a different game.",
+     IDENTIFIER_CONFLICT:"Recorded identifiers point to incompatible reference records.",
+     INCOMPLETE_REFERENCE_EVIDENCE:"Some identifiers could not be checked against the pilot.",
+     NO_SCOPED_IDENTIFIER:"No explicitly scoped barcode or disc identifier supplied.",
+     INVALID_OBSERVATION:"The recorded identifier could not be validated.",
+     UNKNOWN:"No matching identifier in the pilot reference set.",
+     AMBIGUOUS:"More than one reference candidate remains.",
+     DISC_REFERENCE_ONLY:"Disc reference only; printed packaging not established.",
+     REFERENCE_UNAVAILABLE:"Reference comparison unavailable."
+    };
+    append(body,"p","v2-meta-line","Reference check: "+(labels[row.releaseReference.status]||"Not established"));
+    append(evidenceBox,"strong","","Independent release reference — limited pilot");
+    append(evidenceBox,"p","",labels[row.releaseReference.status]||"Not established");
+    append(evidenceBox,"p","","Reference comparison uses seller-supplied identifiers. It does not verify the actual copy, edition, packaging language, completeness or authenticity. No reference match does not mean the listing is wrong.");
+    const attribution=append(evidenceBox,"p","","Reference data: ");
+    const source=append(attribution,"a","","PSX PAL Database (2026), v2026.12");source.href="https://www.psxpaldb.com/dataset/";source.target="_blank";source.rel="noopener noreferrer";
+    append(attribution,"span",""," · ");
+    const licence=append(attribution,"a","","CC BY 4.0");licence.href="https://creativecommons.org/licenses/by/4.0/";licence.target="_blank";licence.rel="noopener noreferrer";
+    append(attribution,"span",""," · GrailRaven catalogue association and barcode comparison.");
+   }
    const actions=append(body,"div","gr-ebay-actions");
    const href=!fixture()&&safeUrl(row.url);
    if(href){const a=append(actions,"a","","View on eBay ↗");a.href=href;a.target="_blank";a.rel="noopener noreferrer";}

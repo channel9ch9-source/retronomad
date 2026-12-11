@@ -2,6 +2,8 @@
 // cache, scheduler or notification changes. Disabled unless explicitly enabled.
 import {normalizeEmail,validEmail} from "./auth-core.js";
 import {createCatalogueIdentityResolver} from "./catalogue-identity.js";
+import {createReleaseReferenceIndex} from "./release-reference-index.js";
+import {PSXPAL_PILOT_DOCUMENT} from "./psxpal-pilot-document.js";
 import {createEbayBrowseClient} from "./ebay-browse-provider.js";
 import {createEbayCallBudget} from "./ebay-call-budget.js";
 import {handleEbaySearch,EBAY_SEARCH_PATH,EBAY_DETAIL_PATH} from "./ebay-search-response.js";
@@ -30,6 +32,11 @@ export async function loadPrivateCatalogue(env,origin){
  if(!text.startsWith(prefix)||!text.trimEnd().endsWith(";"))throw Error("catalogue_invalid");
  const index=JSON.parse(text.trimEnd().slice(prefix.length,-1));
  return createCatalogueIdentityResolver(index);
+}
+// Deliberately opt-in and separate from general private search enablement.
+export function loadPrivatePilotReference(env,identityResolver){
+ if(String(env.PSXPAL_PRIVATE_PILOT_ENABLED)!=="true")return undefined;
+ return createReleaseReferenceIndex(PSXPAL_PILOT_DOCUMENT,{resolveGame:t=>identityResolver.resolveTarget(t)});
 }
 function internalRequest(request,body){
  if(!body||typeof body!=="object"||Array.isArray(body)||Object.keys(body).length>16)return null;
@@ -77,11 +84,12 @@ export async function handlePrivateEbaySearch(request,env,{loadSession,loadCatal
   try{input=internalRequest(request,JSON.parse(await boundedText(request,MAX_INPUT)));}catch{return reply("invalid_request",400);}
   if(!input)return reply("invalid_request",400);
   const identityResolver=await loadCatalogue(env,origin);
+  const releaseReferenceIndex=loadPrivatePilotReference(env,identityResolver);
   const client=clientFactory({clientId:env.EBAY_PRODUCTION_CLIENT_ID,clientSecret:env.EBAY_PRODUCTION_CLIENT_SECRET});
   // A separate low ceiling for owner-only trials. No quota bypass, and do not
   // create schema on request. Missing DB table causes reserve to fail closed.
   const budget=budgetFactory(env.DB,{interactiveLimit:30,monitorLimit:0});
-  const result=await handleEbaySearch(input,{enabled:true,identityResolver,client,reserve:()=>budget.reserve("interactive"),limit:20,allowExpanded:true});
+  const result=await handleEbaySearch(input,{enabled:true,identityResolver,client,reserve:()=>budget.reserve("interactive"),limit:20,allowExpanded:true,releaseReferenceIndex});
   const headers=new Headers(result.headers);
   headers.set("cache-control","private, no-store");
   headers.set("x-frame-options","DENY");
