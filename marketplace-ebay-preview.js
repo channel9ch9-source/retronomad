@@ -35,6 +35,14 @@
  function money(value){return typeof value==="number"&&Number.isFinite(value)&&value>=0?"£"+value.toFixed(2):"Unavailable";}
  function stop(){controller?.abort();controller=null;detailController?.abort();detailController=null;clearTimeout(expiry);expiry=null;active=null;if(enabled())$("liveResults")?.replaceChildren();}
  function expire(){stop();$("resultsHeading").textContent="Results expired";$("resultNote").textContent="Search again for current listings.";$("searchStatus").textContent="Refresh required.";}
+ function accessLost(response){
+  if(!ownerEnabled||![401,403,404].includes(response.status))return false;
+  stop();
+  $("resultsHeading").textContent="Private search unavailable";
+  $("resultNote").textContent="No current listings can be shown.";
+  $("searchStatus").textContent="Private access could not be confirmed. Sign in again or check preview configuration.";
+  return true;
+ }
  function current(){if(active&&Date.now()>=active.expiresAt){expire();return false;}return Boolean(active);}
  function hideExamples(){$("demoResults").style.display="none";$("demoBanner").hidden=true;}
  function targetParams(target){
@@ -57,6 +65,7 @@
     snapshot.data.candidates=snapshot.data.candidates.filter(r=>r.itemId!==row.itemId);
     render();$("searchStatus").textContent="Listing no longer available. It has been removed from the results.";return;
    }
+   if(accessLost(response))return;
    if(!response.ok||!data.candidate||data.candidate.itemId!==row.itemId){
     notice.textContent=response.status===429?"Preview request limit reached. Try again shortly.":"Current details unavailable. Check the original listing before buying.";return;
    }
@@ -81,6 +90,7 @@
    const response=await requestPreview("search",params,ctrl.signal);
    const data=await response.json().catch(()=>({}));
    if(ctrl.signal.aborted||active!==snapshot||!current())return;
+   if(accessLost(response))return;
    if(!response.ok||!Array.isArray(data.candidates)){notice.textContent=response.status===429?"Preview request limit reached.":"More listings unavailable.";return;}
    const seen=new Set(snapshot.data.candidates.map(r=>r.itemId).filter(Boolean));
    for(const row of data.candidates){if(!row.itemId||seen.has(row.itemId))continue;seen.add(row.itemId);snapshot.data.candidates.push(row);}
@@ -126,7 +136,7 @@
     }
    }else{
     const button=append(controls,"button","v2-search-submit","Find more listings");button.type="button";
-    append(controls,"p","","Search for more copies using alternative game names and console names, and check additional listing details. Your filters stay the same.");
+    append(controls,"p","","Search alternative game and console names with the same filters. This uses up to eight private requests, including up to four listing checks.");
     button.addEventListener("click",()=>{if(current()&&!controller&&!detailController)run(target,$("searchStatus"),{expanded:true});});
    }
   }
@@ -235,7 +245,8 @@
    const response=await requestPreview("search",params,ctrl.signal);
    const data=await response.json().catch(()=>({}));
    if(ctrl.signal.aborted)return;
-   if(!response.ok)throw Object.assign(new Error("unavailable"),{status:response.status});
+   if(accessLost(response))return;
+   if(!response.ok||!Array.isArray(data.candidates))throw Object.assign(new Error("unavailable"),{status:response.status});
    clearTimeout(expiry);
    active={data,target,expiresAt:Date.now()+300000};render();
    status.textContent=fixture()?"Synthetic fixture preview.":data.discovery?.partial?"Expanded search returned partial results.":data.discovery?"Expanded eBay UK search completed.":"Live eBay UK search completed.";
@@ -256,7 +267,9 @@
   if(!enabled())return;
   initialized=true;
   $("regionUs").checked=false;$("regionUs").disabled=true;
-  $("maxPrice").value="";$("maxPrice").placeholder="Optional — delivery unconfirmed";
+  // Owner capability can resolve after a Saved Hunt has restored its filters.
+  if(!window.currentHuntId&&$("maxPrice").value==="£100")$("maxPrice").value="";
+  $("maxPrice").placeholder="Optional — delivery unconfirmed";
   $("sortResults").options[1].text="Item price: Low to high";$("sortResults").options[2].disabled=true;
   $("sortResults").addEventListener("change",()=>{if(active)render();});
   $("demoBanner").hidden=true;

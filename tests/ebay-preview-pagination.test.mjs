@@ -21,7 +21,7 @@ function harness(responses,{owner=false,requested=true,denied=false}={}){
  function all(n){return [n,...n.children.flatMap(all)];}
  const button=text=>all(get("liveResults")).find(n=>n.tag==="button"&&n.textContent===text);
  const titles=()=>all(get("liveResults")).filter(n=>n.tag==="h3").map(n=>n.textContent);
- return {api:window.GrailRavenEbayPreview,get,calls,requests,button,titles,all,advance:ms=>time+=ms};
+ return {api:window.GrailRavenEbayPreview,window,get,calls,requests,button,titles,all,advance:ms=>time+=ms};
 }
 const target={catalogueId:"ps1:synthetic",game:"Test game",platform:"PS1"};
 const row=(itemId,title,tier,rank)=>({itemId,title,tier,rank,evidence:[],cautions:[],itemPrice:10});
@@ -89,4 +89,36 @@ test("failed expansion preserves unexpired prior results and explains private qu
  await h.button("Check more eBay listings").events.click();
  assert.equal(h.get("resultsHeading").textContent,"Results expired");
  assert.equal(h.calls.length,3);
+});
+
+test("private access denial clears results during expansion, pagination and inspection",async()=>{
+ const entry=row("v1|123456789001|0","Owner only","LIKELY_MATCH",10);
+ for(const [action,status] of [["expand",404],["more",401],["inspect",404],["expand",403]]){
+  const h=harness([{candidates:[entry],nextOffset:50},Response.json({error:"not_found"},{status})],{owner:true});
+  await h.api.init();await h.api.run(target,h.get("searchStatus"));
+  if(action==="expand")await h.api.run(target,h.get("searchStatus"),{expanded:true});
+  else await h.button(action==="more"?"Check more eBay listings":"Inspect listing details").events.click();
+  assert.deepEqual(h.titles(),[]);
+  assert.match(h.get("searchStatus").textContent,/Sign in/);
+  h.get("sortResults").events.change();
+  assert.deepEqual(h.titles(),[]);
+ }
+});
+
+test("an unavailable single listing leaves the rest of the private results visible",async()=>{
+ const a=row("v1|123456789001|0","Gone","LIKELY_MATCH",10);
+ const b=row("v1|123456789002|0","Remaining","LIKELY_MATCH",10);
+ const h=harness([{candidates:[a,b]},Response.json({error:"listing_unavailable"},{status:404})],{owner:true});
+ await h.api.init();await h.api.run(target,h.get("searchStatus"));
+ await h.button("Inspect listing details").events.click();
+ assert.deepEqual(h.titles(),["Remaining"]);
+});
+
+test("private preview initialization preserves a restored hunt ceiling, including £100",async()=>{
+ for(const [id,initial,expected] of [["hunt","£100","£100"],["hunt","£43","£43"],[null,"£100",""],[null,"£45","£45"]]){
+  const h=harness([],{owner:true});
+  h.get("maxPrice").value=initial;h.window.currentHuntId=id;
+  await h.api.init();
+  assert.equal(h.get("maxPrice").value,expected);
+ }
 });

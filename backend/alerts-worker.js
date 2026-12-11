@@ -104,7 +104,7 @@ function normaliseTarget(t = {}) {
     englishRequired: t.englishRequired === true,
     excludeBundles: t.excludeBundles !== false,
     excludePromo: t.excludePromo !== false,
-    maxDeliveredGbp: Number.isFinite(n) && n >= 0 ? n : null
+    maxDeliveredGbp: Number.isFinite(n) && n > 0 ? n : null
   };
 }
 

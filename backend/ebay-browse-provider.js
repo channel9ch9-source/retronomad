@@ -1,7 +1,7 @@
 // Private Browse integration foundation. Not imported by the public Worker.
 // Only fixed production endpoints; no persistence, raw payload logging, or seller identities.
 import {Buffer} from "node:buffer";
-import {evaluateNormalizedCandidates,matcherForDiagnostics} from "./search-engine.js";
+import {classifyCandidate,matcherForDiagnostics} from "./search-engine.js";
 import {applyPrivateCopyEvidence} from "./private-copy-evidence.js";
 import {applyPrivateRegionEvidence,refinePrivateRegionMatch} from "./private-region-evidence.js";
 import {applyPrivateReleaseReference} from "./private-release-reference.js";
@@ -138,8 +138,33 @@ export async function searchEbayCandidates(target,{client,limit=20,offset=0,deta
       if(detail)rows.push(detail);
     }else rows.push(row);
   }
-  // The existing engine treats seller claims as unverified; do not allow a
-  // marketplace-only candidate to become a verified match or trigger alerts.
-  const evaluated=evaluateNormalizedCandidates(target,rows,{identityResolver,privateEvidence}).map(row=>{if(!privateEvidence)return row;const refined=applyPrivateReleaseReference(target,applyPrivateRegionEvidence(target,applyPrivateCopyEvidence(row,target,identityResolver)),releaseReferenceIndex);return {...refined,match:refinePrivateRegionMatch(target,refined,matcherForDiagnostics().evaluate(target,refined))};}).map(row=>applyEbayEvidenceChecks(target,row,{identityResolver})).map(row=>row.match.state==="MATCH"?{...row,match:{...row.match,state:"REVIEW",reasons:["Physical copy evidence is not independently verified."]}}:row);
-  return {provider:"ebay",marketplace:"EBAY_GB",total:result.total,hasMore:result.hasMore===true,rows:rankEbayCandidates(target,evaluated)};
+  const evaluator=createEbayRowEvaluator(target,{identityResolver,privateEvidence,releaseReferenceIndex});
+  return {provider:"ebay",marketplace:"EBAY_GB",total:result.total,hasMore:result.hasMore===true,rows:evaluator.rank(rows.map(evaluator.evaluate))};
+}
+
+// One target per request. Keep the original matcher order separate from
+// seller evidence checks so a replacement snapshot can be ranked exactly
+// as it would be in a full evaluation, including ties and price preferences.
+export function createEbayRowEvaluator(target,{identityResolver,privateEvidence=false,releaseReferenceIndex}={}){
+  targetInput(target);
+  const matcher=matcherForDiagnostics();
+  function evaluate(listing){
+    const base=classifyCandidate(target,listing,{identityResolver,privateEvidence});
+    let row=base;
+    if(privateEvidence){
+      const copy=applyPrivateCopyEvidence(base,target,identityResolver);
+      const refined=applyPrivateReleaseReference(target,applyPrivateRegionEvidence(target,copy),releaseReferenceIndex);
+      row={...refined,match:refinePrivateRegionMatch(target,refined,matcher.evaluate(target,refined))};
+    }
+    const checked=applyEbayEvidenceChecks(target,row,{identityResolver});
+    // Seller claims alone must never become a verified match or trigger alerts.
+    const candidate=checked.match.state==="MATCH"
+      ? {...checked,match:{...checked.match,state:"REVIEW",reasons:["Physical copy evidence is not independently verified."]}}
+      : checked;
+    return {match:base.match,candidate};
+  }
+  function rank(entries){
+    return rankEbayCandidates(target,matcher.sortEvaluated(entries).map(entry=>entry.candidate));
+  }
+  return {evaluate,rank};
 }

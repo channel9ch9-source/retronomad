@@ -164,3 +164,30 @@ test("owner coverage can inspect 50 rows per query with four reserved detail che
  assert.equal(reserved,searches+4);assert.ok(reserved<=8);
  assert.equal(data.discovery.quality.details.upgraded,4);
 });
+
+test("detail replacement rechecks only fresh snapshots and preserves complete evaluation order",async()=>{
+ const {expandedPrivateDiscovery}=await import("../backend/ebay-expanded-discovery.js");
+ const {searchEbayCandidates}=await import("../backend/ebay-browse-provider.js");
+ const target={...parseEbaySearchTarget(new URL(url)),englishRequired:true};
+ const rows=Array.from({length:10},(_,i)=>({source:"ebay",externalId:"v1|"+String(123456789100+i)+"|0",title:"Final Fantasy VII PS1 PAL black label CIB",itemPrice:13+i}));
+ const keyed=new Map(rows.map(r=>[r.externalId,r]));
+ let classified=0,details=0;
+ const resolver={...identityResolver,resolveTitle(title,platform,opts){
+  if(opts?.privateEvidence)classified++;
+  return identityResolver.resolveTitle(title,platform,opts);
+ }};
+ const client={search:async()=>({rows}),getItem:async id=>{
+  details++;
+  if(details===2){keyed.delete(id);return null;}
+  const fresh={...keyed.get(id),sellerDescriptionEvidence:details===3?"Disc 2 is missing.":"English packaging and manual included."};
+  keyed.set(id,fresh);return fresh;
+ }};
+ const actual=await expandedPrivateDiscovery(target,{client,identityResolver:resolver,reserve:()=>true,detailLimit:4});
+ assert.equal(details,4);
+ assert.equal(classified,13);
+ assert.equal(actual.discovery.quality.details.removedUnavailable,1);
+ assert.equal(actual.discovery.quality.before.review,10);
+ assert.equal(actual.discovery.quality.after.excluded,1);
+ const full=await searchEbayCandidates(target,{identityResolver,privateEvidence:true,client:{search:async()=>({rows:[...keyed.values()]})}});
+ assert.deepEqual(actual.rows,full.rows);
+});

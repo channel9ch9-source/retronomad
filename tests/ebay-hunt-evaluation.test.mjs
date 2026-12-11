@@ -46,3 +46,25 @@ test("bounded detail evidence can resolve a review without changing the matching
  let permitted=true;
  const revoked=await evaluateEbayHuntPlan(plan,{...args,client:{...args.client,getItem:async()=>{permitted=false;return detail;}},isEligible:async()=>permitted});assert.ok(revoked.outcomes.every(r=>r.status==="CONSENT_CHANGED"));
 });
+
+test("a possible copy must also pass private seller checks on the same snapshot, without additional requests",async()=>{
+ const title="Final Fantasy VII PS1 PAL UK black label CIB SCES-00867";
+ const listing={source:"ebay",externalId:"v1|123456789012|0",title,itemOriginDate:"2026-12-09T12:30:00Z"};
+ const plan={groups:[{query:target,hunts:[{huntId:"a",target}]}],skipped:{}};
+ const recentWindow={start:"2026-12-09T12:00:00Z",end:"2026-12-09T13:00:00Z"};
+ for(const sellerDescriptionEvidence of ["Disc 2 is missing.","Includes 3 games.","Manual was lost.","Bonus disc is missing."]){
+  let reserved=0;
+  const client={search:async()=>({rows:[{...listing,sellerDescriptionEvidence}]}),getItem:async()=>assert.fail("unplanned detail")};
+  const result=await evaluateEbayHuntPlan(plan,{identityResolver,client,recentWindow,maxDetails:2,includeDiagnostics:true,reserve:()=>{reserved++;return true;}});
+  assert.equal(result.requests,1);assert.equal(reserved,1);
+  assert.equal(result.coverage.likelyRows,0);
+  assert.equal(result.coverage.reviewRows+result.coverage.excludedRows,1);
+  assert.equal(result.outcomes[0].notificationEligible,false);
+  assert.notEqual(result.outcomes[0].status,"POSSIBLE_COPY");
+  assert.ok(!JSON.stringify(result).includes(listing.externalId));
+ }
+ // A positive private-only interpretation must not upgrade the original check.
+ const extra={...listing,title:"Final Fantasy VII PS1 PAL UK CIB",sellerDescriptionEvidence:"Original UK release."};
+ const result=await evaluateEbayHuntPlan(plan,{identityResolver,client:{search:async()=>({rows:[extra]})},reserve:()=>true});
+ assert.equal(result.outcomes[0].status,"REVIEW_REQUIRED");
+});

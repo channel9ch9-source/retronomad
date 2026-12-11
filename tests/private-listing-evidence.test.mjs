@@ -39,6 +39,8 @@ test("negative detail beats title CIB even across a sentence boundary",async()=>
  const missing=withDetails(["Disc 2 is missing.","Disc 2 not included.","Missing the second disc.","The game disc is missing."]);
  expectTier(await evaluate(0,missing,{completeness:"any"}),"EXCLUDED");
  expectTier(await evaluate(0,withDetails(["No discs are missing.","All discs included."])), "LIKELY_MATCH");
+ expectTier(await evaluate(0,withDetails(["Manual was lost.","Instructions have been lost.","Disc 2 has been lost."])),"EXCLUDED");
+ expectTier(await evaluate(0,withDetails(["Disc 2 was missing but has been found.","Manual was lost and replaced."])),"NEEDS_REVIEW");
  expectTier(await evaluate(0,withDetails(["Bonus disc is missing.","Manual may be missing."])),"NEEDS_REVIEW");
 });
 test("private edition evidence distinguishes explicit details and structured claims from standard or speculative wording",async()=>{
