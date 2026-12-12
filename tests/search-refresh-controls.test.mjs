@@ -107,3 +107,14 @@ test("saving and reopening a hunt keeps a blank price blank and restores bundle 
  assert.equal(fields.get("#excludeBundles").checked,true);
  assert.equal((page.match(/id="excludeBundles"/g)||[]).length,1);
 });
+
+test("price entry keeps pence, rejects ambiguity and blocks both search and save",()=>{
+ const source=page.slice(page.indexOf("function parsePriceLimit("),page.indexOf("function syncLegacyFields("));
+ const parse=vm.runInNewContext(source+"\nparsePriceLimit");
+ for(const [value,expected] of [["",null],["  ",null],["£39,95",39.95],["£ 39.95",39.95],["12,5",12.5],["0.01",0.01],["999999.99",999999.99]]){
+  assert.equal(parse(value),expected);
+ }
+ for(const value of ["free","-1","£0","$5","39.9.5","£1,000","1000000","1,00.00","12 50","12.999"])assert.ok(Number.isNaN(parse(value)),value);
+ assert.match(page,/if\(!validPriceLimit\(\)\)return;\s*const t=buildTarget/);
+ assert.match(page,/if\(!validPriceLimit\(\)\)return;\s*const target=buildTarget/);
+});
