@@ -57,6 +57,11 @@ jobs:
           node scripts/prepare-psxpal-pilot-review.mjs "$RUNNER_TEMP/review-packet/review-packet.json" "$RUNNER_TEMP/uk-review.json" --reviewed-uk
           node scripts/prepare-psxpal-reviewed-import.mjs prepare "$RUNNER_TEMP/psxpal.csv" "$RUNNER_TEMP/uk-proposal" "$RUNNER_TEMP/uk-review.json"
           node scripts/verify-psxpal-pilot-reference.mjs "$RUNNER_TEMP/uk-proposal/proposed-physical-release-references.json" 20
+      - name: Verify multi-market additions separately without changing the Worker
+        run: |
+          node scripts/prepare-psxpal-pilot-review.mjs "$RUNNER_TEMP/review-packet/review-packet.json" "$RUNNER_TEMP/pal-review.json" --reviewed-pal
+          node scripts/prepare-psxpal-reviewed-import.mjs prepare "$RUNNER_TEMP/psxpal.csv" "$RUNNER_TEMP/pal-proposal" "$RUNNER_TEMP/pal-review.json"
+          node scripts/verify-psxpal-pilot-reference.mjs "$RUNNER_TEMP/pal-proposal/proposed-physical-release-references.json" 22
       - name: Check server-only module matches freshly regenerated proposal
         run: |
           node --input-type=module -e 'import assert from "node:assert/strict"; import {readFileSync} from "node:fs"; import {PSXPAL_PILOT_DOCUMENT} from "./backend/psxpal-pilot-document.js"; assert.deepEqual(PSXPAL_PILOT_DOCUMENT,JSON.parse(readFileSync(process.env.RUNNER_TEMP+"/pilot-proposal/proposed-physical-release-references.json","utf8"))); console.log("Pilot document exactly matches regenerated reviewed proposal.");'

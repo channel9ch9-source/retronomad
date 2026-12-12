@@ -646,3 +646,13 @@ Next follow PSXPAL_PRIVATE_PILOT_QA.md after confirming the current owner displa
 Choose **Select to compare** on one visible card, then **Compare with selected** on another. Close the comparison to keep the first selection for the next pair. The view keeps item price and postage estimates separate, shows seller evidence and outstanding checks, and makes no new Browse requests. Only a selected ID is added to the current in-memory search. Sorting preserves selection, fresh detail replaces prior evidence, and removal, a new search or expiry clears stale selections. No persistent shortlist.
 
 467 local tests, static build and fixture smoke passed. Offline Chromium exercised opening, Escape and clearing at 1366, 390 and 320 pixels with synthetic data. No marketplace requests or production changes. The live comparison plan still targets deployed revision 2ece63e. The side-by-side control requires a separately approved future release.
+
+## 12 December 2026 — current result filters, Saved Hunt checks and PAL review
+
+[PR #77](https://github.com/channel9ch9-source/retronomad/pull/77) merged as 47dc652 and [main passed](https://github.com/channel9ch9-source/retronomad/actions/runs/48976907797). Cloudflare remains on #75. The comparison view and this follow-up are undeployed.
+
+The private preview now filters retrieved candidates by likely match, needs review and details checked. Details checked includes successful automatic or manual checks across both tiers. Exclusions remain hidden. Sorting, comparisons across views and returning to all copies use the same five-minute snapshot without Browse requests. Check selection and price changes after fresh details when next deployed.
+
+Within each shared Saved Hunt lookup, identical filters reuse detail candidate selection while keeping separate eligibility checks. A provider 429 stops further requests in that batch. A Browse item 404 or 410 drops that item. Credential errors do not establish listing removal. No cross-batch retry or delivery changes. Separate consent, duplicate cooldown and disabled delivery remain in force.
+
+The [separate multi-market comparison](PSXPAL_PILOT_SOURCE_REVIEW_2026-12-11.md) adds two pinned Original variants to the offline proposal only. Local verification reproduced the two, 20 and 22 record sets. 471 tests, build, fixture smoke, isolated Worker/D1 exercises including mock delivery, and offline Chromium at 1366, 390 and 320 pixels passed. No live calls, real email, deployment or production changes. The planned owner comparison on #75 still requires a confirmed 30 of 30 allowance and pilot on.

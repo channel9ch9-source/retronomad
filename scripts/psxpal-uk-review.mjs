@@ -37,12 +37,38 @@ export function reviewedUKRows(packet){
        (shortTitle ? r.sourceTitle!==shortTitle||r.sourceAltTitle!==r.title : r.title!==r.sourceTitle)||r.edition!=="Original"||r.countries?.length!==1||r.countries[0]!=="UK"){
       throw Error("Changed UK review row "+id);
     }
-    const old=RELEASE_EVIDENCE.filter(e=>e[3]==="barcode"&&e[4].padStart(14,"0")===gtin.padStart(14,"0"));
-    if(old.length!==1||old[0][0]!==r.title||old[0][1]!=="PS1"||old[0][2]!=="original"||
-       old[0][5]!=="UK_EXACT"||old[0][6]!=="verified_v2"){
-      throw Error("Legacy evidence missing, ambiguous or conflicting for "+id);
-    }
+    checkLegacy(r,"UK_EXACT");
     return {sourceRecord:id,catalogueId:game,sourceUrl:r.sourceUrl,digest,reviewedAt:shortTitle?"2026-12-12":"2026-12-11",
       evidenceNote:(shortTitle?"Pinned CSV alternate title":"Pinned CSV")+" and legacy PS1 barcode entry agree on title, Original edition and UK label. Sources may overlap. No separate page or physical inspection. Generic PAL and packaging GTIN only."};
   });
+}
+
+// Separate, explicit multi-market review. Never apply UK_EXACT or infer
+// language from a country list. Keep the 18 UK-only decisions independent.
+export function reviewedMultiMarketRows(packet){
+  if(packet.manifestHash!==manifest)throw Error("Re-review required for changed PSX PAL manifest");
+  const decisions=[
+    [2043,"ps1:tomb-raider-ii","5032921002837","582dfabd005a6a049f28b712e6c43a443756f81d61c4658ebeb25164fb2c133b",["Netherlands","Spain","UK"],"PAL_SHARED"],
+    [4244,"ps1:vagrant-story","4036636200480","d540ec0e715069d1474d81b77618a9ec400262db84c73cc80ecc2f8f4ce5ab2c",["Italy","Spain"],"NON_UK_EXACT"]
+  ];
+  return decisions.map(([id,game,gtin,digest,countries,market])=>{
+    const matches=packet.rows.filter(r=>r.sourceRecord===id);
+    const r=matches[0];
+    if(matches.length!==1||r.digest!==digest||r.catalogueId!==game||r.gtin!==gtin||
+       r.title!==r.sourceTitle||r.edition!=="Original"||JSON.stringify(r.countries)!==JSON.stringify(countries)){
+      throw Error("Changed multi-market review row "+id);
+    }
+    checkLegacy(r,market);
+    return {sourceRecord:id,catalogueId:game,sourceUrl:r.sourceUrl,digest,reviewedAt:"2026-12-12",
+      evidenceNote:"Pinned multi-market CSV and legacy PS1 barcode agree on title and Original edition. Sources may overlap. Generic PAL and packaging GTIN only. No separate page or physical inspection."};
+  });
+}
+
+function checkLegacy(r,market){
+    const {gtin}=r;
+    const old=RELEASE_EVIDENCE.filter(e=>e[3]==="barcode"&&e[4].padStart(14,"0")===gtin.padStart(14,"0"));
+    if(old.length!==1||old[0][0]!==r.title||old[0][1]!=="PS1"||old[0][2]!=="original"||
+       old[0][5]!==market||old[0][6]!=="verified_v2"){
+      throw Error("Legacy evidence missing, ambiguous or conflicting for "+r.sourceRecord);
+    }
 }
