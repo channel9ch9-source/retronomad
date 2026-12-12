@@ -1,8 +1,8 @@
 // Explicit documentary review recommendations, not human sign-off or deployment.
 import {readFile,writeFile} from "node:fs/promises";
-import {reviewedUKRows} from "./psxpal-uk-review.mjs";
+import {reviewedUKRows,reviewedMultiMarketRows} from "./psxpal-uk-review.mjs";
 const [input,output,option,...extra]=process.argv.slice(2);
-if(extra.length||option!==undefined&&option!=="--reviewed-uk")throw Error("Unknown review option");
+if(extra.length||option!==undefined&&!["--reviewed-uk","--reviewed-pal"].includes(option))throw Error("Unknown review option");
 if(!input||!output)throw Error("Provide pinned review packet and new output review JSON");
 const packet=JSON.parse(await readFile(input,"utf8"));
 const scope="PACKAGING_GTIN_AND_RELEASE_DESCRIPTORS_ONLY";
@@ -21,9 +21,11 @@ for(const rec of recommendations){
  selected.push({sourceRecord:row.sourceRecord,catalogueId:row.catalogueId,sourceUrl:row.sourceUrl,digest:row.digest,decision:"APPROVE_REFERENCE_FACTS",scope,reviewedBy:reviewer,reviewedAt:"2026-12-11",evidenceNote:rec.evidenceNote});
 }
 if(!selected.length)throw Error("No exact eligible pilot records");
-if(option==="--reviewed-uk"){
+if(option){
  if(selected.length!==2||selected[0].sourceRecord!==292||selected[1].sourceRecord!==329)throw Error("Pilot baseline changed");
- for(const row of reviewedUKRows(packet)){
+ const rows=reviewedUKRows(packet);
+ if(option==="--reviewed-pal")rows.push(...reviewedMultiMarketRows(packet));
+ for(const row of rows){
   selected.push({...row,decision:"APPROVE_REFERENCE_FACTS",scope,reviewedBy:"Codex (AI-assisted comparison of pinned CSV to legacy records)"});
  }
  for(const sourceRecord of [141,1324,2044,2045,2046]){

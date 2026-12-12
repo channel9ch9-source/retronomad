@@ -181,6 +181,14 @@
   let pinned=visible.find(row=>row.itemId&&row.itemId===snapshot.compareId);
   if(!pinned)snapshot.compareId=null;
   const buttons=new Map();
+  const selection=append(output,"div","gr-compare-selection");
+  const selectedTitle=append(selection,"span","");
+  const clear=append(selection,"button","gr-compare-button","Remove selection");
+  clear.type="button";
+  clear.addEventListener("click",()=>{
+   if(!current()||active!==snapshot)return;
+   pinned=null;snapshot.compareId=null;update();
+  });
   const dialog=append(output,"dialog","gr-compare");
   dialog.setAttribute("aria-label","Compare two copies");
   dialog.addEventListener("close",()=>{if(!dialog.open)dialog.replaceChildren();});
@@ -215,6 +223,8 @@
    dialog.scrollTop=0;
   }
   function update(){
+   selection.hidden=!pinned;
+   selectedTitle.textContent=pinned?"Comparing with "+pinned.title:"";
    for(const [row,button] of buttons){
     button.textContent=!pinned?"Select to compare":row===pinned?"Clear selection":"Compare with selected";
     button.setAttribute("aria-pressed",String(row===pinned));
@@ -235,19 +245,39 @@
    },update
   };
  }
- function render(){
+ function render(focusView=false){
   if(!current())return;
   const {data,target}=active;
   const rows=Array.isArray(data.candidates)?data.candidates:[];
-  const visible=rows.filter(r=>["LIKELY_MATCH","NEEDS_REVIEW"].includes(r.tier));
+  const candidates=rows.filter(r=>["LIKELY_MATCH","NEEDS_REVIEW"].includes(r.tier));
+  const views=[
+   ["all","All copies",()=>true],
+   ["likely","Likely matches",r=>r.tier==="LIKELY_MATCH"],
+   ["review","Needs review",r=>r.tier==="NEEDS_REVIEW"],
+   ["checked","Details checked",r=>r.autoInspected===true||r.detailLoaded===true]
+  ];
+  const view=active.view||"all";
+  const visible=candidates.filter(views.find(([key])=>key===view)[2]);
   if($("sortResults").selectedIndex===1)visible.sort((a,b)=>(a.itemPrice??Infinity)-(b.itemPrice??Infinity));
   else visible.sort((a,b)=>(a.tier==="LIKELY_MATCH"?0:1)-(b.tier==="LIKELY_MATCH"?0:1)||(b.rank||0)-(a.rank||0));
   const output=$("liveResults");output.replaceChildren();hideExamples();
-  $("resultsHeading").textContent=visible.length+" "+(fixture()?"simulated":"eBay UK")+" candidates for “"+target.game+"”";
+  $("resultsHeading").textContent=(view==="all"?visible.length:visible.length+" of "+candidates.length)+" "+(fixture()?"simulated":"eBay UK")+" candidates for “"+target.game+"”";
   const summary=append(output,"div","gr-ebay-summary");
-  const likely=visible.filter(r=>r.tier==="LIKELY_MATCH").length;
-  append(summary,"span","",""+likely+" likely");
-  append(summary,"span","",""+(visible.length-likely)+" need review");
+  summary.setAttribute("role","group");
+  summary.setAttribute("aria-label","Filter current listings without a new search");
+  for(const [key,label,matches] of views){
+   const count=candidates.filter(matches).length;
+   const button=append(summary,"button","gr-compare-button",label+" ("+count+")");
+   button.type="button";
+   button.setAttribute("aria-pressed",String(view===key));
+   button.disabled=!count&&key!==view&&key!=="all";
+   button.addEventListener("click",()=>{
+    if(!current()||!output.contains(button)||view===key)return;
+    active.view=key;
+    render(true);
+   });
+   if(focusView&&view===key)button.focus?.({preventScroll:true});
+  }
   append(summary,"span","",""+rows.filter(r=>r.tier==="EXCLUDED").length+" excluded");
   $("resultNote").textContent=(fixture()?"PRIVATE FIXTURE PREVIEW — no live listings. ":"Private eBay UK preview. ")+rows.filter(r=>r.tier==="EXCLUDED").length+" excluded by your filters. Seller evidence only; photos are not independently verified. Item price is not a confirmed delivered total. Results expire after 5 minutes.";
   if(ownerEnabled){
@@ -285,7 +315,7 @@
     button.addEventListener("click",()=>{if(current()&&!controller&&!detailController)run(target,$("searchStatus"),{expanded:true});});
    }
   }
-  const comparison=comparisonControls(output,visible);
+  const comparison=comparisonControls(output,candidates);
   for(const row of visible){
    const card=append(output,"article","v2-card gr-ebay-card"),cover=append(card,"div","v2-cover gr-ebay-photo");
    const photo=!fixture()&&safeUrl(row.imageUrl,true);
@@ -397,7 +427,7 @@
    append(price,"p","","Delivery unconfirmed");
   }
   comparison.update();
-  if(!visible.length)append(output,"p","v2-preview-note","No candidates in the pages checked meet the selected filters. Try broader criteria or check more listings.");
+  if(!visible.length)append(output,"p","v2-preview-note",candidates.length?"No copies in this view. Choose All copies to see the other results.":"No candidates in the pages checked meet the selected filters. Try broader criteria or check more listings.");
   if(Number.isInteger(data.nextOffset)){
    const controls=append(output,"div","v2-desc");
    const button=append(controls,"button","v2-search-submit","Check more eBay listings");button.type="button";

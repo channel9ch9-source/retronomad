@@ -86,3 +86,40 @@ test("identical hunts share final decisions only within one lookup",async()=>{
  assert.equal(second.coverage.likelyRows,0);
  assert.equal(second.outcomes[0].notificationEligible,false);
 });
+
+test("throttling stops all further reservations in the batch and preserves withdrawal",async()=>{
+ const recentWindow={start:"2026-12-09T12:00:00Z",end:"2026-12-09T13:00:00Z"};
+ const rows=[1,2].map(i=>({source:"ebay",externalId:"v1|12345678901"+i+"|0",title:"Final Fantasy VII PS1 PAL",itemOriginDate:"2026-12-09T12:30:00Z"}));
+ const plan={groups:["a","b","withdrawn"].map(huntId=>({query:target,hunts:[{huntId,target}]})),skipped:{}};
+ for(const stage of ["search","detail"]){
+  let reservations=0;
+  const throttle=()=>{throw Object.assign(Error("PRIVATE"),{status:429});};
+  const client={search:async()=>stage==="search"?throttle():{rows},getItem:throttle};
+  const result=await evaluateEbayHuntPlan(plan,{identityResolver,client,reserve:()=>{reservations++;return true;},isEligible:id=>id!=="withdrawn",recentWindow,maxDetails:2});
+  assert.equal(reservations,stage==="search"?1:2);
+  assert.equal(result.requests,reservations);
+  assert.deepEqual(result.outcomes.map(r=>r.status),[stage==="search"?"CHECK_UNAVAILABLE":"REVIEW_REQUIRED","CHECK_UNAVAILABLE","CONSENT_CHANGED"]);
+  assert.ok(result.outcomes.every(r=>!r.notificationEligible));
+  assert.ok(!JSON.stringify(result).includes("PRIVATE"));
+ }
+});
+
+test("identical hunts share preview work and distinguish a gone listing from a failed credential check",async()=>{
+ const recentWindow={start:"2026-12-09T12:00:00Z",end:"2026-12-09T13:00:00Z"};
+ const summary={source:"ebay",externalId:"v1|123456789012|0",title:"Final Fantasy VII PS1 PAL",itemOriginDate:"2026-12-09T12:30:00Z"};
+ async function check(count,code,status){
+  let resolutions=0;
+  const resolver={...identityResolver,resolveTarget(t){resolutions++;return identityResolver.resolveTarget(t);}};
+  const plan={groups:[{query:target,hunts:Array.from({length:count},(_,i)=>({huntId:String(i),target:{...target}}))}],skipped:{}};
+  const client={search:async()=>({rows:[summary]}),getItem:async()=>{throw Object.assign(Error("PRIVATE"),{code,status});}};
+  const result=await evaluateEbayHuntPlan(plan,{identityResolver:resolver,client,reserve:()=>true,recentWindow,maxDetails:2});
+  assert.equal(result.requests,2);
+  assert.equal(result.outcomes.length,count);
+  assert.ok(result.outcomes.every(r=>r.status===(code==="browse_http"?"NO_CANDIDATE_IN_PAGE":"REVIEW_REQUIRED")));
+  return resolutions;
+ }
+ const single=await check(1,"browse_http",404);
+ assert.ok(single>0);
+ assert.equal(await check(2,"browse_http",410),single);
+ await check(2,"oauth_http",404);
+});

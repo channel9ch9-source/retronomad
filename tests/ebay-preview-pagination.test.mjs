@@ -276,3 +276,40 @@ test("comparison drops an unavailable selection and cannot outlive search expiry
  assert.deepEqual(h.titles(),[]);
  assert.equal(h.calls.length,2);
 });
+
+test("current result filters preserve comparison, counts and expiry without another lookup",async()=>{
+ const a=row("v1|123456789001|0","First","LIKELY_MATCH",10);
+ const b={...row("v1|123456789002|0","Second","NEEDS_REVIEW",5),autoInspected:true};
+ const c=row("v1|123456789003|0","Hidden","EXCLUDED",0);
+ const h=harness([{candidates:[a,b,c]}]);
+ await h.api.init();await h.api.run(target,h.get("searchStatus"));
+ const click=label=>h.button(label).events.click();
+ await click("Likely matches (1)");
+ assert.deepEqual(h.titles(),["First"]);
+ await click("Select to compare");
+ await click("Needs review (1)");
+ assert.deepEqual(h.titles(),["Second"]);
+ await click("Compare with selected");
+ assert.ok(h.all(h.get("liveResults")).find(n=>n.tag==="dialog").open);
+ await click("Close");await click("Remove selection");
+ await click("Details checked (1)");
+ assert.deepEqual(h.titles(),["Second"]);
+ await click("All copies (2)");
+ assert.deepEqual(h.titles(),["First","Second"]);
+ h.advance(300001);await click("Needs review (1)");
+ assert.deepEqual(h.titles(),[]);
+ assert.equal(h.calls.length,1);
+});
+
+test("a detail upgrade moves a copy out of the review filter without losing it",async()=>{
+ const a=row("v1|123456789001|0","Review copy","NEEDS_REVIEW",10);
+ const h=harness([{candidates:[a]},{candidate:{...a,tier:"LIKELY_MATCH"}}]);
+ await h.api.init();await h.api.run(target,h.get("searchStatus"));
+ await h.button("Needs review (1)").events.click();
+ await h.button("Inspect listing details").events.click();
+ assert.deepEqual(h.titles(),[]);
+ await h.button("Details checked (1)").events.click();
+ assert.deepEqual(h.titles(),["Review copy"]);
+ assert.ok(h.button("Likely matches (1)"));
+ assert.equal(h.calls.length,2);
+});

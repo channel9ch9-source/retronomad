@@ -50,3 +50,14 @@ The same pinned CSV and verified_v2 PS1 barcode table agree on the following thr
 | 3993 | Resident Evil 3 | Resident Evil 3: Nemesis | 5032921009263 |
 
 The offline proposal now contains 20 records. The source credit, limitations, withheld records and two-record Worker pilot above still apply. This was an AI-assisted data comparison without separate page review or physical inspection.
+
+## 12 December 2026 — two multi-market comparisons, offline only
+
+The separate `--reviewed-pal` option adds these two individually pinned records to the 20-record comparison. The default two-record proposal and `--reviewed-uk` remain unchanged. All three use the same pinned PSX PAL Database release, attribution and licence above.
+
+| CSV record | Title | Packaging EAN | Source country descriptors | Legacy barcode classification |
+| --- | --- | --- | --- | --- |
+| 2043 | Tomb Raider II | 5032921002837 | Netherlands, Spain, UK | PAL_SHARED |
+| 4244 | Vagrant Story | 4036636200480 | Italy, Spain | NON_UK_EXACT |
+
+The CSV and unique verified_v2 PS1 entries agree on title, packaging code and Original edition. These may share upstream data. This AI-assisted review did not inspect a physical copy or separate variant page. The proposal exports generic PAL only. Neither barcode establishes UK-specific packaging, language, contents or authenticity. Conflicting Tomb Raider II editions on records 2044 through 2046 remain withheld.

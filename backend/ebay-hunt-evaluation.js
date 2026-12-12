@@ -52,7 +52,7 @@ export async function evaluateEbayHuntPlan(plan,{identityResolver,client,reserve
  const window=recentWindow===null?null:[Date.parse(recentWindow?.start),Date.parse(recentWindow?.end)];
  if(window&&(!window.every(Number.isFinite)||window[1]<=window[0]||window[1]-window[0]>3600000))throw Error("invalid_recent_window");
  if(!Number.isInteger(maxDetails)||maxDetails<0||maxDetails>2||(maxDetails>0&&(!window||typeof client.getItem!=="function")))throw Error("invalid_detail_budget");
- const outcomes=[];let requests=0,detailAttempts=0;
+ const outcomes=[];let requests=0,detailAttempts=0,rateLimited=false;
  const coverage={normalizedRows:0,recentRows:0,undatedRows:0,hasMorePages:0,likelyRows:0,reviewRows:0,excludedRows:0,reviewReasons:{identity:0,platform:0,region:0,edition:0,completeness:0,language:0,price:0,other:0}};
  if(maxDetails)Object.assign(coverage,{detailRequests:0,detailRetrieved:0,detailUnavailable:0,detailBudgetBlocked:0});
  const eligible=async h=>{try{return await isEligible(h.huntId)===true;}catch{return false;}};
@@ -62,6 +62,11 @@ export async function evaluateEbayHuntPlan(plan,{identityResolver,client,reserve
   for(const h of original.hunts){if(await eligible(h))current.push(h);else outcomes.push(withheld(h));}
   if(!current.length)continue;
   const group={...original,hunts:current};
+  // Do not consume another reservation after the provider throttles this batch.
+  if(rateLimited){
+   outcomes.push(...current.map(h=>({huntId:h.huntId,status:"CHECK_UNAVAILABLE",notificationEligible:false})));
+   continue;
+  }
   let allowed=false;
   try{allowed=await reserve("monitor")===true;}catch{}
   if(!allowed){
@@ -89,9 +94,18 @@ export async function evaluateEbayHuntPlan(plan,{identityResolver,client,reserve
    // Retrieve additional evidence only for promising fresh summaries, and
    // only when no hunt already has a likely match. Never broaden alert criteria.
    if(maxDetails>detailAttempts){
-    const candidates=new Map();let alreadyLikely=false;
+    const candidates=new Map(),previews=new Map();let alreadyLikely=false;
     for(const hunt of group.hunts){
      if(!await eligible(hunt))continue;
+     // A shared summary page and identical parsed preferences need only
+     // one preview. Keep every eligible hunt on the detail candidate.
+     const key=JSON.stringify(hunt.target);
+     if(previews.has(key)){
+      for(const entry of previews.get(key))entry.hunts.push(hunt);
+      continue;
+     }
+     const selected=[];
+     previews.set(key,selected);
      const preview=await searchEbayCandidates(hunt.target,{client:{search:async()=>checked},identityResolver,limit});
      if(preview.rows.some(r=>r.presentation.tier==="LIKELY_MATCH")){alreadyLikely=true;break;}
      for(const row of preview.rows){
@@ -100,7 +114,7 @@ export async function evaluateEbayHuntPlan(plan,{identityResolver,client,reserve
       if(!evidence.includes("Listing title names the requested game.")||!evidence.includes("Listing explicitly names the requested platform."))continue;
       if(!(row.presentation.cautions||[]).some(c=>["region","edition","completeness","language"].some(k=>REVIEW_CATEGORIES[k].includes(c))))continue;
       const entry=candidates.get(row.externalId)||{id:row.externalId,rank:0,hunts:[]};
-      entry.rank=Math.max(entry.rank,row.presentation.rank);entry.hunts.push(hunt);candidates.set(entry.id,entry);
+      entry.rank=Math.max(entry.rank,row.presentation.rank);entry.hunts.push(hunt);selected.push(entry);candidates.set(entry.id,entry);
      }
     }
     const stillEligible=async entry=>{for(const hunt of entry.hunts)if(await eligible(hunt))return true;return false;};
@@ -118,7 +132,13 @@ export async function evaluateEbayHuntPlan(plan,{identityResolver,client,reserve
       const valid=detail?.source==="ebay"&&detail.externalId===entry.id&&(ts===null||(Number.isFinite(ts)&&ts>window[0]&&ts<=window[1]));
       if(valid){checked.rows=checked.rows.map(row=>row.externalId===entry.id?{...detail,itemOriginDate:detail.itemOriginDate??row.itemOriginDate}:row);if(groupCoverage)groupCoverage.detailRetrieved++;}
       else{checked.rows=checked.rows.filter(row=>row.externalId!==entry.id);if(groupCoverage)groupCoverage.detailUnavailable++;}
-     }catch{if(groupCoverage)groupCoverage.detailUnavailable++;}
+     }catch(error){
+      if(groupCoverage)groupCoverage.detailUnavailable++;
+      if(error?.status===429){rateLimited=true;break;}
+      if([404,410].includes(error?.status)&&error?.code==="browse_http"){
+       checked.rows=checked.rows.filter(row=>row.externalId!==entry.id);
+      }
+     }
     }
    }
    // Identical parsed filters share one evaluation of this final page.
@@ -141,7 +161,8 @@ export async function evaluateEbayHuntPlan(plan,{identityResolver,client,reserve
     outcomes.push({huntId:hunt.huntId,status:likely?"POSSIBLE_COPY":uncertain?"REVIEW_REQUIRED":"NO_CANDIDATE_IN_PAGE",notificationEligible:false});
    }
    if(groupCoverage)Object.assign(coverage,groupCoverage);
-  }catch{
+  }catch(error){
+   if(error?.status===429)rateLimited=true;
    // Discard partial group outcomes and redact provider exception details.
    const ids=new Set(group.hunts.map(h=>h.huntId));
    for(let i=outcomes.length-1;i>=0;i--)if(ids.has(outcomes[i].huntId))outcomes.splice(i,1);
