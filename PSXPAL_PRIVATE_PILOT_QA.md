@@ -1,12 +1,12 @@
 # Owner-only search and reference checks
 
-## Status on 11 December 2026
+## Status on 12 December 2026
 
-The approved #70 deployment on 11 December removed the manually set pilot variable. See the [current handoff](CURRENT_HANDOFF_2026-12-06.md) for the latest deployment and gate status. The Worker module contains two PSX PAL Database v2026.12 packaging references, rows 292 and 329, for German and Spanish Platinum Final Fantasy VII. The [separate documentary proposal](PSXPAL_PILOT_SOURCE_REVIEW_2026-12-11.md) adds 15 UK-labelled rows offline. Do not activate those as part of this QA. The earlier owner trial found no conclusive live example of either pilot code.
+The [approved #71 deployment](https://github.com/channel9ch9-source/retronomad/actions/runs/48916454763) restored the two-row pilot through an explicit profile after the #70 deployment removed its manual setting. See the [current handoff](CURRENT_HANDOFF_2026-12-06.md) for the latest deployment and gate status. The Worker module contains two PSX PAL Database v2026.12 packaging references, rows 292 and 329, for German and Spanish Platinum Final Fantasy VII. The [separate documentary proposal](PSXPAL_PILOT_SOURCE_REVIEW_2026-12-11.md) adds 15 UK-labelled rows offline. Do not activate those as part of this QA. The earlier owner trial found no conclusive live example of either pilot code.
 
 ## Before any live request
 
-Obtain owner approval for the production deployment, configuration and bounded owner test. Use the validated main revision. The explicit `owner-search-test-psxpal` profile enables the owner-only interactive search and the two reviewed pilot rows together. Ordinary `owner-search-test` enables the same private search without the pilot. Every other profile explicitly disables the pilot. Keep public eBay access, scheduled monitoring and email off. Do not change limits. Check the deployed revision, owner session and server variables first. If the pilot is unavailable, report that comparison as untested. Flag changes and rollback need separate permission unless already authorised.
+The owner has approved this deployment, pilot restoration and one bounded comparison. No further deployment or flag change is needed for this pass. The explicit `owner-search-test-psxpal` profile enables the owner-only interactive search and the two reviewed pilot rows together. Ordinary `owner-search-test` enables the same private search without the pilot. Every other profile explicitly disables the pilot. Keep public eBay access, scheduled monitoring and email off. Do not change limits. Check the deployed revision, owner session and server variables first. If the pilot is unavailable, report that comparison as untested. Flag changes and rollback need separate permission unless already authorised.
 
 Open [the private search page](https://grailraven.com/search?privatePreview=1) signed in as the authorised owner. The initial allowance check reads existing counters without spending a Browse request. Look for **30 of 30 requests left** and **PSX PAL pilot on** before the consolidated pilot test. The balance updates after each search or detail response. Reload this page without clicking Search to recheck the balance. A full-allowance time assumes no further requests. It is the UTC hour at which the last counted reservation ages out of the local window. Reservations remain atomic and independent of the displayed snapshot. The figure says nothing about eBay’s own quota or the availability of particular listings.
 
@@ -31,6 +31,18 @@ No pagination, repeated searches, additional English-only runs or retries in thi
 5. Compare the number of usable, distinct copies and the effort to identify them. Check that explanations agree with evidence and record misleading likely results separately. More rows alone do not show higher recall. This bounded first-page sample cannot measure all available inventory.
 
 Before any wider testing, separately establish provider rights and capacity, actual notification delivery with consent, and desktop/mobile usability. The unconfirmed notification trial is outside this owner-search budget.
+
+## Earlier owner observations for comparison
+
+These are the owner's 11 December counts on #64, before the page size and automatic inspection changes. Each triplet gives likely, review and excluded counts.
+
+| Game | Standard | Expanded | Upgraded after automatic inspection |
+| --- | --- | --- | --- |
+| Final Fantasy VII on PS1 | 1 / 12 / 7 | 4 / 17 / 24 | 1 |
+| Silent Hill 2 on PS2 | 0 / 5 / 15 | 0 / 14 / 27 | 0 |
+| Shenmue on Dreamcast | 0 / 13 / 7 | Allowance exhausted | Unknown |
+
+Record the new counts alongside the earlier observations. A blocked search is missing evidence, never a zero. Inventory can change between runs, so check the quality of likely copies and the additional unique results in the current run before drawing conclusions.
 
 ## Which searches add coverage?
 

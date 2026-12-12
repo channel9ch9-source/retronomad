@@ -1,6 +1,6 @@
 # GrailRaven — current handoff, 6 December 2026
 
-> **Latest update, 11 December 2026.** Start with the [owner release record](#owner-search-deployment-and-allowance) and [consolidated owner QA plan](PSXPAL_PRIVATE_PILOT_QA.md). The deployment record below supersedes older snapshots.
+> **Latest update, 12 December 2026.** Start with the [owner release record](#owner-search-deployment-and-allowance) and [consolidated owner QA plan](PSXPAL_PRIVATE_PILOT_QA.md). The deployment record below supersedes older snapshots.
 
 **Read this before the historical sections of NEXT_CHAT_HANDOFF.md, PROJECT_STATE.md and ROADMAP.md.** This snapshot records the 28 November–6 December independent-catalogue/eBay work and the current chat's search/artwork/monitoring progress. Older statements saying eBay access was rejected, only 100 titles are public, or IGDB execution is merely awaited are superseded by the status below. The repository is authoritative, but distinguish validated development code from deployed features.
 
@@ -594,6 +594,14 @@ The follow-up code at `d7ad944` adds the collapsed **What each search found** br
 **Next decision** — after validating the merged revision, obtain explicit owner approval before a production deployment or any production configuration change. No public marketplace access, no automatic marketplace image analysis and no reactivation of the expired notification trial. The useful next measurement is actual additional copies worth inspecting per request. Keep the last live deployment distinct from newer work on main.
 
 ## Owner search deployment and allowance
+
+**Live on 12 December 2026** — [PR #71](https://github.com/channel9ch9-source/retronomad/pull/71) merged as `a5c7a852a8c4ad7380624d5488718c331793e80d`. The [approved production deployment](https://github.com/channel9ch9-source/retronomad/actions/runs/48916454763) used `owner-search-test-psxpal`. Worker `b5eadeba-b61a-4f68-a975-81a61e3192c9` reports owner-only eBay search and the PSX PAL pilot enabled. Scheduled monitoring and notification delivery are disabled. No pending migrations. All 455 tests, isolated Worker checks and production smoke passed, including the 8,462-game count, allowance display assets, denial of public eBay access and absence of private headers on anonymous responses. The pre-existing US configuration is unchanged.
+
+[Source validation](https://github.com/channel9ch9-source/retronomad/actions/runs/48916214454) regenerated the two approved pilot records exactly. The 15 other proposals remain offline. [Application checks](https://github.com/channel9ch9-source/retronomad/actions/runs/48916214457), [catalogue regression](https://github.com/channel9ch9-source/retronomad/actions/runs/48916214501) and [merged app](https://github.com/channel9ch9-source/retronomad/actions/runs/48916381550) passed.
+
+**Live test pending** — The owner approved the bounded three-game comparison. No new Browse requests were made. The workspace lacks access to the authenticated owner balance. At or after 20:00 GMT on 12 December, confirm **30 of 30 requests left** and **PSX PAL pilot on** in [private search](https://grailraven.com/search?privatePreview=1) before starting. Later reservations can move this time. Follow the [test plan](PSXPAL_PRIVATE_PILOT_QA.md). The display comes from local D1 counters. Its value in the actual owner session and the outcome of a positive barcode lookup remain unverified.
+
+### Previous release and reason for the follow-up
 
 On 11 December 2026 [#70](https://github.com/channel9ch9-source/retronomad/pull/70) merged as `d9b16f944694efb441d39d5a71ca7f16f38c8330`. [Application](https://github.com/channel9ch9-source/retronomad/actions/runs/48878861257), [catalogue regression](https://github.com/channel9ch9-source/retronomad/actions/runs/48878861239) and [main](https://github.com/channel9ch9-source/retronomad/actions/runs/48879068096) passed. With owner approval, [deployment 48880355820](https://github.com/channel9ch9-source/retronomad/actions/runs/48880355820) published that revision with `owner-search-test`, Worker `cd6e54eb-09f8-4f31-81f5-4fee8f3c39c2`. All 451 tests, isolated checks and production smoke passed. Catalogue 8,462. No pending D1 migrations. Public eBay remained unavailable, monitoring and notifications off, legacy US configuration unchanged. Wrangler removed the manually enabled `PSXPAL_PRIVATE_PILOT_ENABLED` variable when applying the generated configuration.
 
