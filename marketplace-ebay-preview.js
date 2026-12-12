@@ -171,6 +171,70 @@
   }catch{if(!ctrl.signal.aborted&&active===snapshot)notice.textContent="Could not retrieve more listings.";}
   finally{if(controller===ctrl)controller=null;button.disabled=false;}
  }
+ const marketLabels={UK_EXACT:"UK reference match",UK_SHARED_PAL:"Shared UK/PAL",UK_VISUAL_REQUIRED:"UK claimed; check packaging",PAL_EUROPE:"European PAL",PAL_SHARED:"Shared PAL",UK_COMPATIBLE_EU_ENGLISH:"European English release",NON_UK_EXACT:"Non-UK release"};
+ const contentsLabels={complete:"Complete (claimed)",no_manual:"No manual",disc_only:"Disc only",incomplete:"Incomplete",unknown:"Contents unconfirmed"};
+ const editionLabel=row=>["Original / not flagged","Unknown"].includes(row.edition)?"Edition unconfirmed":row.edition;
+ // Pin one ID within the active results only. Always read fresh visible rows
+ // after pagination or inspection, never retain a second listing snapshot.
+ function comparisonControls(output,visible){
+  const snapshot=active;
+  let pinned=visible.find(row=>row.itemId&&row.itemId===snapshot.compareId);
+  if(!pinned)snapshot.compareId=null;
+  const buttons=new Map();
+  const dialog=append(output,"dialog","gr-compare");
+  dialog.setAttribute("aria-label","Compare two copies");
+  dialog.addEventListener("close",()=>{if(!dialog.open)dialog.replaceChildren();});
+  function compare(pair){
+   dialog.replaceChildren();
+   const head=append(dialog,"div","gr-compare-head");
+   append(head,"strong","","Compare copies");
+   const close=append(head,"button","gr-compare-button","Close");close.type="button";
+   close.addEventListener("click",()=>dialog.close());
+   append(dialog,"p","",fixture()?"Synthetic examples":"eBay UK · Seller claims only. Delivery and physical copies are unverified.");
+   const grid=append(dialog,"div","gr-compare-grid");
+   function field(label,read){
+    append(grid,"strong","",label);
+    for(const row of pair)append(grid,"div","",read(row)||"Unconfirmed");
+   }
+   for(const row of pair){
+    const cell=append(grid,"div","");
+    const href=!fixture()&&safeUrl(row.url);
+    const title=append(cell,href?"a":"b","",row.title||"Untitled candidate");
+    if(href){title.href=href;title.target="_blank";title.rel="noopener noreferrer";}
+   }
+   field("Match",r=>r.tier==="LIKELY_MATCH"?"Likely match":"Needs review");
+   field("Item price",r=>money(r.itemPrice));
+   field("Estimated postage",r=>money(r.postageEstimate));
+   field("Edition",editionLabel);
+   field("Contents",r=>contentsLabels[r.completeness]);
+   field("Release market",r=>marketLabels[r.market]||({PAL_CLAIM:"PAL claimed",NTSC_CLAIM:"NTSC claimed",CONFLICTING:"Conflicting claims"})[r.regionEvidence?.hardwareFamily]);
+   field("Condition",r=>r.condition);
+   field("Supporting evidence",r=>r.evidence?.join(" "));
+   field("Checks still needed",r=>r.cautions?.join(" "));
+   dialog.showModal();
+   dialog.scrollTop=0;
+  }
+  function update(){
+   for(const [row,button] of buttons){
+    button.textContent=!pinned?"Select to compare":row===pinned?"Clear selection":"Compare with selected";
+    button.setAttribute("aria-pressed",String(row===pinned));
+   }
+  }
+  return {
+   add(row,parent){
+    if(!row.itemId||visible.length<2)return;
+    const button=append(parent,"button","gr-compare-button");button.type="button";
+    buttons.set(row,button);
+    button.addEventListener("click",()=>{
+     if(!current()||active!==snapshot||!output.contains(button))return;
+     if(pinned&&row!==pinned){compare([pinned,row]);return;}
+     pinned=pinned?null:row;
+     snapshot.compareId=pinned?.itemId||null;
+     update();
+    });
+   },update
+  };
+ }
  function render(){
   if(!current())return;
   const {data,target}=active;
@@ -221,6 +285,7 @@
     button.addEventListener("click",()=>{if(current()&&!controller&&!detailController)run(target,$("searchStatus"),{expanded:true});});
    }
   }
+  const comparison=comparisonControls(output,visible);
   for(const row of visible){
    const card=append(output,"article","v2-card gr-ebay-card"),cover=append(card,"div","v2-cover gr-ebay-photo");
    const photo=!fixture()&&safeUrl(row.imageUrl,true);
@@ -229,10 +294,7 @@
    const body=append(card,"div","v2-cardbody"),chips=append(body,"div","v2-chips");
    append(chips,"span",row.tier==="LIKELY_MATCH"?"v2-chip gr-ebay-likely":"v2-chip review",row.tier==="LIKELY_MATCH"?"Likely match — seller evidence":"Needs review");
    append(body,"h3","v2-title",row.title||"Untitled candidate");
-   const marketLabels={UK_EXACT:"UK reference match",UK_SHARED_PAL:"Shared UK/PAL",UK_VISUAL_REQUIRED:"UK claimed; check packaging",PAL_EUROPE:"European PAL",PAL_SHARED:"Shared PAL",UK_COMPATIBLE_EU_ENGLISH:"European English release",NON_UK_EXACT:"Non-UK release"};
-   const contentsLabels={complete:"Complete (claimed)",no_manual:"No manual",disc_only:"Disc only",incomplete:"Incomplete",unknown:"Contents unconfirmed"};
-   const edition=["Original / not flagged","Unknown"].includes(row.edition)?"Edition unconfirmed":row.edition;
-   append(body,"p","v2-meta-line",[edition,contentsLabels[row.completeness]||row.completeness,marketLabels[row.market]||row.market,row.condition].filter(Boolean).join(" · "));
+   append(body,"p","v2-meta-line",[editionLabel(row),contentsLabels[row.completeness]||row.completeness,marketLabels[row.market]||row.market,row.condition].filter(Boolean).join(" · "));
    if(row.tier==="NEEDS_REVIEW"&&Array.isArray(row.cautions)){
     const check=row.cautions.find(note=>note&&!["Physical copy and seller claims are not independently verified.","Delivered price is unconfirmed.","Catalogue title recognized; detailed physical-release reference coverage is limited."].includes(note));
     if(check)append(body,"p","v2-meta-line","Why review? "+check);
@@ -283,6 +345,7 @@
    const actions=append(body,"div","gr-ebay-actions");
    const href=!fixture()&&safeUrl(row.url);
    if(href){const a=append(actions,"a","","View on eBay ↗");a.href=href;a.target="_blank";a.rel="noopener noreferrer";}
+   comparison.add(row,actions);
    function requestButton(parent,label){
     const controls=append(parent,"div","gr-ebay-inspect");
     const button=append(controls,"button","v2-search-submit",label);button.type="button";
@@ -333,6 +396,7 @@
    if(row.postageEstimate!=null)append(price,"p","","Postage estimate: "+money(row.postageEstimate));
    append(price,"p","","Delivery unconfirmed");
   }
+  comparison.update();
   if(!visible.length)append(output,"p","v2-preview-note","No candidates in the pages checked meet the selected filters. Try broader criteria or check more listings.");
   if(Number.isInteger(data.nextOffset)){
    const controls=append(output,"div","v2-desc");

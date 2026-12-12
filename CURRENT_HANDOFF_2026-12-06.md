@@ -640,3 +640,9 @@ The owner approved one combined production update for #74 and [#75](https://gith
 The owner-search-test-psxpal profile retained private search, two pilot rows and the 30-request cap. Recurring monitoring and notifications remain off. The 20-row proposal and local photo reader remain offline. No live Browse requests or authenticated owner balance checks occurred during rollout.
 
 Next follow PSXPAL_PRIVATE_PILOT_QA.md after confirming the current owner display reads 30 of 30 and pilot on. Use Show checked details before considering an optional manual request. Live search quality and actual request savings remain unmeasured.
+
+## 12 December 2026 — compare two current private results, undeployed
+
+Choose **Select to compare** on one visible card, then **Compare with selected** on another. Close the comparison to keep the first selection for the next pair. The view keeps item price and postage estimates separate, shows seller evidence and outstanding checks, and makes no new Browse requests. Only a selected ID is added to the current in-memory search. Sorting preserves selection, fresh detail replaces prior evidence, and removal, a new search or expiry clears stale selections. No persistent shortlist.
+
+467 local tests, static build and fixture smoke passed. Offline Chromium exercised opening, Escape and clearing at 1366, 390 and 320 pixels with synthetic data. No marketplace requests or production changes. The live comparison plan still targets deployed revision 2ece63e. The side-by-side control requires a separately approved future release.
