@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 import vm from "node:vm";
 const source=await readFile(new URL("../marketplace-ebay-preview.js",import.meta.url),"utf8");
-function harness(responses,{owner=false,requested=true,denied=false,ownerHeaders={}}={}){
+function harness(responses,{owner=false,requested=true,denied=false,ownerHeaders={},capabilities=[]}={}){
  const nodes=new Map();
  class Node {
   constructor(tag="div"){this.tag=tag;this.children=[];this.events={};this.style={};this.textContent="";this.options=[{}, {}, {}];this.selectedIndex=0;}
@@ -16,7 +16,7 @@ function harness(responses,{owner=false,requested=true,denied=false,ownerHeaders
  const doc={getElementById:get,createElement:t=>new Node(t),addEventListener(){}};
  const calls=[],requests=[];let time=1000;
  const window={APP_CONFIG:owner?{accountSyncEnabled:true}:{ebayPreviewEnabled:true,ebayPreviewFixture:true},location:owner?new URL("https://grailraven.com/search"+(requested?"?privatePreview=1":"")):new URL("http://127.0.0.1:8789/search"),addEventListener(){}};
- const context={window,document:doc,URL,URLSearchParams,AbortController,AbortSignal,Date:class extends Date{static now(){return time;}},setTimeout:()=>1,clearTimeout(){},fetch:async (url,init)=>{calls.push(url);requests.push({url,init});if(url.endsWith("/capability"))return new Response(null,{status:denied?404:204,headers:ownerHeaders});assert.ok(responses.length);const response=responses.shift();return response instanceof Response?response:Response.json(response);}};
+ const context={window,document:doc,URL,URLSearchParams,AbortController,AbortSignal,Date:class extends Date{static now(){return time;}},setTimeout:()=>1,clearTimeout(){},fetch:async (url,init)=>{calls.push(url);requests.push({url,init});if(url.endsWith("/capability"))return new Response(null,{status:capabilities.shift()??(denied?404:204),headers:ownerHeaders});assert.ok(responses.length);const response=responses.shift();return response instanceof Response?response:Response.json(response);}};
  vm.runInNewContext(source,context);
  function all(n){return [n,...n.children.flatMap(all)];}
  const button=text=>all(get("liveResults")).find(n=>n.tag==="button"&&n.textContent===text);
@@ -157,4 +157,33 @@ test("private preview shows remaining reservations and UTC refill after owner au
  const denied=harness([],{owner:true,denied:true,ownerHeaders});
  await denied.api.init();
  assert.equal(denied.get("privateSearchAllowance").textContent,"");
+});
+
+test("failed private check explains sign-in and retries without spending a search",async()=>{
+ const ownerHeaders={"x-grailraven-search-limit":"30","x-grailraven-search-remaining":"30","x-grailraven-psxpal":"on"};
+ const h=harness([],{owner:true,capabilities:[404,204],ownerHeaders});
+ h.window.RetroNomadAccount={me:async()=>({authenticated:false})};
+ await h.api.init();
+ const notice=h.get("privateSearchAccess");
+ assert.equal(notice.hidden,false);
+ assert.match(notice.children[0].textContent,/signed out/);
+ assert.equal(notice.children[1].href,"/account?privatePreview=1");
+ assert.equal(h.api.enabled(),false);
+ await notice.children[2].events.click();
+ assert.equal(h.api.enabled(),true);
+ assert.equal(notice.hidden,true);
+ assert.match(h.get("privateSearchAllowance").textContent,/30 of 30/);
+ assert.deepEqual(h.calls,Array(2).fill("/api/private/ebay/capability"));
+});
+
+test("a signed-in account cannot override a failed owner check",async()=>{
+ const h=harness([],{owner:true,denied:true});
+ h.window.RetroNomadAccount={me:async()=>({authenticated:true})};
+ await h.api.init();
+ const notice=h.get("privateSearchAccess");
+ assert.match(notice.children[0].textContent,/signed in, but/);
+ await notice.children[2].events.click();
+ await h.api.run(target,h.get("searchStatus"));
+ assert.equal(h.api.enabled(),false);
+ assert.deepEqual(h.calls,Array(2).fill("/api/private/ebay/capability"));
 });

@@ -129,7 +129,8 @@ q("#sendLink").addEventListener("click",async()=>{
  const btn=q("#sendLink"),email=q("#email").value.trim();q("#signinMessage").textContent="";
  btn.disabled=true;
  try{
-  const r=await RetroNomadAccount.requestSignIn(email,location.origin+location.pathname);
+  const privateSearch=new URLSearchParams(location.search).get("privatePreview")==="1";
+  const r=await RetroNomadAccount.requestSignIn(email,location.origin+(privateSearch?"/search?privatePreview=1":location.pathname));
   q("#signinMessage").textContent=r.message||"Check your email for the one-time sign-in link.";
  }catch(e){q("#signinMessage").textContent=e.message;}
  finally{btn.disabled=false;}

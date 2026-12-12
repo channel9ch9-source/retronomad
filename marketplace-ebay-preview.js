@@ -1,4 +1,4 @@
-// Private preview only; production runtime does not enable this module.
+// Local fixtures or an explicitly requested, server-authorised owner session.
 (function(){
  "use strict";
  const $=id=>document.getElementById(id);
@@ -36,19 +36,60 @@
    // an earlier balance as current if this response never arrives.
    showAllowance(null);
    const response=await fetch(privateRoute+action,{method:"POST",credentials:"same-origin",cache:"no-store",signal,headers:{...headers,"content-type":"application/json"},body:JSON.stringify(Object.fromEntries(params))});
-   if(!signal.aborted)showAllowance(response);
+   if(!signal.aborted){showAllowance(response);if(!$("privateSearchAllowance")?.hidden)accessMessage("");}
    return response;
   }
   if(!localEnabled())return Promise.reject(new Error("preview_unavailable"));
   return fetch(route+(action==="item"?"/item":"")+"?"+params,{signal,cache:"no-store",headers});
  }
+ let accessVersion=0;
+ function accessMessage(message,retry=false){
+  const box=$("privateSearchAccess");
+  const version=++accessVersion;
+  if(!box)return;
+  box.replaceChildren();
+  box.hidden=!message;
+  if(!message)return;
+  const label=append(box,"span","",message);
+  if(!retry)return;
+  const link=append(box,"a","","Open account");
+  link.href="/account?privatePreview=1";
+  const button=append(box,"button","","Retry access");
+  button.type="button";
+  button.addEventListener("click",async()=>{
+   button.disabled=true;
+   await init();
+   if(ownerEnabled)$("searchStatus").textContent="Access confirmed. Select a game and use Search listings.";
+  });
+  // Only the capability endpoint can grant access. Account state helps
+  // explain a denial without exposing the configured owner or email.
+  window.RetroNomadAccount?.me?.().then(session=>{
+   if(version!==accessVersion)return;
+   if(session.authenticated===false){
+    label.textContent="You’re signed out in this browser. Sign in with the owner account to see the allowance and search eBay UK.";
+    link.textContent="Sign in";
+   }else if(session.authenticated===true){
+    label.textContent="You’re signed in, but private search access couldn’t be confirmed. Check the account or retry.";
+   }
+  }).catch(()=>{});
+ }
  async function checkOwner(){
   if(!ownerRequested())return false;
+  accessMessage("Checking private search access…");
   try{
    const response=await fetch(privateRoute+"capability",{method:"POST",credentials:"same-origin",cache:"no-store",signal:AbortSignal.timeout(5000),headers:{"content-type":"application/json","x-grailraven-preview":"1"},body:"{}"});
-   if(response.status===204)showAllowance(response);
-   return response.status===204;
-  }catch{return false;}
+   if(response.status===204){
+    showAllowance(response);
+    accessMessage($("privateSearchAllowance")?.hidden?"Private search is available. The allowance could not be read. Reload to check it.":"");
+    return true;
+   }
+   if([401,403,404].includes(response.status)){
+    accessMessage("Private search access couldn’t be confirmed. Check your account in this browser.",true);
+    return false;
+   }
+  }catch{}
+  accessMessage("The private search check failed. Check your connection and retry.",true);
+  return false;
  }
  function append(parent,tag,cls,text){
   const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=String(text);parent.append(n);return n;
@@ -65,6 +106,9 @@
  function accessLost(response){
   if(!ownerEnabled||![401,403,404].includes(response.status))return false;
   stop();
+  ownerEnabled=false;
+  showAllowance(null);
+  accessMessage("Private search access was lost. Check your account in this browser.",true);
   $("resultsHeading").textContent="Private search unavailable";
   $("resultNote").textContent="No current listings can be shown.";
   $("searchStatus").textContent="Private access could not be confirmed. Sign in again or check preview configuration.";
@@ -297,11 +341,13 @@
    status.textContent=e.status===429?"Private testing limit reached. Try again when the allowance refreshes.":ownerEnabled?"Private search unavailable. Sign in again or check preview configuration.":"Search failed. Check the local preview server and try again.";
   }finally{if(controller===ctrl)controller=null;}
  }
- let initialized=false;
+ let initialized=false,checking=null;
  async function init(){
-  if(initialized)return;
-  if(!localEnabled())ownerEnabled=await checkOwner();
-  if(!enabled())return;
+  if(!localEnabled()&&!ownerEnabled){
+   if(!checking)checking=checkOwner().finally(()=>{checking=null;});
+   ownerEnabled=await checking;
+  }
+  if(!enabled()||initialized)return;
   initialized=true;
   $("regionUs").checked=false;$("regionUs").disabled=true;
   // Owner capability can resolve after a Saved Hunt has restored its filters.
@@ -314,7 +360,7 @@
   $("resultsHeading").textContent="Private eBay preview — choose a game";
   $("resultNote").textContent=fixture()?"Synthetic test data only.":"Live eBay UK search; results are not independently verified.";
   window.addEventListener("pagehide",stop);
-  window.addEventListener("pageshow",event=>{if(event.persisted&&ownerEnabled){stop();window.location.reload();}});
+  window.addEventListener("pageshow",event=>{if(event.persisted&&ownerRequested()){stop();window.location.reload();}});
   document.addEventListener("visibilitychange",()=>{if(active)current();});
  }
  window.GrailRavenEbayPreview={enabled,init,stop,run};
