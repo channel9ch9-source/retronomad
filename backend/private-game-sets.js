@@ -4,11 +4,16 @@ import {privateAliasRemainder} from "./catalogue-identity.js";
 const number="(?:[2-9]|[1-9][0-9]|two|three|four|five|six|seven|eight|nine|ten)";
 const count=new RegExp("\\b"+number+" (?:games|titles|game (?:set|collection|bundle|lot|pack))\\b");
 const countedOffer=new RegExp("\\b(?:includes?|contains?|comes with|set of|lot of|bundle of|collection of) "+number+" (?:games|titles)\\b");
+const additionalOffer=new RegExp("\\b(?:(?:includes?|contains?|comes with) all|pack of) "+number+" (?:games|titles)\\b");
 const normalized=text=>text.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu," ").trim();
 function explicitSet(text,isTitle){
  const n=normalized(text).replace(/\b(?:playstation|ps) 2 games\b/g," ");
  if(/\b(?:not|no|without|other listings|choose|pick|select|buy|save|discount|postage|shipping|if|possibly|may|might|sold separately)\b/.test(n)||text.includes("?"))return false;
- return countedOffer.test(n)||(isTitle&&count.test(n));
+ if(countedOffer.test(n)||(isTitle&&count.test(n)))return true;
+ if(/\b(?:separately|choice|either|also available|compatible with)\b/.test(n))return false;
+ if(/\b(?:games|titles) (?:manuals?|cases?|boxes|covers?|guides?|discs?|disks?|demos?|only on)\b/.test(n))return false;
+ const paired=/\b(?:includes?|contains?|comes with) (?:both games|both titles|(?:a )?(?:two|2) game (?:set|pack|collection))\b/.test(n);
+ return paired||additionalOffer.test(n);
 }
 function seriesPair(title,target,resolver){
  // Require an anchored game title and independent catalogue support for

@@ -36,6 +36,7 @@ export function classifyCandidate(target, listing, {identityResolver,privateEvid
   const classified = PALScout.classifyMarketplaceListing(listing, {
     platform: target?.platform || "",
     ...(identityResolver?{catalogueIdentity:identity}:{}),
+    ...(privateEvidence?{privateContents:true}:{}),
     ...(attributeTitle!==undefined?{attributeTitle}:{})
   });
   const match = Matcher.evaluate(target || {}, classified);

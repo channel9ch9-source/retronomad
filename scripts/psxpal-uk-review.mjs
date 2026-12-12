@@ -21,16 +21,20 @@ const reviewed=[
   [4245, "ps1:vagrant-story", "4036636200459", "b433cf83aaa95b1f2bf22b67ed8b0f6b217c9dc7333c473aaf08b090aab655aa"],
   [4441, "ps1:koudelka", "3546430010006", "d7cc52162c4a65a5023d16e28f471e417d9b5b43688e1ec3656d67e9863399db"],
   [4663, "ps1:final-fantasy-ix", "4036636200558", "5a35601e36e4718647824da11e7e6b16e0687b92459e7296c05cf0284c300a78"],
-  [4951, "ps1:dino-crisis-2", "5028587083617", "d3bb6c98ee9f4a8dcd96008c6c67b61baaa03eace454e167cb275597bb991c45"]
+  [4951, "ps1:dino-crisis-2", "5028587083617", "d3bb6c98ee9f4a8dcd96008c6c67b61baaa03eace454e167cb275597bb991c45"],
+  // 12 December 2026. Exact alternate titles, with the short source names pinned.
+  [2830, "ps1:rival-schools-united-by-fate", "5028587082092", "640c86ecd813eb7c280b536866aaa71bc4f608ce853e07b0c118d5ebc3c33ad1", "Rival Schools"],
+  [3884, "ps1:tenchu-2-birth-of-the-stealth-assassins", "5030917010996", "3cbceed809e22430ee7919f272904b237180fae5553d07515a9c3073d828ad2f", "Tenchu 2"],
+  [3993, "ps1:resident-evil-3-nemesis", "5032921009263", "8bbf2dc67cbc5ea0e54de5ac51b3d782161691a9d9205ba5dd6ab31fc445726a", "Resident Evil 3"]
 ];
 
 export function reviewedUKRows(packet){
   if(packet.manifestHash!==manifest)throw Error("Re-review required for changed PSX PAL manifest");
-  return reviewed.map(([id,game,gtin,digest])=>{
+  return reviewed.map(([id,game,gtin,digest,shortTitle])=>{
     const matches=packet.rows.filter(r=>r.sourceRecord===id);
     const r=matches[0];
     if(matches.length!==1||r.digest!==digest||r.catalogueId!==game||r.gtin!==gtin||
-       r.title!==r.sourceTitle||r.edition!=="Original"||r.countries?.length!==1||r.countries[0]!=="UK"){
+       (shortTitle ? r.sourceTitle!==shortTitle||r.sourceAltTitle!==r.title : r.title!==r.sourceTitle)||r.edition!=="Original"||r.countries?.length!==1||r.countries[0]!=="UK"){
       throw Error("Changed UK review row "+id);
     }
     const old=RELEASE_EVIDENCE.filter(e=>e[3]==="barcode"&&e[4].padStart(14,"0")===gtin.padStart(14,"0"));
@@ -38,7 +42,7 @@ export function reviewedUKRows(packet){
        old[0][5]!=="UK_EXACT"||old[0][6]!=="verified_v2"){
       throw Error("Legacy evidence missing, ambiguous or conflicting for "+id);
     }
-    return {sourceRecord:id,catalogueId:game,sourceUrl:r.sourceUrl,digest,
-      evidenceNote:"Pinned CSV and legacy PS1 barcode entry agree on title, Original edition and UK label. Sources may overlap. No separate page or physical inspection. Generic PAL and packaging GTIN only."};
+    return {sourceRecord:id,catalogueId:game,sourceUrl:r.sourceUrl,digest,reviewedAt:shortTitle?"2026-12-12":"2026-12-11",
+      evidenceNote:(shortTitle?"Pinned CSV alternate title":"Pinned CSV")+" and legacy PS1 barcode entry agree on title, Original edition and UK label. Sources may overlap. No separate page or physical inspection. Generic PAL and packaging GTIN only."};
   });
 }

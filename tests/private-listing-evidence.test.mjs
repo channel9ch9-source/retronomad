@@ -113,3 +113,17 @@ test("counts and punctuation inside a title are not listing claims",async()=>{
  expectTier(await evaluate(11,["PAL CIB"],{editionPreference:"any"}),"LIKELY_MATCH");
  expectTier(await evaluate(11,["PAL? CIB"],{editionPreference:"any"}),"NEEDS_REVIEW");
 });
+test("detail claims distinguish game sets and missing cases from intact boxed games",async()=>{
+ const title="Final Fantasy VII PS1 PAL black label CIB";
+ const details=values=>evaluate(0,values.map(sellerDescriptionEvidence=>({title,sellerDescriptionEvidence})));
+ expectTier(await details(["No case. Damage to disc.","Case is missing.","Box not included.","Without the case.","Includes both games.","Contains all three titles.","Comes with a two-game pack."]),"EXCLUDED");
+ expectTier(await details(["No case damage.","Includes both game discs.","Includes both games?","Choose either of the two games.","Includes all three discs."]),"LIKELY_MATCH");
+});
+test("seller questions do not establish completeness, printed language or edition",async()=>{
+ const title="Final Fantasy VII PS1 PAL black label";
+ const [question]=await evaluate(0,[{title,sellerDescriptionEvidence:"Boxed with manual? English cover?"}]);
+ assert.notEqual(question.presentation.tier,"LIKELY_MATCH");
+ assert.equal(question.classification.englishFriendly,null);
+ expectTier(await evaluate(1,["PAL CIB Re-issue"]),"LIKELY_MATCH");
+ for(const r of await evaluate(1,["PAL CIB Re-issue rear cover","PAL CIB Re-issue?"]))assert.notEqual(r.presentation.tier,"LIKELY_MATCH");
+});

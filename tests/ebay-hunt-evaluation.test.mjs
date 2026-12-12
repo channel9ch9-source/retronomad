@@ -52,7 +52,7 @@ test("a possible copy must also pass private seller checks on the same snapshot,
  const listing={source:"ebay",externalId:"v1|123456789012|0",title,itemOriginDate:"2026-12-09T12:30:00Z"};
  const plan={groups:[{query:target,hunts:[{huntId:"a",target}]}],skipped:{}};
  const recentWindow={start:"2026-12-09T12:00:00Z",end:"2026-12-09T13:00:00Z"};
- for(const sellerDescriptionEvidence of ["Disc 2 is missing.","Includes 3 games.","Manual was lost.","Bonus disc is missing."]){
+ for(const sellerDescriptionEvidence of ["Disc 2 is missing.","Includes 3 games.","Manual was lost.","Bonus disc is missing.","Includes both games.","Case is missing."]){
   let reserved=0;
   const client={search:async()=>({rows:[{...listing,sellerDescriptionEvidence}]}),getItem:async()=>assert.fail("unplanned detail")};
   const result=await evaluateEbayHuntPlan(plan,{identityResolver,client,recentWindow,maxDetails:2,includeDiagnostics:true,reserve:()=>{reserved++;return true;}});
@@ -67,4 +67,22 @@ test("a possible copy must also pass private seller checks on the same snapshot,
  const extra={...listing,title:"Final Fantasy VII PS1 PAL UK CIB",sellerDescriptionEvidence:"Original UK release."};
  const result=await evaluateEbayHuntPlan(plan,{identityResolver,client:{search:async()=>({rows:[extra]})},reserve:()=>true});
  assert.equal(result.outcomes[0].status,"REVIEW_REQUIRED");
+});
+test("identical hunts share final decisions only within one lookup",async()=>{
+ let resolutions=0,lookups=0;
+ const resolver={...identityResolver,resolveTarget(t){resolutions++;return identityResolver.resolveTarget(t);}};
+ const hunts=["a","b"].map(huntId=>({huntId,target:{...target}}));
+ const plan={groups:[{query:target,hunts}],skipped:{}};
+ const title="Final Fantasy VII PS1 PAL UK black label CIB SCES-00867";
+ const client={search:async()=>({rows:[{source:"ebay",title,sellerDescriptionEvidence:lookups++?"Case is missing.":""}]})};
+ const run=()=>evaluateEbayHuntPlan(plan,{identityResolver:resolver,client,reserve:()=>true,includeDiagnostics:true});
+ const first=await run();
+ assert.equal(first.coverage.likelyRows,2);
+ const shared=resolutions;
+ assert.ok(shared>0);
+ plan.groups[0].hunts=hunts.slice(0,1);
+ const second=await run();
+ assert.equal(resolutions,shared*2);
+ assert.equal(second.coverage.likelyRows,0);
+ assert.equal(second.outcomes[0].notificationEligible,false);
 });

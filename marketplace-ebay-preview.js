@@ -233,6 +233,10 @@
    const contentsLabels={complete:"Complete (claimed)",no_manual:"No manual",disc_only:"Disc only",incomplete:"Incomplete",unknown:"Contents unconfirmed"};
    const edition=["Original / not flagged","Unknown"].includes(row.edition)?"Edition unconfirmed":row.edition;
    append(body,"p","v2-meta-line",[edition,contentsLabels[row.completeness]||row.completeness,marketLabels[row.market]||row.market,row.condition].filter(Boolean).join(" · "));
+   if(row.tier==="NEEDS_REVIEW"&&Array.isArray(row.cautions)){
+    const check=row.cautions.find(note=>note&&!["Physical copy and seller claims are not independently verified.","Delivered price is unconfirmed.","Catalogue title recognized; detailed physical-release reference coverage is limited."].includes(note));
+    if(check)append(body,"p","v2-meta-line","Why review? "+check);
+   }
    const evidenceBox=append(body,"details","gr-ebay-evidence");
    evidenceBox.open=row.detailLoaded===true;
    append(evidenceBox,"summary","","Matching evidence and checks");

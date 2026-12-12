@@ -24,7 +24,7 @@ if(!selected.length)throw Error("No exact eligible pilot records");
 if(option==="--reviewed-uk"){
  if(selected.length!==2||selected[0].sourceRecord!==292||selected[1].sourceRecord!==329)throw Error("Pilot baseline changed");
  for(const row of reviewedUKRows(packet)){
-  selected.push({...row,decision:"APPROVE_REFERENCE_FACTS",scope,reviewedBy:"Codex (AI-assisted comparison of pinned CSV to legacy records)",reviewedAt:"2026-12-11"});
+  selected.push({...row,decision:"APPROVE_REFERENCE_FACTS",scope,reviewedBy:"Codex (AI-assisted comparison of pinned CSV to legacy records)"});
  }
  for(const sourceRecord of [141,1324,2044,2045,2046]){
   held.push({sourceRecord,reason:"LEGACY_EDITION_DISAGREEMENT"});

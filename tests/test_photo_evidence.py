@@ -47,6 +47,21 @@ class PhotoEvidence(unittest.TestCase):
         with patch.object(reader, "MAX_PIXELS", 100), self.assertRaises(ValueError):
             reader.extract(self.path, FIXTURE, "manual")
 
+    def test_serial_split_at_literal_hyphen_requires_adjacent_confident_words(self):
+        header = "level conf text page_num block_num par_num line_num word_num left width height"
+        first = "5 95 SLES- 1 1 1 1 1 10 60 20"
+        second = "5 92 12345 1 1 1 1 2 75 55 20"
+
+        def read(a, b):
+            return reader.serials("\n".join([header, a, b]).replace(" ", "\t"))
+
+        self.assertEqual(read(first, second), ["SLES-12345"])
+        for b in [second.replace("92", "79"), second.replace("75", "200"),
+                  second.replace("1 2 75", "2 2 75"), second.replace("2 75", "3 75"),
+                  second.replace("12345", "1234S")]:
+            self.assertEqual(read(first, b), [])
+        self.assertEqual(read(first.replace("-", ""), second), [])
+
     def test_serial_and_checksum_rejection(self):
         self.assertTrue(reader.valid_gtin("2000000000015"))
         for code in ["2000000000016", "0000000000000", "200000000001S", "123"]:
