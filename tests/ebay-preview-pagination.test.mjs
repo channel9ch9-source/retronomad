@@ -10,6 +10,9 @@ function harness(responses,{owner=false,requested=true,denied=false,ownerHeaders
   append(...nodes){this.children.push(...nodes);}
   replaceChildren(...nodes){this.children=nodes;}
   addEventListener(name,fn){this.events[name]=fn;}
+  contains(n){return this===n||this.children.some(c=>c.contains(n));}
+  showModal(){this.open=true;}
+  close(){this.open=false;this.events.close();}
   setAttribute(){}
  }
  const get=id=>{if(!nodes.has(id))nodes.set(id,new Node());return nodes.get(id);};
@@ -225,6 +228,51 @@ test("automatic detail display cannot extend or bypass the original expiry",asyn
  await h.button("Show checked details").events.click();
  h.advance(101);
  await h.button("Show checked details").events.click();
+ assert.deepEqual(h.titles(),[]);
+ assert.equal(h.calls.length,2);
+});
+
+test("compare follows the selected ID across sorting and uses only current visible evidence",async()=>{
+ const a={...row("v1|123456789001|0","Original A","LIKELY_MATCH",10),itemPrice:23,postageEstimate:3,edition:"Original / not flagged"};
+ const b={...row("v1|123456789002|0","Original B","NEEDS_REVIEW",8),cautions:["Check region"],postageEstimate:null};
+ const hidden=row("v1|123456789003|0","Excluded copy","EXCLUDED",0);
+ const h=harness([{candidates:[a,b,hidden]},{candidate:{...b,title:"Fresh B",itemPrice:9}}]);
+ await h.api.init();await h.api.run(target,h.get("searchStatus"));
+ const nodes=()=>h.all(h.get("liveResults"));
+ const panel=()=>nodes().find(n=>n.tag==="dialog");
+ const values=()=>h.all(panel()).map(n=>n.textContent);
+ assert.equal(nodes().filter(n=>n.textContent==="Select to compare").length,2);
+ await h.button("Select to compare").events.click();
+ h.get("sortResults").selectedIndex=1;h.get("sortResults").events.change();
+ assert.deepEqual(h.titles(),["Original B","Original A"]);
+ await h.button("Compare with selected").events.click();
+ assert.equal(panel().open,true);
+ assert.deepEqual(values().filter(v=>v.startsWith("Original")),["Original A","Original B"]);
+ for(const label of ["£23.00","£3.00","Unavailable","Edition unconfirmed","Check region"])assert.ok(values().includes(label));
+ assert.ok(!values().includes("Excluded copy"));
+ assert.equal(h.calls.length,1);
+ await h.button("Close").events.click();
+ assert.equal(panel().children.length,0);
+ await h.button("Inspect listing details").events.click();
+ await h.button("Compare with selected").events.click();
+ assert.ok(values().includes("Fresh B")&&values().includes("£9.00")&&!values().includes("Original B"));
+ await h.button("Close").events.click();
+ await h.button("Clear selection").events.click();
+ assert.equal(h.button("Compare with selected"),undefined);
+ assert.equal(h.calls.length,2);
+});
+
+test("comparison drops an unavailable selection and cannot outlive search expiry",async()=>{
+ const rows=[1,2,3].map(n=>row("v1|12345678900"+n+"|0","Copy "+n,"LIKELY_MATCH",10));
+ const h=harness([{candidates:rows},Response.json({error:"listing_unavailable"},{status:404})]);
+ await h.api.init();await h.api.run(target,h.get("searchStatus"));
+ await h.button("Select to compare").events.click();
+ await h.button("Inspect listing details").events.click();
+ assert.deepEqual(h.titles(),["Copy 2","Copy 3"]);
+ assert.equal(h.button("Compare with selected"),undefined);
+ await h.button("Select to compare").events.click();
+ h.advance(300001);
+ await h.button("Compare with selected").events.click();
  assert.deepEqual(h.titles(),[]);
  assert.equal(h.calls.length,2);
 });
