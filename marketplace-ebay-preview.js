@@ -10,9 +10,35 @@
  let controller=null,detailController=null,expiry=null,active=null;
  const route="/api/marketplace/ebay/uk";
  const privateRoute="/api/private/ebay/";
- function requestPreview(action,params,signal){
+ function showAllowance(response){
+  const box=$("privateSearchAllowance");
+  if(!box)return;
+  box.hidden=true;
+  box.textContent="";
+  const remaining=response?.headers.get("x-grailraven-search-remaining");
+  const limit=response?.headers.get("x-grailraven-search-limit");
+  if(!/^\d{1,4}$/.test(remaining)||!(/^[1-9]\d{0,3}$/).test(limit)||Number(remaining)>Number(limit))return;
+  const fullAt=response.headers.get("x-grailraven-search-full-at");
+  const pilot=response.headers.get("x-grailraven-psxpal");
+  const parts=["Private test allowance · "+remaining+" of "+limit+" requests left."];
+  if(Number(remaining)<Number(limit)&&fullAt&&Number.isFinite(Date.parse(fullAt))){
+   const date=new Date(fullAt).toLocaleString("en-GB",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit",timeZone:"UTC"});
+   parts.push("Full allowance on "+date+" UTC if unused.");
+  }
+  if(pilot==="on"||pilot==="off")parts.push("PSX PAL pilot "+pilot+".");
+  box.textContent=parts.join(" ");
+  box.hidden=false;
+ }
+ async function requestPreview(action,params,signal){
   const headers={accept:"application/json","x-grailraven-preview":"1"};
-  if(ownerEnabled)return fetch(privateRoute+action,{method:"POST",credentials:"same-origin",cache:"no-store",signal,headers:{...headers,"content-type":"application/json"},body:JSON.stringify(Object.fromEntries(params))});
+  if(ownerEnabled){
+   // A request can spend reservations even when interrupted. Don't show
+   // an earlier balance as current if this response never arrives.
+   showAllowance(null);
+   const response=await fetch(privateRoute+action,{method:"POST",credentials:"same-origin",cache:"no-store",signal,headers:{...headers,"content-type":"application/json"},body:JSON.stringify(Object.fromEntries(params))});
+   if(!signal.aborted)showAllowance(response);
+   return response;
+  }
   if(!localEnabled())return Promise.reject(new Error("preview_unavailable"));
   return fetch(route+(action==="item"?"/item":"")+"?"+params,{signal,cache:"no-store",headers});
  }
@@ -20,6 +46,7 @@
   if(!ownerRequested())return false;
   try{
    const response=await fetch(privateRoute+"capability",{method:"POST",credentials:"same-origin",cache:"no-store",signal:AbortSignal.timeout(5000),headers:{"content-type":"application/json","x-grailraven-preview":"1"},body:"{}"});
+   if(response.status===204)showAllowance(response);
    return response.status===204;
   }catch{return false;}
  }
@@ -267,7 +294,7 @@
     render();status.textContent=e.status===429?"Private testing limit reached. Your previous results are still available.":"Could not find more listings. Your previous results are still available.";return;
    }
    $("resultsHeading").textContent="eBay search unavailable";$("resultNote").textContent="No current listings can be shown.";
-   status.textContent=e.status===429?"Today's private testing limit has been reached. Try again when the allowance refreshes.":ownerEnabled?"Private search unavailable. Sign in again or check preview configuration.":"Search failed. Check the local preview server and try again.";
+   status.textContent=e.status===429?"Private testing limit reached. Try again when the allowance refreshes.":ownerEnabled?"Private search unavailable. Sign in again or check preview configuration.":"Search failed. Check the local preview server and try again.";
   }finally{if(controller===ctrl)controller=null;}
  }
  let initialized=false;

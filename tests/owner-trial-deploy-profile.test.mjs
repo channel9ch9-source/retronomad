@@ -51,3 +51,17 @@ test("workflow exposes owner search profile without changing default",async()=>{
  assert.ok(workflow.includes("- owner-search-test"));
  assert.ok(workflow.includes("default: disabled"));
 });
+
+test("the two-reference pilot has a separate search-only profile and cannot enable notifications",async()=>{
+ const {PSXPAL_PILOT_DOCUMENT}=await import("../backend/psxpal-pilot-document.js");
+ assert.deepEqual(PSXPAL_PILOT_DOCUMENT.variants.map(v=>v.id),["psxpal-2026-12-row-292","psxpal-2026-12-row-329"]);
+ const workflow=await readFile(new URL("../.github/workflows/deploy-cloudflare.yml",import.meta.url),"utf8");
+ assert.match(workflow,/^ +[\-] owner-search-test-psxpal$/m);
+ const vars=buildOwnerTrialDeploymentVars("owner-search-test-psxpal",now);
+ assert.deepEqual(vars,{...buildOwnerTrialDeploymentVars("owner-search-test",now),PSXPAL_PRIVATE_PILOT_ENABLED:"true"});
+ assert.equal(ownerTrialConfig({...fixture,...vars},now).delivery,false);
+ assert.equal(ownerTrialConfig({...fixture,...vars},now).monitoring,false);
+ for(const mode of ["disabled","owner-search-test","owner-notification-test"]){
+  assert.equal(buildOwnerTrialDeploymentVars(mode,now).PSXPAL_PRIVATE_PILOT_ENABLED,"false");
+ }
+});

@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       deployment_profile:
-        description: "Deployment mode (owner-only search or owner-only notification trial)"
+        description: "Owner-only mode. Only owner-search-test-psxpal includes the two PSX PAL pilot references."
         type: choice
         required: true
         default: disabled
@@ -12,6 +12,7 @@ on:
           - disabled
           - owner-notification-test
           - owner-search-test
+          - owner-search-test-psxpal
 
 permissions:
   contents: read

@@ -59,6 +59,9 @@ async function verify(){
   assert(cataloguePage.response.status===200,`Catalogue returned ${cataloguePage.response.status}`);
   const searchPage=await fetchText("/search");
   assert(searchPage.response.status===200,`Search returned ${searchPage.response.status}`);
+  assert(searchPage.body.includes('id="privateSearchAllowance"')&&searchPage.body.includes('src="marketplace-ebay-preview.js"'),"Search page missing private allowance support");
+  const preview=await fetchText("/marketplace-ebay-preview.js");
+  assert(preview.response.status===200&&preview.body.includes("x-grailraven-search-remaining"),"Search preview client version mismatch");
   for(const [pageName,page] of [["Catalogue",cataloguePage],["Search",searchPage]]){
     assert(page.body.includes('<script src="catalogue-index.js"></script>'),`${pageName} missing public catalogue index script`);
     assert(page.body.includes('https://www.igdb.com/'),`${pageName} missing IGDB metadata attribution`);
@@ -125,6 +128,7 @@ async function verify(){
   for(const privatePath of ["/api/private/ebay/capability","/api/private/ebay/search","/api/private/ebay/item"]){
     const denied=await fetchText(privatePath,{method:"POST",headers:{origin,"content-type":"application/json","x-grailraven-preview":"1"},body:"{}"});
     assert(denied.response.status===404,"Anonymous private preview route not denied: "+privatePath);
+    assert(![...denied.response.headers.keys()].some(key=>key.startsWith("x-grailraven-search-")||key==="x-grailraven-psxpal"),"Private search metadata exposed");
     assert((denied.response.headers.get("cache-control")||"").includes("no-store"),"Private response must not be cached");
     const get=await fetchText(privatePath);
     assert(get.response.status===404,"Private preview GET not denied: "+privatePath);

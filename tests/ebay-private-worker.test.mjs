@@ -49,7 +49,7 @@ test("static catalogue parser accepts only the generated JSON assignment and rej
 test("capability diagnostics distinguish failures only in fixed-code logs, preserving identical denial responses",async()=>{
  const f=fixture(),events=[],original=console.log;
  const capability=()=>request({url:origin+"/api/private/ebay/capability",payload:{}});
- const good={...env,ASSETS:{},DB:{prepare:()=>({first:async()=>null})}};
+ const good={...env,ASSETS:{},DB:{prepare:()=>({bind:()=>({first:async()=>({used:0,latest:null})})})}};
  try{
   console.log=(...args)=>events.push(args);
   const cases=[
@@ -65,10 +65,16 @@ test("capability diagnostics distinguish failures only in fixed-code logs, prese
   ];
   for(const [e,o,code] of cases){
    const r=await handlePrivateEbaySearch(capability(),e,o);
+   assert.ok(![...r.headers.keys()].some(k=>k.startsWith("x-grailraven-")));
    assert.equal(r.status,404);assert.deepEqual(await r.json(),{error:"not_found"});
    assert.deepEqual(events.at(-1),["grailraven_private_search_gate",JSON.stringify({code})]);
   }
-  assert.equal((await handlePrivateEbaySearch(capability(),good,f.options)).status,204);
+  const allowed=await handlePrivateEbaySearch(capability(),good,f.options);
+  assert.equal(allowed.status,204);
+  assert.equal(allowed.headers.get("x-grailraven-search-remaining"),"30");
+  assert.equal(allowed.headers.get("x-grailraven-psxpal"),"off");
+  const pilot=await handlePrivateEbaySearch(capability(),{...good,PSXPAL_PRIVATE_PILOT_ENABLED:"true"},f.options);
+  assert.equal(pilot.headers.get("x-grailraven-psxpal"),"on");
   assert.deepEqual(events.at(-1),["grailraven_private_search_gate",JSON.stringify({code:"AUTHORIZED"})]);
   assert.ok(!JSON.stringify(events).includes("private-other@example.com"));
   assert.ok(!JSON.stringify(events).includes("PRIVATE_DB_VALUE"));
