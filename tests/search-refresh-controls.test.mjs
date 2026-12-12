@@ -7,7 +7,8 @@ const page=await readFile(new URL("../search.html",import.meta.url),"utf8");
 
 test("Search provides one visible explicit listing action without automatic provider lookups",()=>{
  assert.equal((page.match(/id="searchBtn"/g)||[]).length,1);
- assert.match(page,/<button id="searchBtn" class="v2-search-submit" type="button">Search listings<\/button>/);
+ assert.match(page,/<button id="searchBtn" class="v2-search-submit" type="button">Find game<\/button>/);
+ assert.ok(page.includes('document.querySelector("#searchBtn").textContent=live?"Search listings":"Find game"'));
  assert.doesNotMatch(page,/<button id="searchBtn" class="gr-hidden"/);
  assert.match(page,/addEventListener\("click",\(\)=>runSearch\(\{liveEbay:true\}\)\)/);
  assert.match(page,/if\(options\.liveEbay===true\)\{await window\.GrailRavenEbayPreview\.run\(t,status\);\}/);
@@ -80,7 +81,7 @@ test("saving and reopening a hunt keeps a blank price blank and restores bundle 
  const server=await readFile(new URL("../backend/alerts-worker.js",import.meta.url),"utf8");
  const fields=new Map();
  const document={querySelector(id){
-  if(!fields.has(id))fields.set(id,{classList:{toggle(){}}});
+  if(!fields.has(id))fields.set(id,{classList:{toggle(){}},setAttribute(key,value){this[key]=value;}});
   return fields.get(id);
  }};
  const window={};
@@ -117,4 +118,45 @@ test("price entry keeps pence, rejects ambiguity and blocks both search and save
  for(const value of ["free","-1","£0","$5","39.9.5","£1,000","1000000","1,00.00","12 50","12.999"])assert.ok(Number.isNaN(parse(value)),value);
  assert.match(page,/if\(!validPriceLimit\(\)\)return;\s*const t=buildTarget/);
  assert.match(page,/if\(!validPriceLimit\(\)\)return;\s*const target=buildTarget/);
+});
+
+test("a miss clears examples and keeps the search free of an implicit budget",()=>{
+ const fields=new Map(["catalogueSelection","demoResults","demoBanner","liveResults","resultNote"].map(id=>["#"+id,{style:{},replaceChildren(){this.cleared=true;}}]));
+ const resultsHeading={};
+ const source=page.slice(page.indexOf("function clearSearchCards("),page.indexOf("function renderCatalogueSelection("));
+ vm.runInNewContext(source+'\nclearSearchCards("No matching game");',{document:{querySelector:id=>fields.get(id)},resultsHeading});
+ assert.equal(fields.get("#demoResults").style.display,"none");
+ assert.equal(fields.get("#liveResults").cleared,true);
+ assert.equal(fields.get("#demoBanner").hidden,true);
+ assert.equal(resultsHeading.textContent,"No matching game");
+ assert.match(page,/id="maxPrice"[^>]*value=""/);
+ assert.doesNotMatch(page,/querySelector\("#maxPrice"\).value=.*£100/);
+ assert.match(page,/clearSearchCards\("No matching game"\)/);
+ assert.match(page,/clearSearchCards\("Saved hunt unavailable"\)/);
+});
+
+test("changing game or platform starts a new hunt while a filter edit preserves identity",()=>{
+ const same=vm.runInNewContext(page.slice(page.indexOf("function sameHuntGame("),page.indexOf("function resetSaveButtonLabel("))+"\nsameHuntGame");
+ const t={game:"Sample",catalogueId:"ps1:sample",platform:"PS1"};
+ assert.equal(same(t,{...t,maxDeliveredGbp:22}),true);
+ assert.equal(same(t,{...t,game:"Alias"}),true);
+ assert.equal(same(t,{...t,catalogueId:"ps1:sample2"}),false);
+ assert.equal(same(t,{...t,platform:"PS2"}),false);
+ assert.equal(same({...t,catalogueId:null},t),true);
+ assert.equal(same(null,t),false);
+});
+
+test("private search navigation round trips only the requested UK path without opting into alert controls",async()=>{
+ const wishlist=await readFile(new URL("../wishlist.html",import.meta.url),"utf8");
+ const code=wishlist.slice(wishlist.indexOf("const privateReturn="),wishlist.indexOf("const releaseLabels="));
+ const path=search=>vm.runInNewContext(code+"\nopenHuntPath",{URLSearchParams,location:{search},document:{querySelectorAll:()=>[]}});
+ const hunt={id:"test&next",target:{compatibility:"UK_EU_PAL"}};
+ const normal="search.html?hunt=test%26next";
+ assert.equal(path("")(hunt),normal);
+ assert.equal(path("?returnTo=https://elsewhere.invalid")(hunt),normal);
+ const fromPrivate=path("?returnTo=private-search");
+ assert.equal(fromPrivate(hunt),normal+"&privatePreview=1");
+ assert.equal(fromPrivate({...hunt,target:{releasePreference:"us"}}),normal);
+ assert.match(page,/wishlist\.html\?returnTo=private-search/);
+ assert.doesNotMatch(page,/wishlist\.html\?privatePreview/);
 });

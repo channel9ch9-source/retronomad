@@ -118,7 +118,7 @@ test("an unavailable single listing leaves the rest of the private results visib
 });
 
 test("private preview initialization preserves a restored hunt ceiling, including £100",async()=>{
- for(const [id,initial,expected] of [["hunt","£100","£100"],["hunt","£43","£43"],[null,"£100",""],[null,"£45","£45"]]){
+ for(const [id,initial,expected] of [["hunt","£100","£100"],["hunt","£43","£43"],[null,"£100","£100"],[null,"£45","£45"]]){
   const h=harness([],{owner:true});
   h.get("maxPrice").value=initial;h.window.currentHuntId=id;
   await h.api.init();

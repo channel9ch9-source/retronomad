@@ -30,7 +30,7 @@
   const input=$("maxPrice");if(input)input.disabled=us();
   const heading=$("maxPriceHeading");
   if(heading)heading.textContent=us()?"Delivered GBP · unavailable for US offers":"Max delivered price";
-  if(!us()&&$("demoBanner"))$("demoBanner").hidden=false;
+  if($("demoBanner"))$("demoBanner").hidden=us()||$("demoResults")?.style.display==="none";
  }
  function init(){
   for(const id of ["regionUs","regionUk","regionEu"]){
