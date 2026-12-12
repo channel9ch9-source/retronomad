@@ -35,6 +35,18 @@ On 11 December 2026 Codex checked 15 specific records against the pinned CSV and
 | 4663 | Final Fantasy IX |
 | 4951 | Dino Crisis 2 |
 
-The optional `--reviewed-uk` argument to `scripts/prepare-psxpal-pilot-review.mjs` uses the exact catalogue IDs, GTINs and candidate digests in `scripts/psxpal-uk-review.mjs`. Each proposal retains the specific source URL. Run the existing packet, review, prepare and verify steps in `.github/workflows/validate-psxpal-pilot.yml` with separate temporary output directories. CI checks 17 records in this offline proposal and independently reproduces the unchanged two-record Worker module. None of the 15 additions are loaded by the app.
+The optional `--reviewed-uk` argument to `scripts/prepare-psxpal-pilot-review.mjs` uses the exact catalogue IDs, GTINs and candidate digests in `scripts/psxpal-uk-review.mjs`. Each proposal retains the specific source URL. Run the existing packet, review, prepare and verify steps in `.github/workflows/validate-psxpal-pilot.yml` with separate temporary output directories. The initial check covered 17 records in this offline proposal and independently reproduced the unchanged two-record Worker module. None of the 15 additions are loaded by the app.
 
 Scope is the title association, source edition, packaging identifier and generic PAL. No UK proof, contents, printed language or disc counts follow. In particular, stickers or demos on rows 335 and 1242 cannot establish contents, and the anthology is one release. Set aside rows 141 (MediEvil Platinum), 1324 (Tomb Raider Reprint), 2044 (Tomb Raider II Platinum) and 2045–2046 (Tomb Raider II Ricochet). The existing table calls those barcodes Original. Investigate with permitted physical evidence before relying on either edition claim. Crash Bandicoot 2 and Tekken 3 remain withheld for the earlier reasons.
+
+## 12 December 2026 — three additional alternate titles, offline only
+
+The same pinned CSV and verified_v2 PS1 barcode table agree on the following three UK-labelled Original entries. Each full alternate title matches the catalogue exactly. The review script pins the shorter source title, identifier, catalogue ID and record digest individually.
+
+| CSV record | Source title | Alternate and catalogue title | Packaging EAN |
+| --- | --- | --- | --- |
+| 2830 | Rival Schools | Rival Schools: United by Fate | 5028587082092 |
+| 3884 | Tenchu 2 | Tenchu 2: Birth of the Stealth Assassins | 5030917010996 |
+| 3993 | Resident Evil 3 | Resident Evil 3: Nemesis | 5032921009263 |
+
+The offline proposal now contains 20 records. The source credit, limitations, withheld records and two-record Worker pilot above still apply. This was an AI-assisted data comparison without separate page review or physical inspection.

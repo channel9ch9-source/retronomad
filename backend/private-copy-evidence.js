@@ -35,8 +35,10 @@ function addLanguage(claims,source,value,negated=false){
 function claimsFrom(text,source,out){
  // Bounded, sentence-local grammar. Coordinate languages within a single
  // material scope; don't treat "English cover and German manual" as one list.
- for(const part of String(text||"").slice(0,6000).split(/[.!?;\n]+/).slice(0,100)){
-  const n=norm(part),g=grammarText(part);
+ for(const part of String(text||"").slice(0,6000).split(/[.!;\n]+/).slice(0,100)){
+  // A question is not affirmative evidence. Keep any independent answer.
+  const answer=part.slice(part.lastIndexOf("?")+1);
+  const n=norm(answer),g=grammarText(answer);
   if(!n)continue;
   const uncertain=uncertainty.test(n);
   const alternatives=/\bor\b/.test(g)&&(g.match(new RegExp("\\b"+languages+"\\b","g"))||[]).length>1;
@@ -105,8 +107,9 @@ const negativeContents=/\b(?:not|no|missing|without|only|incomplete|unboxed|part
 function positiveContents(row){
  let full=false,three=false,boxedManual=false;
  for(const text of [scopedSellerTitle(row),row.description,row.sellerDescriptionEvidence]){
-  for(const part of String(text||"").slice(0,6000).split(/[.!?;\n]+/).slice(0,100)){
-   const n=norm(part.replace(/(?:\bw\s*\/|\/\s*w)\s*(?=(?:the\s+)?(?:instruction\s+)?(?:manuals?|booklet|instructions)\b)/gi,"with ")),g=grammarText(part);
+  for(const part of String(text||"").slice(0,6000).split(/[.!;\n]+/).slice(0,100)){
+   const answer=part.slice(part.lastIndexOf("?")+1);
+   const n=norm(answer.replace(/(?:\bw\s*\/|\/\s*w)\s*(?=(?:the\s+)?(?:instruction\s+)?(?:manuals?|booklet|instructions)\b)/gi,"with ")),g=grammarText(answer);
    if(uncertainty.test(n)||negativeContents.test(n)||/\b(?:or|complete your collection|complete the collection|complete a collection)\b/.test(n))continue;
    if(/\b(?:cib|complete|sealed)\b/.test(n))full=true;
    if(/\bboxed(?: copy)?\s+(?:(?:with|and)\s+)?(?:the\s+)?(?:instruction\s+)?(?:manuals?|booklet|instructions)\b/.test(n))boxedManual=true;
@@ -132,11 +135,12 @@ function contentsWarnings(row,c){
    const n=norm(part.replace(/\bw\s*\/\s*o\b/gi,"without"));
    const manual=/\b(?:(?:no|without|missing) (?:the )?(?:instruction )?(?:manual|booklet|instructions)|(?:manual|booklet|instructions) (?:(?:is|are|was|were|has been|have been) )?(?:missing|absent|lost|not included|not supplied))\b/.test(n);
    const disc=/\b(?:(?:disc|disk)(?: ?\d+)? (?:(?:is|was|has been) )?(?:missing|absent|lost|not included|not supplied)|missing (?:the )?(?:first |second |third |fourth |game )?(?:disc|disk)(?: ?\d+)?)\b/.test(n);
+   const missingCase=/\b(?:(?:no|without|missing) (?:the )?(?:case|box)(?! (?:damage|cracks?|scratches|wear|defects?|issues?|art|artwork|inserts?|sleeve|manual|lid|hinges?|only))|(?:case|box) (?:(?:is|was|has been) )?(?:missing|absent|lost|not included|not supplied)(?! (?:a|an|the|its|one|both|hinges?|tabs?|clips?|artwork|inserts?)\b))\b/.test(n);
    const partial=/\b(?:disc|disk) ?\d+ only\b/.test(n);
-   if(!manual&&!disc&&!partial&&!/\b(?:manual|booklet|disc|disk) (?:may|might|could) be missing\b/.test(n))continue;
+   if(!missingCase&&!manual&&!disc&&!partial&&!/\b(?:manual|booklet|disc|disk) (?:may|might|could) be missing\b/.test(n))continue;
    if(uncertainty.test(n.replace(/\bnot (?:included|supplied)\b/g,""))||part.includes("?")||/\b(?:demo|bonus|soundtrack|extras?|passport|nothing missing|not missing|found|replaced|recovered)\b/.test(n)){
     c.conflicts=[...new Set([...c.conflicts,"Check which components are included."])];
-   }else if(disc||partial){
+   }else if(disc||partial||missingCase){
     c.completeness="incomplete";
     if(disc)c.missingGameDisc=true;
    }else if(manual&&["complete","unknown"].includes(c.completeness)){
@@ -152,10 +156,10 @@ const editionPatterns=[
  ["Original",/\b(?:original (?:(?:uk|pal|european|europe) ){0,2}(?:release|edition|version)|(?:first|1st) (?:print|printing|pressing|edition))\b/],
  ["Original / black label",/\bblack label\b/],
  ["Platinum",/\bplatinum\b/],
- ["Budget / reissue",/\b(?:reissue(?:d)?|re release(?:d)?|rerelease(?:d)?|reprint|greatest hits|essentials|value series|white label)\b/]
+ ["Budget / reissue",/\b(?:reissue(?:d)?|re issue(?:d)?|re release(?:d)?|rerelease(?:d)?|reprint|greatest hits|essentials|value series|white label)\b/]
 ];
 const editionFamily=value=>value.startsWith("Original")?"original":"reissue";
-const componentSuffix=/^\s+(?:case|box|manual|cover|artwork|disc|disk|insert|booklet)\b/;
+const componentSuffix=/^\s+(?:(?:replacement|outer|front|rear|back|instruction|game) )?(?:case|box|manual|cover|artwork|disc|disk|insert|booklet)\b/;
 function editionEvidence(row,c){
  const identity=c.catalogueIdentity;
  if(c.itemType!=="GAME"||c.isBundle||c.isPromo||c.conflicts?.length||identity?.status!=="UNIQUE")return null;

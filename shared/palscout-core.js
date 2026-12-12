@@ -173,8 +173,15 @@ export function createPALScoutClassifier(releaseEvidence = []) {
   // Internal private-backend option: only item/contents/edition evidence is scoped.
   // Identity, identifiers, region, platform, bundle and condition keep the original text.
   const attributeText=typeof options.attributeTitle==="string"?listingText({...listing,title:options.attributeTitle}):text;
+  // Exclude a complete condition statement from contents only. Preserve
+  // punctuation and field boundaries so "No case. Damage..." stays negative.
+  let contentsText=attributeText;
+  if(options.privateContents&&/\bno case /i.test(attributeText)){
+   const clean=value=>typeof value==="string"?value.replace(/\bno case (?:damage|cracks?|scratches|wear)(?=\s*(?:[.!;]|$))/gi," "):value;
+   contentsText=listingText({...listing,title:clean(options.attributeTitle??listing.title),description:clean(listing.description),sellerDescriptionEvidence:clean(listing.sellerDescriptionEvidence)});
+  }
   const identityGame=identity?.status==="UNIQUE"?(GAMES.find(g=>g.t===identity.title&&g.p===identity.platform)||{t:identity.title,p:identity.platform,s:""}):null;
-  const titleGame=identity?identityGame:detectGame(withoutNamedBonusDemo(listing.title||text),seedPlatform,null),game=hit?detectGame(text,seedPlatform,hit):identity?identityGame:detectGame(withoutNamedBonusDemo(text),seedPlatform,null),platform=hit?.[1]||seedPlatform||game?.p||"",region=detectRegionSignal(text+" "+uniqueIds.join(" ")),itemType=detectItemType(attributeText),bundle=detectBundle(withoutNamedBonusDemo(text),platform),complete=detectCompletenessSignal(attributeText),edition=hit?.[2]&&hit[2]!=="original"?hit[2][0].toUpperCase()+hit[2].slice(1):detectEdition(attributeText),english=detectEnglishFriendly(text,listing.englishFriendly),condition=detectCondition(text),compat=compatibility(region,hit,itemType,bundle),market=inferMarket(game,hit,region,english),review=[],conflicts=[];
+  const titleGame=identity?identityGame:detectGame(withoutNamedBonusDemo(listing.title||text),seedPlatform,null),game=hit?detectGame(text,seedPlatform,hit):identity?identityGame:detectGame(withoutNamedBonusDemo(text),seedPlatform,null),platform=hit?.[1]||seedPlatform||game?.p||"",region=detectRegionSignal(text+" "+uniqueIds.join(" ")),itemType=detectItemType(attributeText),bundle=detectBundle(withoutNamedBonusDemo(text),platform),complete=detectCompletenessSignal(contentsText),edition=hit?.[2]&&hit[2]!=="original"?hit[2][0].toUpperCase()+hit[2].slice(1):detectEdition(attributeText),english=detectEnglishFriendly(text,listing.englishFriendly),condition=detectCondition(text),compat=compatibility(region,hit,itemType,bundle),market=inferMarket(game,hit,region,english),review=[],conflicts=[];
   if(!game)review.push("Game identity is not confirmed.");
   if(identity?.status==="AMBIGUOUS")conflicts.push("Multiple catalogue titles or aliases match the listing.");
   if(!platform)review.push("Platform is not confirmed.");

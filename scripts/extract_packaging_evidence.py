@@ -34,7 +34,9 @@ def valid_gtin(code):
 
 def serials(tsv):
     observed = set()
+    previous = None
     for row in csv.DictReader(io.StringIO(tsv), delimiter="\t", quoting=csv.QUOTE_NONE):
+        prior, previous = previous, None
         if row.get("level") != "5":
             continue
         try:
@@ -42,8 +44,27 @@ def serials(tsv):
         except (TypeError, ValueError, KeyError):
             continue
         text = (row.get("text") or "").upper()
-        if 80 <= confidence <= 100 and SERIAL.fullmatch(text):
+        if not 80 <= confidence <= 100:
+            continue
+        if SERIAL.fullmatch(text):
             observed.add(text)
+            continue
+        # Tesseract can split a printed hyphenated ID into adjacent
+        # words. Require the literal hyphen, line identity and proximity.
+        try:
+            line = tuple(int(row[k]) for k in ("page_num", "block_num", "par_num", "line_num"))
+            word, left, width, height = (int(row[k]) for k in ("word_num", "left", "width", "height"))
+        except (TypeError, ValueError, KeyError):
+            continue
+        if min(*line, word, width, height) < 1 or left < 0:
+            continue
+        if prior:
+            prefix, location, index, edge, size = prior
+            if (location == line and word == index + 1 and 0 <= left - edge <= min(size, height)
+                    and (prefix.endswith("-") or text.startswith("-"))
+                    and SERIAL.fullmatch(prefix + text)):
+                observed.add(prefix + text)
+        previous = (text, line, word, left + width, height)
     return sorted(observed)
 
 

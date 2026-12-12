@@ -11,6 +11,10 @@ const territory="(?:uk|british|england|european|europe|german|germany|french|fra
 const regionWord="(?:pal(?:\\s+(?:uk|eu|europe|fr|de|it|es|aus))?|ntsc(?:\\s+(?:j|u\\s+c|u|us))?|"+territory+")";
 function cleanText(text,target){
  let n=norm(text)
+  // Hardware requirements describe the system, even when the seller
+  // separately identifies an imported game in the same sentence.
+  .replace(/\b(?:(?:requires|for use (?:only )?on) (?:an? )?)?(?:uk pal|pal uk|pal|ntsc(?: j| u c| u| us)?) (?:consoles?|machines?|tv|television|systems?|hardware)\b/g," ")
+  .replace(/\brequires (?:an? )?(?:pal|ntsc)\b/g," ")
   // Strip the delivery or seller clause, never the preceding PAL/NTSC claim.
   .replace(/\b(?:free )?(?:uk |domestic |international )(?:postage|shipping|delivery|dispatch)\b/g," ")
   .replace(/\buk (?:based )?(?:seller|stock)\b/g," ");
@@ -42,7 +46,7 @@ function scan(n,source,claims,platform){
   for(const m of n.matchAll(re)){
    const prefix=n.slice(0,m.index),suffix=n.slice(m.index+m[0].length);
    if(/\b(?:not|no|non|unlike|rather than|except)\s+(?:(?:an?|the)\s+)?$/.test(prefix))continue;
-   if(/^\s+(?:compatible|compatibility|console|hardware|systems?)\b/.test(suffix))continue;
+   if(/^\s+(?:compatible|compatibility|consoles?|hardware|systems?|machines?|tv|television)\b/.test(suffix))continue;
    add(claims,source,code);
   }
  }
@@ -67,6 +71,7 @@ export function collectPrivateRegionEvidence(row,target){
   else if(n==="ntsc")add(claims,"REGION_CODE","NTSC_GENERIC");
  }
  for(const v of values("mpn")){
+  if(typeof v!=="string"||v.includes("?"))continue;
   const n=norm(v);
   if(target.platform!=="Dreamcast"&&/^(?:sles|sces)\s?\d{5}$/.test(n))add(claims,"MPN","PAL_SERIAL_FAMILY");
   if(target.platform!=="Dreamcast"&&/^(?:slus|scus|slps|slpm|scps|scpm)\s?\d{5}$/.test(n))add(claims,"MPN","NTSC_SERIAL_FAMILY");

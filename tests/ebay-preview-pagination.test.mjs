@@ -187,3 +187,11 @@ test("a signed-in account cannot override a failed owner check",async()=>{
  assert.equal(h.api.enabled(),false);
  assert.deepEqual(h.calls,Array(2).fill("/api/private/ebay/capability"));
 });
+test("review cards surface an actionable caution outside the disclosure",async()=>{
+ const a=row("v1|123456789001|0","Review","NEEDS_REVIEW",100);
+ a.cautions=["Physical copy and seller claims are not independently verified.","Edition remains unclear."];
+ const h=harness([{candidates:[a],nextOffset:null}]);
+ await h.api.init();await h.api.run(target,h.get("searchStatus"));
+ const visible=n=>n.tag==="details"?[]:[n.textContent,...n.children.flatMap(visible)];
+ assert.ok(visible(h.get("liveResults")).includes("Why review? Edition remains unclear."));
+});

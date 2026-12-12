@@ -57,3 +57,10 @@ test("UK and European PAL claims are compatible rather than contradictory",()=>{
  assert.equal(collect("UK PAL",{description:"European PAL"}).territory,"UK_CLAIM");
  assert.equal(collect("UK PAL",{description:"European PAL"}).hardwareFamily,"PAL_CLAIM");
 });
+test("hardware requirements and questioned part numbers do not establish release territory",()=>{
+ for(const title of ["For use only on PAL consoles","Requires an NTSC machine","PAL TV","Requires a PAL PS2"]){
+  assert.equal(collect(title).hardwareFamily,"UNKNOWN",title);
+ }
+ assert.equal(collect("NTSC-J import requires a PAL converter").hardwareFamily,"NTSC_CLAIM");
+ assert.equal(collect("",{itemSpecifics:{mpn:["SLES-12345?"]}}).hardwareFamily,"UNKNOWN");
+});

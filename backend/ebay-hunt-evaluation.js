@@ -121,9 +121,14 @@ export async function evaluateEbayHuntPlan(plan,{identityResolver,client,reserve
      }catch{if(groupCoverage)groupCoverage.detailUnavailable++;}
     }
    }
+   // Identical parsed filters share one evaluation of this final page.
+   // Consent and outcomes remain per hunt. Never reuse across lookups.
+   const pageDecisions=new Map();
    for(const hunt of group.hunts){
     if(!await eligible(hunt)){outcomes.push(withheld(hunt));continue;}
-    const decisions=finalHuntDecisions(hunt.target,checked.rows,identityResolver);
+    const key=JSON.stringify(hunt.target);
+    if(!pageDecisions.has(key))pageDecisions.set(key,finalHuntDecisions(hunt.target,checked.rows,identityResolver));
+    const decisions=pageDecisions.get(key);
     if(groupCoverage)for(const decision of decisions){
      if(decision.tier==="LIKELY_MATCH")groupCoverage.likelyRows++;
      else if(decision.tier==="NEEDS_REVIEW"){groupCoverage.reviewRows++;countReviewReasons(decision,groupCoverage.reviewReasons);}
