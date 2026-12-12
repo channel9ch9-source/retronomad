@@ -109,6 +109,10 @@ export async function evaluateEbayHuntPlan(plan,{identityResolver,client,reserve
      const preview=await searchEbayCandidates(hunt.target,{client:{search:async()=>checked},identityResolver,limit});
      if(preview.rows.some(r=>r.presentation.tier==="LIKELY_MATCH")){alreadyLikely=true;break;}
      for(const row of preview.rows){
+      // Browse details cannot confirm delivery to a buyer. A postage estimate
+      // cannot clear a delivered-price ceiling. Another uncapped hunt may
+      // still justify fetching this ID and all hunts keep their own filters.
+      if(hunt.target.maxDeliveredGbp>0&&row.deliveredGbp==null)continue;
       if(row.presentation.tier!=="NEEDS_REVIEW"||!/^v1\|\d{9,15}\|\d{1,18}$/.test(row.externalId||"")||row.classification?.conflicts?.length)continue;
       const evidence=row.presentation.evidence||[];
       if(!evidence.includes("Listing title names the requested game.")||!evidence.includes("Listing explicitly names the requested platform."))continue;

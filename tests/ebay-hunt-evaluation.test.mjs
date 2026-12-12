@@ -123,3 +123,19 @@ test("identical hunts share preview work and distinguish a gone listing from a f
  assert.equal(await check(2,"browse_http",410),single);
  await check(2,"oauth_http",404);
 });
+
+test("unconfirmed delivery cannot justify a capped hunt detail lookup or a price notice",async()=>{
+ const recentWindow={start:"2026-12-09T12:00:00Z",end:"2026-12-09T13:00:00Z"};
+ const summary={source:"ebay",externalId:"v1|123456789012|0",title:"Final Fantasy VII PS1 PAL",itemOriginDate:"2026-12-09T12:30:00Z",itemPrice:20,currency:"GBP",postageEstimate:0,deliveredGbp:null};
+ const capped={huntId:"a",target:{...target,maxDeliveredGbp:30}};
+ let calls=0;
+ const client={search:async()=>({rows:[summary]}),getItem:async()=>{calls++;return {...summary,title:"Final Fantasy VII PS1 PAL UK black label CIB SCES-00867"};}};
+ const run=hunts=>evaluateEbayHuntPlan({groups:[{query:target,hunts}],skipped:{}},{identityResolver,client,reserve:()=>true,recentWindow,maxDetails:2});
+ const single=await run([capped]);
+ assert.equal(single.requests,1);assert.equal(calls,0);
+ assert.equal(single.outcomes[0].status,"REVIEW_REQUIRED");
+ const mixed=await run([capped,{huntId:"b",target}]);
+ assert.equal(mixed.requests,2);assert.equal(calls,1);
+ assert.deepEqual(mixed.outcomes.map(h=>h.status),["REVIEW_REQUIRED","POSSIBLE_COPY"]);
+ assert.ok(mixed.outcomes.every(h=>!h.notificationEligible));
+});
