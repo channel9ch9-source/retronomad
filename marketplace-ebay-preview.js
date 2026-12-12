@@ -471,8 +471,7 @@
   if(!enabled()||initialized)return;
   initialized=true;
   $("regionUs").checked=false;$("regionUs").disabled=true;
-  // Owner capability can resolve after a Saved Hunt has restored its filters.
-  if(!window.currentHuntId&&$("maxPrice").value==="£100")$("maxPrice").value="";
+  // A delayed capability check must never erase an entered or restored limit.
   $("privatePriceHelp").hidden=false;
   $("maxPrice").placeholder="Optional — delivery unconfirmed";
   $("sortResults").options[1].text="Item price: Low to high";$("sortResults").options[2].disabled=true;
