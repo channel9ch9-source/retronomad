@@ -60,7 +60,9 @@ async function verify(){
   const searchPage=await fetchText("/search");
   assert(searchPage.response.status===200,`Search returned ${searchPage.response.status}`);
   assert(searchPage.body.includes('id="privateSearchAllowance"')&&searchPage.body.includes('src="marketplace-ebay-preview.js"'),"Search page missing private allowance support");
+  assert(searchPage.body.includes('id="privateSearchAccess"'),"Private access recovery UI missing");
   const preview=await fetchText("/marketplace-ebay-preview.js");
+  assert(preview.body.includes("Retry access"),"Private access retry missing");
   assert(preview.response.status===200&&preview.body.includes("x-grailraven-search-remaining"),"Search preview client version mismatch");
   for(const [pageName,page] of [["Catalogue",cataloguePage],["Search",searchPage]]){
     assert(page.body.includes('<script src="catalogue-index.js"></script>'),`${pageName} missing public catalogue index script`);
