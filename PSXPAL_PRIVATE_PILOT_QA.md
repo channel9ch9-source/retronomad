@@ -2,7 +2,7 @@
 
 ## Status on 12 December 2026
 
-The [approved #71 deployment](https://github.com/channel9ch9-source/retronomad/actions/runs/48916454763) restored the two-row pilot through an explicit profile after the #70 deployment removed its manual setting. See the [current handoff](CURRENT_HANDOFF_2026-12-06.md) for the latest deployment and gate status. The Worker module contains two PSX PAL Database v2026.12 packaging references, rows 292 and 329, for German and Spanish Platinum Final Fantasy VII. The [separate documentary proposal](PSXPAL_PILOT_SOURCE_REVIEW_2026-12-11.md) adds 15 UK-labelled rows offline. Do not activate those as part of this QA. The earlier owner trial found no conclusive live example of either pilot code.
+The [approved #71 deployment](https://github.com/channel9ch9-source/retronomad/actions/runs/48916454763) restored the two-row pilot through an explicit profile after the #70 deployment removed its manual setting. See the [current handoff](CURRENT_HANDOFF_2026-12-06.md) for the latest deployment and gate status. The Worker module contains two PSX PAL Database v2026.12 packaging references, rows 292 and 329, for German and Spanish Platinum Final Fantasy VII. The [separate documentary proposal](PSXPAL_PILOT_SOURCE_REVIEW_2026-12-11.md) adds 18 UK-labelled rows offline. Do not activate those as part of this QA. The earlier owner trial found no conclusive live example of either pilot code.
 
 ## Before any live request
 
@@ -57,3 +57,9 @@ Open **What each search found** after expansion. The list order follows the plan
 For each slot record the number returned and the three **Only here** counts. Returned means distinct normalised IDs on that page, including listings that other queries also retrieved. Only here means found by that query and none of the other completed searches, split into likely, review and excluded after automatic inspection. Unavailable listings removed by that inspection do not count in those three totals. Repeated IDs do not gain extra credit. Later manual checks do not rewrite this snapshot. Partial search runs withhold the comparison. The original standard search is a separate observation.
 
 These counts help identify calls that add possible copies. They cannot measure all available stock or show what would have been returned on later pages. If the same slot repeatedly adds no useful copies, investigate a bounded alternative in its place. Do not discard catalogue aliases based on a single page, or weaken the matcher to make a query look productive.
+
+### Opening automatic checks on revisions that support it
+
+When **Show checked details** appears, use it before considering manual requests. It reveals the automatic snapshot within the same five-minute window. Verify that opening and closing it leaves the displayed allowance unchanged. On these revisions the automatic checks favour lower fixed GBP item prices only among ties in blocker count and evidence rank. Unknown prices follow priced copies within the tie. This does not compare delivered totals.
+
+**Inspect listing details** and **Refresh listing details** each request a new snapshot and count towards the optional manual inspection allowance. The original maximums and stop conditions still apply. On older deployments all inspection buttons may request a new snapshot.

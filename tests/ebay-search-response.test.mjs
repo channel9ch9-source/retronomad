@@ -228,3 +228,29 @@ test("private query comparison credits only exclusive results after automatic in
  assert.deepEqual(partial.quality.queries,[{returned:2,onlyHere:null},{returned:3,onlyHere:null}]);
  assert.equal(partial.partial,true);
 });
+
+test("automatic checks break evidence ties by GBP item price and reuse only successful visible details",async()=>{
+ const make=(i,itemPrice,tail="PAL black label CIB")=>({source:"ebay",externalId:"v1|"+(123456789000+i)+"|0",title:"Final Fantasy VII PS1 "+tail,itemPrice,currency:"GBP",autoInspected:true,description:"SUMMARY_PRIVATE",images:["SUMMARY_IMAGE"]});
+ const rows=[make(1,null),make(2,65),make(3,20),make(4,10),make(5,1,"black label CIB"),make(6,20)];
+ const checked=[];let calls=0,reserves=0;
+ const client={search:async()=>{calls++;return {rows};},getItem:async id=>{
+  checked.push(id);
+  const item=rows.find(r=>r.externalId===id);
+  if(item===rows[5])throw Error("provider unavailable");
+  return {...item,sellerDescriptionEvidence:item===rows[3]?"No manual.":"English packaging.",description:"Short description",images:Array(14).fill("https://i.ebayimg.com/images/example.jpg"),seller:"PRIVATE_SELLER"};
+ }};
+ const req=new Request(url.replace("englishRequired=false","englishRequired=true")+"&discovery=expanded");
+ const response=await handleEbaySearch(req,{enabled:true,allowExpanded:true,identityResolver,client,detailLimit:4,reserve:()=>{reserves++;return true;}});
+ assert.equal(response.status,200);
+ const data=await response.json();
+ assert.deepEqual(checked,[rows[3],rows[2],rows[5]].map(r=>r.externalId));
+ assert.equal(reserves,calls+3);
+ assert.equal(data.discovery.quality.details.stopReason,"PROVIDER");
+ assert.equal(data.candidates.find(c=>c.itemId===rows[3].externalId).tier,"EXCLUDED");
+ const visible=data.candidates.filter(c=>c.autoInspected);
+ assert.deepEqual(visible.map(c=>c.itemId),[rows[2].externalId]);
+ assert.equal(visible[0].gallery.length,12);
+ assert.equal(visible[0].description,"Short description");
+ assert.ok(data.candidates.filter(c=>!c.autoInspected).every(c=>!("gallery" in c)&&!("description" in c)));
+ assert.doesNotMatch(JSON.stringify(data),/SUMMARY_PRIVATE|SUMMARY_IMAGE|PRIVATE_SELLER|sellerDescriptionEvidence|inspectedIds/);
+});

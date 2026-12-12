@@ -195,3 +195,36 @@ test("review cards surface an actionable caution outside the disclosure",async()
  const visible=n=>n.tag==="details"?[]:[n.textContent,...n.children.flatMap(visible)];
  assert.ok(visible(h.get("liveResults")).includes("Why review? Edition remains unclear."));
 });
+
+test("opening an automatically checked card uses no request and refresh still replaces it",async()=>{
+ const entry={...row("v1|123456789001|0","Checked copy","NEEDS_REVIEW",10),autoInspected:true,description:"First snapshot",gallery:[]};
+ const fresh={...row(entry.itemId,"Updated copy","LIKELY_MATCH",15),description:"Second snapshot",gallery:[]};
+ const h=harness([{candidates:[entry],discovery:{completed:1,planned:1}},{candidate:fresh}],{owner:true});
+ const lines=()=>h.all(h.get("liveResults")).map(n=>n.textContent);
+ await h.api.init();await h.api.run(target,h.get("searchStatus"),{expanded:true});
+ assert.ok(!lines().includes(entry.description));
+ await h.button("Show checked details").events.click();
+ assert.ok(lines().includes(entry.description));
+ await h.button("Hide checked details").events.click();
+ assert.ok(!lines().includes(entry.description));
+ await h.button("Show checked details").events.click();
+ assert.equal(h.calls.length,2);
+ await h.button("Refresh listing details").events.click();
+ assert.equal(h.calls.length,3);
+ assert.equal(h.calls[2],"/api/private/ebay/item");
+ assert.ok(lines().includes(fresh.description));
+ assert.ok(!lines().includes(entry.description));
+ assert.deepEqual(h.titles(),[fresh.title]);
+});
+
+test("automatic detail display cannot extend or bypass the original expiry",async()=>{
+ const entry={...row("v1|123456789001|0","Checked copy","NEEDS_REVIEW",10),autoInspected:true,description:"First snapshot"};
+ const h=harness([{candidates:[entry, {...entry,itemId:"v1|123456789002|0"}]}],{owner:true});
+ await h.api.init();await h.api.run(target,h.get("searchStatus"),{expanded:true});
+ h.advance(299900);
+ await h.button("Show checked details").events.click();
+ h.advance(101);
+ await h.button("Show checked details").events.click();
+ assert.deepEqual(h.titles(),[]);
+ assert.equal(h.calls.length,2);
+});

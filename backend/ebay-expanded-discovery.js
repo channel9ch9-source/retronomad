@@ -84,6 +84,7 @@ export async function expandedPrivateDiscovery(target,{identityResolver,client,r
  // Entries live only within this request. Only fresh details need a new pass.
  for(const [id,row] of seen)seen.set(id,evaluator.evaluate(row));
  const initial=evaluator.rank([...seen.values()]);
+ const inspectedIds=new Set();
  const detailStats={attempted:0,retrieved:0,removedUnavailable:0,upgraded:0,stopReason:null};
  // Only inspect promising reviews, with a maximum of four additional
  // reservations. No repeated lookup per ID, no change to matching rules.
@@ -97,7 +98,11 @@ export async function expandedPrivateDiscovery(target,{identityResolver,client,r
    const keys=blockers(row);
    if(keys.size&&[...keys].every(key=>resolvable.has(key)))eligible.push({row,count:keys.size});
   }
-  eligible.sort((a,b)=>a.count-b.count||b.row.presentation.rank-a.row.presentation.rank);
+  // Spend scarce checks on cheaper fixed-price copies only after evidence
+  // ties. Unknown prices go last within a tie. No delivered cost is inferred.
+  const price=row=>row.currency==="GBP"&&Number.isFinite(row.itemPrice)&&row.itemPrice>=0?row.itemPrice:Infinity;
+  eligible.sort((a,b)=>a.count-b.count||b.row.presentation.rank-a.row.presentation.rank||
+   (price(a.row)-price(b.row)||0));
   for(const {row} of eligible.slice(0,detailLimit)){
    let allowed=false;try{allowed=await reserve()===true;}catch{}
    if(!allowed){detailStats.stopReason="BUDGET";break;}
@@ -110,12 +115,13 @@ export async function expandedPrivateDiscovery(target,{identityResolver,client,r
    if(detail===null){seen.delete(row.externalId);detailStats.removedUnavailable++;continue;}
    if(detail?.source!=="ebay"||detail.externalId!==row.externalId){detailStats.stopReason="PROVIDER";break;}
    // Use a fresh snapshot, not a merge that could hide contradictions.
-   seen.set(row.externalId,evaluator.evaluate(detail));detailStats.retrieved++;
+   seen.set(row.externalId,evaluator.evaluate(detail));
+   inspectedIds.add(row.externalId);detailStats.retrieved++;
   }
  }
  const rows=detailStats.retrieved||detailStats.removedUnavailable?evaluator.rank([...seen.values()]):initial;
  const initialReview=new Set(initial.filter(row=>row.presentation.tier==="NEEDS_REVIEW").map(row=>row.externalId));
  detailStats.upgraded=rows.filter(row=>row.presentation.tier==="LIKELY_MATCH"&&initialReview.has(row.externalId)).length;
  const queries=queryCoverage(pages,rows,stats.partial);
- return {rows,discovery:{...stats,quality:{before:summarize(initial),after:summarize(rows),details:detailStats,queries}}};
+ return {rows,inspectedIds,discovery:{...stats,quality:{before:summarize(initial),after:summarize(rows),details:detailStats,queries}}};
 }
