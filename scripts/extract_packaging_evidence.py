@@ -15,8 +15,9 @@ import zxingcpp
 from packaging_text import segmented, detect_language
 
 # Preserve literal digits. Do not "repair" OCR by swapping O/0 or I/1.
+PS_PREFIX = re.compile(r"S(?:CES|LES|LUS|CUS|LPS|LPM|CPS|CPM)")
 SERIAL = re.compile(
-    r"(?:S(?:CES|LES|LUS|CUS|LPS|LPM|CPS|CPM)-[0-9]{5}"
+    r"(?:" + PS_PREFIX.pattern + r"-[0-9]{5}"
     r"|MK-[0-9]{5}-[0-9]{2}|T-[0-9]{4,5}D-[0-9]{2})"
 )
 SOURCES = ("own-photo-rights-confirmed", "original-test-fixture")
@@ -68,6 +69,22 @@ def serials(tsv):
     return sorted(observed)
 
 
+def spine_review_needed(tsv):
+    # Sparse OCR may split the two lines into separate blocks with noise
+    # between them. Even a confident five-digit reading can be incorrect.
+    for row in csv.DictReader(io.StringIO(tsv), delimiter="\t", quoting=csv.QUOTE_NONE):
+        if row.get("level") != "5" or row.get("word_num") != "1":
+            continue
+        try:
+            if not 90 <= float(row["conf"]) <= 100:
+                continue
+        except (TypeError, ValueError, KeyError):
+            continue
+        if PS_PREFIX.fullmatch(row.get("text") or ""):
+            return True
+    return False
+
+
 def language_candidates(tsv):
     # Load the broad detector only for packaging. Use the conservative
     # baseline and abstain on short, uncertain or unsupported text.
@@ -93,7 +110,9 @@ def compare_pilot(observation):
     ).stdout)
 
 
-def extract(path, source, scope, *, rotate=0):
+def extract(path, source, scope, *, rotate=0, spine=False):
+    if spine and scope != "packaging":
+        raise ValueError("Spine layout requires packaging scope")
     if rotate not in (0, 90, 180, 270):
         raise ValueError("Expected clockwise quarter turns")
     if source not in SOURCES or scope not in SCOPES:
@@ -103,7 +122,8 @@ def extract(path, source, scope, *, rotate=0):
     if not 0 < path.stat().st_size <= MAX_BYTES:
         raise ValueError("Photo exceeds limits")
     with Image.open(path, formats=["JPEG", "PNG"]) as original:
-        if original.width * original.height > MAX_PIXELS or original.n_frames != 1:
+        # Pillow may omit n_frames for single-frame JPEGs.
+        if original.width * original.height > MAX_PIXELS or getattr(original, "n_frames", 1) != 1:
             raise ValueError("Photo exceeds limits")
         image = ImageOps.exif_transpose(original).convert("L")
     # Send only pixel data to local Tesseract. Never pass an input filename
@@ -126,6 +146,7 @@ def extract(path, source, scope, *, rotate=0):
     ).stdout.decode("utf-8")
     ids = serials(tsv)
     return {
+        **({"spineSerialReviewNeeded": spine_review_needed(tsv)} if spine else {}),
         "scope": scope, "source": source, "status": "REVIEW_ONLY",
         "packagingBarcodeCandidates": sorted(gtins), "printedSerialCandidates": ids,
         "packagingLanguageCandidates": language_candidates(tsv) if scope == "packaging" else [],
@@ -139,14 +160,18 @@ def main():
     parser.add_argument("--source", required=True, choices=SOURCES,
                         help="Use only your own photos with permission to process, or original test fixtures. No marketplace content.")
     parser.add_argument("--scope", required=True, choices=SCOPES)
+    parser.add_argument("--spine", action="store_true",
+                        help="Flag standalone PlayStation prefixes for visual review on a packaging spine")
     parser.add_argument("--rotate", type=int, choices=(0, 90, 180, 270), default=0,
                         help="Clockwise degrees after EXIF correction, for sideways print")
     parser.add_argument("--compare-psxpal", action="store_true",
                         help="Compare a single packaging barcode with local pilot references (requires Node)")
     parser.add_argument("photo", type=Path)
     args = parser.parse_args()
+    if args.spine and args.scope != "packaging":
+        parser.error("--spine requires --scope packaging")
     try:
-        result = extract(args.photo, args.source, args.scope, rotate=args.rotate)
+        result = extract(args.photo, args.source, args.scope, rotate=args.rotate, spine=args.spine)
         if args.rotate:
             result["clockwiseDegreesAfterExif"] = args.rotate
         if args.compare_psxpal:
