@@ -92,6 +92,48 @@ class PhotoEvidence(unittest.TestCase):
             self.assertNotIn("castle", json.dumps(result))
             self.assertNotIn(self.path.name, json.dumps(result))
 
+    def test_jpeg_and_multiframe_guard(self):
+        Image.new("RGB", (480, 300), "white").save(self.path, format="JPEG")
+        result = reader.extract(self.path, FIXTURE, "disc")
+        self.assertEqual(result["status"], "REVIEW_ONLY")
+        self.assertFalse(result["printedSerialCandidates"])
+        first = Image.new("RGB", (480, 300), "white")
+        first.save(self.path, format="PNG", save_all=True,
+                   append_images=[Image.new("RGB", first.size, "black")])
+        with self.assertRaises(ValueError):
+            reader.extract(self.path, FIXTURE, "disc")
+
+    def test_stacked_spine_layout_requires_declared_packaging(self):
+        image = Image.new("L", (500, 700), 255)
+        draw = ImageDraw.Draw(image)
+        for i, text in enumerate(("SLES", "98765")):
+            draw.text((250, 420 + i * 45), text, 0, ImageFont.truetype("DejaVuSans.ttf", 38), anchor="mt")
+        image.save(self.path)
+        self.assertFalse(reader.extract(self.path, FIXTURE, "packaging")["printedSerialCandidates"])
+        result = reader.extract(self.path, FIXTURE, "packaging", spine=True)
+        self.assertTrue(result["spineSerialReviewNeeded"])
+        self.assertFalse(result["printedSerialCandidates"])
+        self.assertNotIn("98765", json.dumps(result))
+        self.assertFalse(result["copyVerified"] or result["notificationEligible"])
+        self.assertEqual(reader.compare_pilot(result), {"status": "NO_BARCODE"})
+        for scope in ("disc", "manual"):
+            with self.assertRaises(ValueError):
+                reader.extract(self.path, FIXTURE, scope, spine=True)
+
+    def test_confident_digits_below_prefix_still_require_visual_review(self):
+        header = "level word_num conf text"
+        prefix = "5 1 96 SLES"
+        digits = "5 1 93 98765"
+
+        def read(word):
+            return "\n".join((header, word, digits)).replace(" ", "\t")
+
+        self.assertTrue(reader.spine_review_needed(read(prefix)))
+        self.assertEqual(reader.serials(read(prefix)), [])
+        for word in ("5 1 89 SLES", "5 1 98 CODE", "5 1 98 SLES-98765", "5 1 nan SLES",
+                     "5 2 98 SLES", "4 1 95 SLES", "5 1 error SLES"):
+            self.assertFalse(reader.spine_review_needed(read(word)))
+
     def test_sideways_spine_serial(self):
         image = Image.new("L", (900, 160), 255)
         ImageDraw.Draw(image).text((70, 50), "SLES-99991", 0, ImageFont.truetype("DejaVuSansMono.ttf", 36))
