@@ -21,4 +21,20 @@ Use `--source original-test-fixture` only with original fixtures. The input must
 * All three scopes (`packaging`, `manual`, `disc`) can return printed serial candidates. Only certain PlayStation and Dreamcast forms qualify. Each OCR word needs confidence of at least 80. A serial can span two consecutive words only at a literal hyphen on the same line, separated by at most the smaller word height. The reader never substitutes similar characters. A packaging serial does not establish the disc inside.
 * Only `packaging` returns printed-language candidates. Tesseract’s English recogniser can miss accented text. Lingua scores the text against its broad language set before restricting output to EN, FR, DE, ES, IT and NL. The conservative thresholds are 0.85 confidence and 0.25 margin with layout and line-quality checks. A language observation cannot establish game or manual language, region, or whether all text is readable in that language.
 
-Tests use fictional material only. There is no measured accuracy on real photographs. Before any product use, establish the rights for the specific source and measure misleading observations, abstentions and review effort on real permitted photos. Keep seller claims, observations and reference facts separate.
+Tests use original generated images with fictional text and rendered barcode numbers, including both pilot GTINs. There is no measured accuracy on real photographs. Before any product use, establish the rights for the specific source and measure misleading observations, abstentions and review effort on real permitted photos. Keep seller claims, observations and reference facts separate.
+
+## Sideways print and optional packaging review
+
+For a spine or rotated back cover, choose a clockwise correction after EXIF orientation with `--rotate 90`, `180` or `270`. Omit the flag for upright print. This runs OCR once on the chosen orientation.
+
+With Node.js 22 or 24 installed, add `--compare-psxpal` to compare a single decoded packaging barcode locally. For example, for an owned and permitted photo needing a clockwise quarter turn, run
+
+```sh
+/tmp/grailraven-photo/bin/python -B scripts/extract_packaging_evidence.py --source own-photo-rights-confirmed --scope packaging --rotate 90 --compare-psxpal /path/to/own-photo.jpg
+```
+
+Only the barcode goes to the local Node helper via stdin. It checks the existing two PSX PAL Database Final Fantasy VII Platinum records using the catalogue and release index. A leading zero can distinguish EAN and UPC representations of the same identifier. The output keeps the decoded digits and the cited reference separate.
+
+* `PACKAGING_CANDIDATE` identifies a catalogue association for manual review. Check the printed number, artwork and any overlaid stickers. A barcode can be shared outside this small pilot or belong to a replacement case. It cannot verify the copy, edition inside, printed language, discs or completeness.
+* `NO_PILOT_REFERENCE` means the code is outside these two records. It does not rule out the release.
+* `NO_BARCODE`, `OUT_OF_SCOPE` and `AMBIGUOUS` withhold references for missing evidence, other materials and unresolved identifiers. Serial and language candidates never select a record.

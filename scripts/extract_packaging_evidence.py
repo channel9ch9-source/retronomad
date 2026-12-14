@@ -78,7 +78,24 @@ def language_candidates(tsv):
                   & {"en", "fr", "de", "it", "es", "nl"})
 
 
-def extract(path, source, scope):
+def compare_pilot(observation):
+    if observation["scope"] != "packaging":
+        return {"status": "OUT_OF_SCOPE"}
+    codes = observation["packagingBarcodeCandidates"]
+    if observation["multipleIdentifiers"] or len(codes) > 1:
+        return {"status": "AMBIGUOUS"}
+    if not codes or not valid_gtin(codes[0]):
+        return {"status": "NO_BARCODE"}
+    helper = Path(__file__).resolve().with_name("lookup-photo-packaging.mjs")
+    return json.loads(subprocess.run(
+        ["node", str(helper)], input=codes[0], text=True,
+        capture_output=True, check=True, timeout=15
+    ).stdout)
+
+
+def extract(path, source, scope, *, rotate=0):
+    if rotate not in (0, 90, 180, 270):
+        raise ValueError("Expected clockwise quarter turns")
     if source not in SOURCES or scope not in SCOPES:
         raise ValueError("Explicit permission and photo scope required")
     if not isinstance(path, Path) or path.is_symlink() or not path.is_file():
@@ -92,6 +109,8 @@ def extract(path, source, scope):
     # Send only pixel data to local Tesseract. Never pass an input filename
     # to OCR (Tesseract also accepts files containing lists of paths).
     image.thumbnail((3200, 3200))
+    if rotate:
+        image = image.rotate(-rotate, expand=True)
     image.info.clear()
     pixels = io.BytesIO()
     image.save(pixels, format="PNG")
@@ -120,10 +139,18 @@ def main():
     parser.add_argument("--source", required=True, choices=SOURCES,
                         help="Use only your own photos with permission to process, or original test fixtures. No marketplace content.")
     parser.add_argument("--scope", required=True, choices=SCOPES)
+    parser.add_argument("--rotate", type=int, choices=(0, 90, 180, 270), default=0,
+                        help="Clockwise degrees after EXIF correction, for sideways print")
+    parser.add_argument("--compare-psxpal", action="store_true",
+                        help="Compare a single packaging barcode with local pilot references (requires Node)")
     parser.add_argument("photo", type=Path)
     args = parser.parse_args()
     try:
-        result = extract(args.photo, args.source, args.scope)
+        result = extract(args.photo, args.source, args.scope, rotate=args.rotate)
+        if args.rotate:
+            result["clockwiseDegreesAfterExif"] = args.rotate
+        if args.compare_psxpal:
+            result["psxpalPilot"] = compare_pilot(result)
     except (OSError, ValueError, RuntimeError, subprocess.SubprocessError, Image.DecompressionBombError):
         parser.exit(1, "Unable to inspect the local image safely. Check the file and local OCR installation.\n")
     print(json.dumps(result))
