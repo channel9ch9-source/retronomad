@@ -44,3 +44,17 @@ Only the barcode goes to the local Node helper via stdin. It checks the existing
 Use `--scope packaging --spine` with the printed code upright. A high-confidence standalone PlayStation prefix at the beginning of an OCR line triggers `spineSerialReviewNeeded`. Inspect the prefix and number visually. A false flag means no such cue was detected and cannot rule out a printed code. Existing literal hyphen rules still apply to serial candidates. Never join unconnected lines automatically.
 
 In a five-photo check of one owned PS2 copy, the number beneath the prefix was misread with over 93% OCR confidence. Nearby numbers and similar-looking digits make this unsafe even when the prefix is clear. The back-cover barcode and English text were detected. The disc serial was missed. These results describe one case only. A bonus DVD advertised on a sleeve needs separate evidence of its presence.
+
+## Expanded local packaging comparison
+
+Use `--compare-offline` with Node 22 or 24 to check the wider set. The original `--compare-psxpal` option still checks only the two pilot records. Choose one option per run. Both require one unambiguous packaging barcode. The local helper receives only those digits.
+
+```sh
+/tmp/grailraven-photo/bin/python -B scripts/extract_packaging_evidence.py --source own-photo-rights-confirmed --scope packaging --compare-offline /path/to/own-photo.jpg
+```
+
+* `PACKAGING_CANDIDATE` provides a cited documentary association. The offline snapshot contains 22 proposed PS1 variants across 19 titles, including both pilot records. The publisher's edition describes the reference.
+* `OBSERVED_PACKAGING_ONLY` identifies a title, platform and PAL marking observed on one photographed PS2 case. This is a separate local evidence tier. It supplies no edition, disc serial, language or contents. The original back cover reproduced the association in a same-copy check. Independent corroboration is pending.
+* Overlapping records return `AMBIGUOUS`. `NO_PILOT_REFERENCE` means no association in the selected set. A miss carries no evidence against the game.
+
+The offline snapshot is the unmodified output of the [reviewed PAL proposal](PSXPAL_PILOT_SOURCE_REVIEW_2026-12-11.md). PSX PAL Database (2026), PAL PlayStation release variants, version 2026.12, [source](https://www.psxpaldb.com/dataset/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changes include selection, catalogue reconciliation and generic PAL labelling. Each row retains its source URL. Reproduce the packet and multi-market proposal with the pinned CSV and commands in [pilot validation](.github/workflows/validate-psxpal-pilot.yml), then compare the generated file byte for byte with `scripts/offline/psxpal-reviewed-pal.json`. Review changes before replacing the snapshot or its regression digest. Neither local file authorises a live import.

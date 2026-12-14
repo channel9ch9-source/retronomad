@@ -161,6 +161,22 @@ class PhotoEvidence(unittest.TestCase):
                 self.assertEqual(reader.compare_pilot(dict(result, scope=scope)), {"status": "OUT_OF_SCOPE"})
             self.assertEqual(reader.compare_pilot(dict(result, multipleIdentifiers=True)), {"status": "AMBIGUOUS"})
 
+    def test_offline_comparison_keeps_observations_and_pilot_separate(self):
+        image = Image.new("L", (1000, 400), 255)
+        image.paste(barcode(zxingcpp.EAN13, "4012927021163"), (110, 100))
+        image.save(self.path)
+        observation = reader.extract(self.path, FIXTURE, "packaging")
+        self.assertEqual(reader.compare_pilot(observation), {"status": "NO_PILOT_REFERENCE"})
+        result = reader.compare_pilot(observation, offline=True)
+        self.assertEqual(result["status"], "OBSERVED_PACKAGING_ONLY")
+        self.assertNotIn("edition", result["observation"])
+        self.assertFalse(observation["copyVerified"] or observation["notificationEligible"])
+        for scope in ("disc", "manual"):
+            self.assertEqual(reader.compare_pilot(dict(observation, scope=scope), offline=True),
+                             {"status": "OUT_OF_SCOPE"})
+        self.assertEqual(reader.compare_pilot(dict(observation, multipleIdentifiers=True), offline=True),
+                         {"status": "AMBIGUOUS"})
+
     def test_blank_and_unrelated_codes_abstain(self):
         image = Image.new("L", (1000, 800), 255)
         for add_qr in [False, True]:
