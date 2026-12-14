@@ -95,7 +95,7 @@ def language_candidates(tsv):
                   & {"en", "fr", "de", "it", "es", "nl"})
 
 
-def compare_pilot(observation):
+def compare_pilot(observation, *, offline=False):
     if observation["scope"] != "packaging":
         return {"status": "OUT_OF_SCOPE"}
     codes = observation["packagingBarcodeCandidates"]
@@ -104,8 +104,11 @@ def compare_pilot(observation):
     if not codes or not valid_gtin(codes[0]):
         return {"status": "NO_BARCODE"}
     helper = Path(__file__).resolve().with_name("lookup-photo-packaging.mjs")
+    command = ["node", str(helper)]
+    if offline:
+        command.append("--offline")
     return json.loads(subprocess.run(
-        ["node", str(helper)], input=codes[0], text=True,
+        command, input=codes[0], text=True,
         capture_output=True, check=True, timeout=15
     ).stdout)
 
@@ -164,7 +167,10 @@ def main():
                         help="Flag standalone PlayStation prefixes for visual review on a packaging spine")
     parser.add_argument("--rotate", type=int, choices=(0, 90, 180, 270), default=0,
                         help="Clockwise degrees after EXIF correction, for sideways print")
-    parser.add_argument("--compare-psxpal", action="store_true",
+    comparison = parser.add_mutually_exclusive_group()
+    comparison.add_argument("--compare-offline", action="store_true",
+                            help="Check reviewed PAL packaging and single-copy observations locally (requires Node)")
+    comparison.add_argument("--compare-psxpal", action="store_true",
                         help="Compare a single packaging barcode with local pilot references (requires Node)")
     parser.add_argument("photo", type=Path)
     args = parser.parse_args()
@@ -176,6 +182,8 @@ def main():
             result["clockwiseDegreesAfterExif"] = args.rotate
         if args.compare_psxpal:
             result["psxpalPilot"] = compare_pilot(result)
+        if args.compare_offline:
+            result["offlineComparison"] = compare_pilot(result, offline=True)
     except (OSError, ValueError, RuntimeError, subprocess.SubprocessError, Image.DecompressionBombError):
         parser.exit(1, "Unable to inspect the local image safely. Check the file and local OCR installation.\n")
     print(json.dumps(result))

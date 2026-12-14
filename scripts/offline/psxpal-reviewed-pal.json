@@ -1,0 +1,601 @@
+{
+  "schemaVersion": 1,
+  "sources": [
+    {
+      "id": "psxpal-2026-12-row-292",
+      "kind": "AUTHORIZED_DATABASE",
+      "rights": "APPROVED_FOR_REFERENCE_FACTS",
+      "citation": "PSX PAL Database (2026), PAL PlayStation release variants, version 2026.12; https://www.psxpaldb.com/variants/final-fantasy-vii/00869-de-platinum-multiway-jewel-three-disk-hologram-b/; https://creativecommons.org/licenses/by/4.0/; transformed catalogue association",
+      "reviewedBy": "ChatGPT (AI-assisted documentary source review)",
+      "reviewedAt": "2026-12-11"
+    },
+    {
+      "id": "psxpal-2026-12-row-329",
+      "kind": "AUTHORIZED_DATABASE",
+      "rights": "APPROVED_FOR_REFERENCE_FACTS",
+      "citation": "PSX PAL Database (2026), PAL PlayStation release variants, version 2026.12; https://www.psxpaldb.com/variants/final-fantasy-vii/00900-es-platinum-multiway-jewel-three-disk-hologram-b/; https://creativecommons.org/licenses/by/4.0/; transformed catalogue association",
+      "reviewedBy": "ChatGPT (AI-assisted documentary source review)",
+      "reviewedAt": "2026-12-11"
+    },
+    {
+      "id": "psxpal-2026-12-row-286",
+      "kind": "AUTHORIZED_DATABASE",
+      "rights": "APPROVED_FOR_REFERENCE_FACTS",
+      "citation": "PSX PAL Database (2026), PAL PlayStation release variants, version 2026.12; https://www.psxpaldb.com/variants/final-fantasy-vii/00867-uk-original-multiway-jewel-three-disk-hologram/; https://creativecommons.org/licenses/by/4.0/; transformed catalogue association",
+      "reviewedBy": "Codex (AI-assisted comparison of pinned CSV to legacy records)",
+      "reviewedAt": "2026-12-11"
+    },
+    {
+      "id": "psxpal-2026-12-row-335",
+      "kind": "AUTHORIZED_DATABASE",
+      "rights": "APPROVED_FOR_REFERENCE_FACTS",
+      "citation": "PSX PAL Database (2026), PAL PlayStation release variants, version 2026.12; https://www.psxpaldb.com/variants/klonoa-door-to-phantomile/00942-uk-original-full-jewel-pal-hologram/; https://creativecommons.org/licenses/by/4.0/; transformed catalogue association",
+      "reviewedBy": "Codex (AI-assisted comparison of pinned CSV to legacy records)",
+      "reviewedAt": "2026-12-11"
+    },
+    {
+      "id": "psxpal-2026-12-row-653",
+      "kind": "AUTHORIZED_DATABASE",
+      "rights": "APPROVED_FOR_REFERENCE_FACTS",
+      "citation": "PSX PAL Database (2026), PAL PlayStation release variants, version 2026.12; https://www.psxpaldb.com/variants/r-type-delta/01762-uk-original-full-jewel-pal-hologram/; https://creativecommons.org/licenses/by/4.0/; transformed catalogue association",
+      "reviewedBy": "Codex (AI-assisted comparison of pinned CSV to legacy records)",
+      "reviewedAt": "2026-12-11"
+    },
+    {
+      "id": "psxpal-2026-12-row-1242",
+      "kind": "AUTHORIZED_DATABASE",
+      "rights": "APPROVED_FOR_REFERENCE_FACTS",
+      "citation": "PSX PAL Database (2026), PAL PlayStation release variants, version 2026.12; https://www.psxpaldb.com/variants/final-fantasy-vi/03828-uk-original-full-jewel-pal-hologram-b/; https://creativecommons.org/licenses/by/4.0/; transformed catalogue association",
+      "reviewedBy": "Codex (AI-assisted comparison of pinned CSV to legacy records)",
+      "reviewedAt": "2026-12-11"
+    },
+    {
+      "id": "psxpal-2026-12-row-1247",
+      "kind": "AUTHORIZED_DATABASE",
+      "rights": "APPROVED_FOR_REFERENCE_FACTS",
+      "citation": "PSX PAL Database (2026), PAL PlayStation release variants, version 2026.12; https://www.psxpaldb.com/variants/final-fantasy-anthology/03840-uk-original-full-jewel-pal-hologram-b/; https://creativecommons.org/licenses/by/4.0/; transformed catalogue association",
+      "reviewedBy": "Codex (AI-assisted comparison of pinned CSV to legacy records)",
+      "reviewedAt": "2026-12-11"
+    },
+    {
+      "id": "psxpal-2026-12-row-1546",
+      "kind": "AUTHORIZED_DATABASE",
+      "rights": "APPROVED_FOR_REFERENCE_FACTS",
+      "citation": "PSX PAL Database (2026), PAL PlayStation release variants, version 2026.12; https://www.psxpaldb.com/variants/resident-evil/00200-uk-original-full-jewel-pal-no-hologram/; https://creativecommons.org/licenses/by/4.0/; transformed catalogue association",
+      "reviewedBy": "Codex (AI-assisted comparison of pinned CSV to legacy records)",
+      "reviewedAt": "2026-12-11"
+    },
+    {
+      "id": "psxpal-2026-12-row-2378",
+      "kind": "AUTHORIZED_DATABASE",
+      "rights": "APPROVED_FOR_REFERENCE_FACTS",
+      "citation": "PSX PAL Database (2026), PAL PlayStation release variants, version 2026.12; https://www.psxpaldb.com/variants/resident-evil-2/00972-uk-original-full-jewel-pal-hologram-a/; https://creativecommons.org/licenses/by/4.0/; transformed catalogue association",
+      "reviewedBy": "Codex (AI-assisted comparison of pinned CSV to legacy records)",
+      "reviewedAt": "2026-12-11"
+    },
+    {
+      "id": "psxpal-2026-12-row-3555",
+      "kind": "AUTHORIZED_DATABASE",
+      "rights": "APPROVED_FOR_REFERENCE_FACTS",
+      "citation": "PSX PAL Database (2026), PAL PlayStation release variants, version 2026.12; https://www.psxpaldb.com/variants/fear-effect/02166-uk-original-multiway-jewel-four-disk-hologram-b/; https://creativecommons.org/licenses/by/4.0/; transformed catalogue association",
+      "reviewedBy": "Codex (AI-assisted comparison of pinned CSV to legacy records)",
+      "reviewedAt": "2026-12-11"
+    },
+    {
+      "id": "psxpal-2026-12-row-3609",
+      "kind": "AUTHORIZED_DATABASE",
+      "rights": "APPROVED_FOR_REFERENCE_FACTS",
+      "citation": "PSX PAL Database (2026), PAL PlayStation release variants, version 2026.12; https://www.psxpaldb.com/variants/dino-crisis/02207-uk-original-full-jewel-pal-hologram-b/; https://creativecommons.org/licenses/by/4.0/; transformed catalogue association",
+      "reviewedBy": "Codex (AI-assisted comparison of pinned CSV to legacy records)",
+      "reviewedAt": "2026-12-11"
+    },
+    {
+      "id": "psxpal-2026-12-row-3876",
+      "kind": "AUTHORIZED_DATABASE",
+      "rights": "APPROVED_FOR_REFERENCE_FACTS",
+      "citation": "PSX PAL Database (2026), PAL PlayStation release variants, version 2026.12; https://www.psxpaldb.com/variants/suikoden-ii/02442-uk-original-full-jewel-pal-hologram-b/; https://creativecommons.org/licenses/by/4.0/; transformed catalogue association",
+      "reviewedBy": "Codex (AI-assisted comparison of pinned CSV to legacy records)",
+      "reviewedAt": "2026-12-11"
+    },
+    {
+      "id": "psxpal-2026-12-row-4039",
+      "kind": "AUTHORIZED_DATABASE",
+      "rights": "APPROVED_FOR_REFERENCE_FACTS",
+      "citation": "PSX PAL Database (2026), PAL PlayStation release variants, version 2026.12; https://www.psxpaldb.com/variants/parasite-eve-ii/02558-uk-original-full-jewel-pal-hologram-b/; https://creativecommons.org/licenses/by/4.0/; transformed catalogue association",
+      "reviewedBy": "Codex (AI-assisted comparison of pinned CSV to legacy records)",
+      "reviewedAt": "2026-12-11"
+    },
+    {
+      "id": "psxpal-2026-12-row-4245",
+      "kind": "AUTHORIZED_DATABASE",
+      "rights": "APPROVED_FOR_REFERENCE_FACTS",
+      "citation": "PSX PAL Database (2026), PAL PlayStation release variants, version 2026.12; https://www.psxpaldb.com/variants/vagrant-story/02754-uk-original-full-jewel-pal-hologram-b/; https://creativecommons.org/licenses/by/4.0/; transformed catalogue association",
+      "reviewedBy": "Codex (AI-assisted comparison of pinned CSV to legacy records)",
+      "reviewedAt": "2026-12-11"
+    },
+    {
+      "id": "psxpal-2026-12-row-4441",
+      "kind": "AUTHORIZED_DATABASE",
+      "rights": "APPROVED_FOR_REFERENCE_FACTS",
+      "citation": "PSX PAL Database (2026), PAL PlayStation release variants, version 2026.12; https://www.psxpaldb.com/variants/koudelka/02897-uk-original-multiway-jewel-four-disk-hologram-b/; https://creativecommons.org/licenses/by/4.0/; transformed catalogue association",
+      "reviewedBy": "Codex (AI-assisted comparison of pinned CSV to legacy records)",
+      "reviewedAt": "2026-12-11"
+    },
+    {
+      "id": "psxpal-2026-12-row-4663",
+      "kind": "AUTHORIZED_DATABASE",
+      "rights": "APPROVED_FOR_REFERENCE_FACTS",
+      "citation": "PSX PAL Database (2026), PAL PlayStation release variants, version 2026.12; https://www.psxpaldb.com/variants/final-fantasy-ix/02965-uk-original-multiway-jewel-four-disk-hologram-b/; https://creativecommons.org/licenses/by/4.0/; transformed catalogue association",
+      "reviewedBy": "Codex (AI-assisted comparison of pinned CSV to legacy records)",
+      "reviewedAt": "2026-12-11"
+    },
+    {
+      "id": "psxpal-2026-12-row-4951",
+      "kind": "AUTHORIZED_DATABASE",
+      "rights": "APPROVED_FOR_REFERENCE_FACTS",
+      "citation": "PSX PAL Database (2026), PAL PlayStation release variants, version 2026.12; https://www.psxpaldb.com/variants/dino-crisis-2/03221-uk-original-full-jewel-pal-hologram-b/; https://creativecommons.org/licenses/by/4.0/; transformed catalogue association",
+      "reviewedBy": "Codex (AI-assisted comparison of pinned CSV to legacy records)",
+      "reviewedAt": "2026-12-11"
+    },
+    {
+      "id": "psxpal-2026-12-row-2830",
+      "kind": "AUTHORIZED_DATABASE",
+      "rights": "APPROVED_FOR_REFERENCE_FACTS",
+      "citation": "PSX PAL Database (2026), PAL PlayStation release variants, version 2026.12; https://www.psxpaldb.com/variants/rival-schools/01436-uk-original-full-jewel-pal-hologram-a/; https://creativecommons.org/licenses/by/4.0/; transformed catalogue association",
+      "reviewedBy": "Codex (AI-assisted comparison of pinned CSV to legacy records)",
+      "reviewedAt": "2026-12-12"
+    },
+    {
+      "id": "psxpal-2026-12-row-3884",
+      "kind": "AUTHORIZED_DATABASE",
+      "rights": "APPROVED_FOR_REFERENCE_FACTS",
+      "citation": "PSX PAL Database (2026), PAL PlayStation release variants, version 2026.12; https://www.psxpaldb.com/variants/tenchu-2/02452-uk-original-full-jewel-pal-hologram-b/; https://creativecommons.org/licenses/by/4.0/; transformed catalogue association",
+      "reviewedBy": "Codex (AI-assisted comparison of pinned CSV to legacy records)",
+      "reviewedAt": "2026-12-12"
+    },
+    {
+      "id": "psxpal-2026-12-row-3993",
+      "kind": "AUTHORIZED_DATABASE",
+      "rights": "APPROVED_FOR_REFERENCE_FACTS",
+      "citation": "PSX PAL Database (2026), PAL PlayStation release variants, version 2026.12; https://www.psxpaldb.com/variants/resident-evil-3/02529-uk-original-full-jewel-pal-hologram-b/; https://creativecommons.org/licenses/by/4.0/; transformed catalogue association",
+      "reviewedBy": "Codex (AI-assisted comparison of pinned CSV to legacy records)",
+      "reviewedAt": "2026-12-12"
+    },
+    {
+      "id": "psxpal-2026-12-row-2043",
+      "kind": "AUTHORIZED_DATABASE",
+      "rights": "APPROVED_FOR_REFERENCE_FACTS",
+      "citation": "PSX PAL Database (2026), PAL PlayStation release variants, version 2026.12; https://www.psxpaldb.com/variants/tomb-raider-ii/00718-eu-original-full-jewel-pal-hologram/; https://creativecommons.org/licenses/by/4.0/; transformed catalogue association",
+      "reviewedBy": "Codex (AI-assisted comparison of pinned CSV to legacy records)",
+      "reviewedAt": "2026-12-12"
+    },
+    {
+      "id": "psxpal-2026-12-row-4244",
+      "kind": "AUTHORIZED_DATABASE",
+      "rights": "APPROVED_FOR_REFERENCE_FACTS",
+      "citation": "PSX PAL Database (2026), PAL PlayStation release variants, version 2026.12; https://www.psxpaldb.com/variants/vagrant-story/02754-eu-original-full-jewel-pal-hologram-b/; https://creativecommons.org/licenses/by/4.0/; transformed catalogue association",
+      "reviewedBy": "Codex (AI-assisted comparison of pinned CSV to legacy records)",
+      "reviewedAt": "2026-12-12"
+    }
+  ],
+  "variants": [
+    {
+      "id": "psxpal-2026-12-row-292",
+      "catalogueId": "ps1:final-fantasy-vii",
+      "title": "Final Fantasy VII",
+      "platform": "PS1",
+      "edition": "Platinum",
+      "market": "PAL",
+      "identifiers": [
+        {
+          "kind": "GTIN",
+          "scope": "PACKAGING",
+          "value": "0711719737025",
+          "sourceIds": [
+            "psxpal-2026-12-row-292"
+          ]
+        }
+      ],
+      "attributes": {}
+    },
+    {
+      "id": "psxpal-2026-12-row-329",
+      "catalogueId": "ps1:final-fantasy-vii",
+      "title": "Final Fantasy VII",
+      "platform": "PS1",
+      "edition": "Platinum",
+      "market": "PAL",
+      "identifiers": [
+        {
+          "kind": "GTIN",
+          "scope": "PACKAGING",
+          "value": "0711719737124",
+          "sourceIds": [
+            "psxpal-2026-12-row-329"
+          ]
+        }
+      ],
+      "attributes": {}
+    },
+    {
+      "id": "psxpal-2026-12-row-286",
+      "catalogueId": "ps1:final-fantasy-vii",
+      "title": "Final Fantasy VII",
+      "platform": "PS1",
+      "edition": "Original",
+      "market": "PAL",
+      "identifiers": [
+        {
+          "kind": "GTIN",
+          "scope": "PACKAGING",
+          "value": "0711719694328",
+          "sourceIds": [
+            "psxpal-2026-12-row-286"
+          ]
+        }
+      ],
+      "attributes": {}
+    },
+    {
+      "id": "psxpal-2026-12-row-335",
+      "catalogueId": "ps1:klonoa-door-to-phantomile",
+      "title": "Klonoa: Door to Phantomile",
+      "platform": "PS1",
+      "edition": "Original",
+      "market": "PAL",
+      "identifiers": [
+        {
+          "kind": "GTIN",
+          "scope": "PACKAGING",
+          "value": "0711719722120",
+          "sourceIds": [
+            "psxpal-2026-12-row-335"
+          ]
+        }
+      ],
+      "attributes": {}
+    },
+    {
+      "id": "psxpal-2026-12-row-653",
+      "catalogueId": "ps1:r-type-delta",
+      "title": "R-Type Delta",
+      "platform": "PS1",
+      "edition": "Original",
+      "market": "PAL",
+      "identifiers": [
+        {
+          "kind": "GTIN",
+          "scope": "PACKAGING",
+          "value": "0711719783022",
+          "sourceIds": [
+            "psxpal-2026-12-row-653"
+          ]
+        }
+      ],
+      "attributes": {}
+    },
+    {
+      "id": "psxpal-2026-12-row-1242",
+      "catalogueId": "ps1:final-fantasy-vi",
+      "title": "Final Fantasy VI",
+      "platform": "PS1",
+      "edition": "Original",
+      "market": "PAL",
+      "identifiers": [
+        {
+          "kind": "GTIN",
+          "scope": "PACKAGING",
+          "value": "0711719339120",
+          "sourceIds": [
+            "psxpal-2026-12-row-1242"
+          ]
+        }
+      ],
+      "attributes": {}
+    },
+    {
+      "id": "psxpal-2026-12-row-1247",
+      "catalogueId": "ps1:final-fantasy-anthology",
+      "title": "Final Fantasy Anthology",
+      "platform": "PS1",
+      "edition": "Original",
+      "market": "PAL",
+      "identifiers": [
+        {
+          "kind": "GTIN",
+          "scope": "PACKAGING",
+          "value": "0711719358121",
+          "sourceIds": [
+            "psxpal-2026-12-row-1247"
+          ]
+        }
+      ],
+      "attributes": {}
+    },
+    {
+      "id": "psxpal-2026-12-row-1546",
+      "catalogueId": "ps1:resident-evil",
+      "title": "Resident Evil",
+      "platform": "PS1",
+      "edition": "Original",
+      "market": "PAL",
+      "identifiers": [
+        {
+          "kind": "GTIN",
+          "scope": "PACKAGING",
+          "value": "5028587080296",
+          "sourceIds": [
+            "psxpal-2026-12-row-1546"
+          ]
+        }
+      ],
+      "attributes": {}
+    },
+    {
+      "id": "psxpal-2026-12-row-2378",
+      "catalogueId": "ps1:resident-evil-2",
+      "title": "Resident Evil 2",
+      "platform": "PS1",
+      "edition": "Original",
+      "market": "PAL",
+      "identifiers": [
+        {
+          "kind": "GTIN",
+          "scope": "PACKAGING",
+          "value": "5028587081194",
+          "sourceIds": [
+            "psxpal-2026-12-row-2378"
+          ]
+        }
+      ],
+      "attributes": {}
+    },
+    {
+      "id": "psxpal-2026-12-row-3555",
+      "catalogueId": "ps1:fear-effect",
+      "title": "Fear Effect",
+      "platform": "PS1",
+      "edition": "Original",
+      "market": "PAL",
+      "identifiers": [
+        {
+          "kind": "GTIN",
+          "scope": "PACKAGING",
+          "value": "5032921006972",
+          "sourceIds": [
+            "psxpal-2026-12-row-3555"
+          ]
+        }
+      ],
+      "attributes": {}
+    },
+    {
+      "id": "psxpal-2026-12-row-3609",
+      "catalogueId": "ps1:dino-crisis",
+      "title": "Dino Crisis",
+      "platform": "PS1",
+      "edition": "Original",
+      "market": "PAL",
+      "identifiers": [
+        {
+          "kind": "GTIN",
+          "scope": "PACKAGING",
+          "value": "5028587082504",
+          "sourceIds": [
+            "psxpal-2026-12-row-3609"
+          ]
+        }
+      ],
+      "attributes": {}
+    },
+    {
+      "id": "psxpal-2026-12-row-3876",
+      "catalogueId": "ps1:suikoden-ii",
+      "title": "Suikoden II",
+      "platform": "PS1",
+      "edition": "Original",
+      "market": "PAL",
+      "identifiers": [
+        {
+          "kind": "GTIN",
+          "scope": "PACKAGING",
+          "value": "4988602685749",
+          "sourceIds": [
+            "psxpal-2026-12-row-3876"
+          ]
+        }
+      ],
+      "attributes": {}
+    },
+    {
+      "id": "psxpal-2026-12-row-4039",
+      "catalogueId": "ps1:parasite-eve-ii",
+      "title": "Parasite Eve II",
+      "platform": "PS1",
+      "edition": "Original",
+      "market": "PAL",
+      "identifiers": [
+        {
+          "kind": "GTIN",
+          "scope": "PACKAGING",
+          "value": "4036636200503",
+          "sourceIds": [
+            "psxpal-2026-12-row-4039"
+          ]
+        }
+      ],
+      "attributes": {}
+    },
+    {
+      "id": "psxpal-2026-12-row-4245",
+      "catalogueId": "ps1:vagrant-story",
+      "title": "Vagrant Story",
+      "platform": "PS1",
+      "edition": "Original",
+      "market": "PAL",
+      "identifiers": [
+        {
+          "kind": "GTIN",
+          "scope": "PACKAGING",
+          "value": "4036636200459",
+          "sourceIds": [
+            "psxpal-2026-12-row-4245"
+          ]
+        }
+      ],
+      "attributes": {}
+    },
+    {
+      "id": "psxpal-2026-12-row-4441",
+      "catalogueId": "ps1:koudelka",
+      "title": "Koudelka",
+      "platform": "PS1",
+      "edition": "Original",
+      "market": "PAL",
+      "identifiers": [
+        {
+          "kind": "GTIN",
+          "scope": "PACKAGING",
+          "value": "3546430010006",
+          "sourceIds": [
+            "psxpal-2026-12-row-4441"
+          ]
+        }
+      ],
+      "attributes": {}
+    },
+    {
+      "id": "psxpal-2026-12-row-4663",
+      "catalogueId": "ps1:final-fantasy-ix",
+      "title": "Final Fantasy IX",
+      "platform": "PS1",
+      "edition": "Original",
+      "market": "PAL",
+      "identifiers": [
+        {
+          "kind": "GTIN",
+          "scope": "PACKAGING",
+          "value": "4036636200558",
+          "sourceIds": [
+            "psxpal-2026-12-row-4663"
+          ]
+        }
+      ],
+      "attributes": {}
+    },
+    {
+      "id": "psxpal-2026-12-row-4951",
+      "catalogueId": "ps1:dino-crisis-2",
+      "title": "Dino Crisis 2",
+      "platform": "PS1",
+      "edition": "Original",
+      "market": "PAL",
+      "identifiers": [
+        {
+          "kind": "GTIN",
+          "scope": "PACKAGING",
+          "value": "5028587083617",
+          "sourceIds": [
+            "psxpal-2026-12-row-4951"
+          ]
+        }
+      ],
+      "attributes": {}
+    },
+    {
+      "id": "psxpal-2026-12-row-2830",
+      "catalogueId": "ps1:rival-schools-united-by-fate",
+      "title": "Rival Schools: United by Fate",
+      "platform": "PS1",
+      "edition": "Original",
+      "market": "PAL",
+      "identifiers": [
+        {
+          "kind": "GTIN",
+          "scope": "PACKAGING",
+          "value": "5028587082092",
+          "sourceIds": [
+            "psxpal-2026-12-row-2830"
+          ]
+        }
+      ],
+      "attributes": {}
+    },
+    {
+      "id": "psxpal-2026-12-row-3884",
+      "catalogueId": "ps1:tenchu-2-birth-of-the-stealth-assassins",
+      "title": "Tenchu 2: Birth of the Stealth Assassins",
+      "platform": "PS1",
+      "edition": "Original",
+      "market": "PAL",
+      "identifiers": [
+        {
+          "kind": "GTIN",
+          "scope": "PACKAGING",
+          "value": "5030917010996",
+          "sourceIds": [
+            "psxpal-2026-12-row-3884"
+          ]
+        }
+      ],
+      "attributes": {}
+    },
+    {
+      "id": "psxpal-2026-12-row-3993",
+      "catalogueId": "ps1:resident-evil-3-nemesis",
+      "title": "Resident Evil 3: Nemesis",
+      "platform": "PS1",
+      "edition": "Original",
+      "market": "PAL",
+      "identifiers": [
+        {
+          "kind": "GTIN",
+          "scope": "PACKAGING",
+          "value": "5032921009263",
+          "sourceIds": [
+            "psxpal-2026-12-row-3993"
+          ]
+        }
+      ],
+      "attributes": {}
+    },
+    {
+      "id": "psxpal-2026-12-row-2043",
+      "catalogueId": "ps1:tomb-raider-ii",
+      "title": "Tomb Raider II",
+      "platform": "PS1",
+      "edition": "Original",
+      "market": "PAL",
+      "identifiers": [
+        {
+          "kind": "GTIN",
+          "scope": "PACKAGING",
+          "value": "5032921002837",
+          "sourceIds": [
+            "psxpal-2026-12-row-2043"
+          ]
+        }
+      ],
+      "attributes": {}
+    },
+    {
+      "id": "psxpal-2026-12-row-4244",
+      "catalogueId": "ps1:vagrant-story",
+      "title": "Vagrant Story",
+      "platform": "PS1",
+      "edition": "Original",
+      "market": "PAL",
+      "identifiers": [
+        {
+          "kind": "GTIN",
+          "scope": "PACKAGING",
+          "value": "4036636200480",
+          "sourceIds": [
+            "psxpal-2026-12-row-4244"
+          ]
+        }
+      ],
+      "attributes": {}
+    }
+  ]
+}
