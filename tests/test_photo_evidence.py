@@ -1,4 +1,4 @@
-"""Offline observations on original, fictional print only."""
+"""Offline observations on original fixtures, including rendered pilot barcodes."""
 import json
 from pathlib import Path
 import sys
@@ -92,6 +92,33 @@ class PhotoEvidence(unittest.TestCase):
             self.assertNotIn("castle", json.dumps(result))
             self.assertNotIn(self.path.name, json.dumps(result))
 
+    def test_sideways_spine_serial(self):
+        image = Image.new("L", (900, 160), 255)
+        ImageDraw.Draw(image).text((70, 50), "SLES-99991", 0, ImageFont.truetype("DejaVuSansMono.ttf", 36))
+        image.transpose(Image.Transpose.ROTATE_90).save(self.path)
+        result = reader.extract(self.path, FIXTURE, "packaging", rotate=90)
+        self.assertEqual(result["printedSerialCandidates"], ["SLES-99991"])
+        self.assertEqual(reader.compare_pilot(result), {"status": "NO_BARCODE"})
+
+    def test_rendered_pilot_barcodes_are_packaging_candidates_only(self):
+        for fmt, digits, row in [(zxingcpp.UPCA, "711719737025", "292"),
+                                 (zxingcpp.EAN13, "0711719737124", "329")]:
+            image = Image.new("L", (1000, 400), 255)
+            image.paste(barcode(fmt, digits), (110, 100))
+            image.save(self.path)
+            result = reader.extract(self.path, FIXTURE, "packaging")
+            review = reader.compare_pilot(result)
+            self.assertEqual(review["status"], "PACKAGING_CANDIDATE")
+            reference = review["reference"]
+            self.assertEqual(reference["id"], "psxpal-2026-12-row-" + row)
+            self.assertEqual(reference["edition"], "Platinum")
+            self.assertIn("creativecommons.org", reference["citations"][0])
+            self.assertNotIn("language", reference)
+            self.assertFalse(result["copyVerified"] or result["notificationEligible"])
+            for scope in ("disc", "manual"):
+                self.assertEqual(reader.compare_pilot(dict(result, scope=scope)), {"status": "OUT_OF_SCOPE"})
+            self.assertEqual(reader.compare_pilot(dict(result, multipleIdentifiers=True)), {"status": "AMBIGUOUS"})
+
     def test_blank_and_unrelated_codes_abstain(self):
         image = Image.new("L", (1000, 800), 255)
         for add_qr in [False, True]:
@@ -110,6 +137,9 @@ class PhotoEvidence(unittest.TestCase):
         image.save(self.path)
         result = reader.extract(self.path, FIXTURE, "packaging")
         self.assertTrue(result["multipleIdentifiers"])
+        self.assertEqual(reader.compare_pilot(result), {"status": "AMBIGUOUS"})
+        self.assertEqual(reader.compare_pilot(dict(result, multipleIdentifiers=False,
+                         packagingBarcodeCandidates=["2000000000015"])), {"status": "NO_PILOT_REFERENCE"})
         self.assertEqual(result["packagingBarcodeCandidates"], ["2000000000015", "2000000000022"])
 
 

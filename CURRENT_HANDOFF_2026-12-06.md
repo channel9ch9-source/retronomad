@@ -690,3 +690,9 @@ The UI follow-up separates temporary service failure from access denial and warn
 Private edition checks now use existing catalogue numeral equivalences for uniquely resolved numbered titles. For example, explicit reissue claims after Silent Hill II were previously missed. First press, first release, Blacklabel and structured Platinum Edition wording are covered. Missing or disputed evidence still needs review. No change to verified match or alert rules. The number of real reviews this will resolve remains unmeasured.
 
 486 local tests, static build, fixture smoke and isolated Worker/D1 checks passed. No live lookups, email, deployment or production setting changes. Keep the prior owner test stopped. A future retest requires separate agreement and a fresh allowance check.
+
+## 14 December 2026 — offline photo review
+
+[PR #83](https://github.com/channel9ch9-source/retronomad/pull/83) merged as 28f9b6f. Production remains on #75. The [local reader](OFFLINE_COPY_EVIDENCE.md) now supports operator-selected rotation for sideways text and an optional comparison with the two existing PSX PAL packaging references. Only a single decoded packaging barcode goes to the local helper. The cited edition is a catalogue candidate. No automatic copy, language, completeness or alert decision.
+
+488 Node tests, nine offline photo tests, Cloudflare build and private fixture smoke passed locally. Original rendered fixtures exercised both records and a sideways spine. No new reference records or measured accuracy on real photos. Next, review permitted owned photos with known contents and record misleading candidates and abstentions before wider use. Marketplace image processing remains outside scope pending rights. Keep the live test stopped. No provider calls, deployment or production changes.
