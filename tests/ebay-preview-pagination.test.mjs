@@ -313,3 +313,17 @@ test("a detail upgrade moves a copy out of the review filter without losing it",
  assert.ok(h.button("Likely matches (1)"));
  assert.equal(h.calls.length,2);
 });
+
+test("a 503 after a reservation preserves owner access and reports an incomplete search without retrying",async()=>{
+ const headers={"x-grailraven-search-remaining":"11","x-grailraven-search-limit":"30","x-grailraven-psxpal":"on"};
+ const h=harness([Response.json({error:"marketplace_temporarily_unavailable"},{status:503,headers})],{owner:true});
+ await h.api.init();
+ await h.api.run(target,h.get("searchStatus"));
+ assert.deepEqual(h.calls,["/api/private/ebay/capability","/api/private/ebay/search"]);
+ assert.equal(h.api.enabled(),true);
+ assert.match(h.get("privateSearchAllowance").textContent,/11 of 30/);
+ assert.match(h.get("searchStatus").textContent,/temporarily unavailable \(503\).*allowance/);
+ assert.doesNotMatch(h.get("searchStatus").textContent,/sign in|limit reached/i);
+ assert.equal(h.get("resultsHeading").textContent,"eBay search unavailable");
+ assert.deepEqual(h.titles(),[]);
+});

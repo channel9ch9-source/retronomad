@@ -63,3 +63,27 @@ These counts help identify calls that add possible copies. They cannot measure a
 When **Show checked details** appears, use it before considering manual requests. It reveals the automatic snapshot within the same five-minute window. Verify that opening and closing it leaves the displayed allowance unchanged. On these revisions the automatic checks favour lower fixed GBP item prices only among ties in blocker count and evidence rank. Unknown prices follow priced copies within the tie. This does not compare delivered totals.
 
 **Inspect listing details** and **Refresh listing details** each request a new snapshot and count towards the optional manual inspection allowance. The original maximums and stop conditions still apply. On older deployments all inspection buttons may request a new snapshot.
+
+## 14 December 2026 — owner comparison on #75
+
+Confirmed 30/30 and pilot on. Used the filters above. Counts are likely / review / excluded. Standard and expanded are independent samples. Unique refers to listing IDs within a search, not verified physical copies.
+
+| Game | Standard | Expanded | Expanded unique | First + additional | Duplicates | Details retrieved / attempted | Upgraded | Balance after standard / expansion |
+| --- | --- | --- | ---: | --- | ---: | --- | ---: | --- |
+| Final Fantasy VII | 2 / 29 / 19 | 8 / 44 / 59 | 111 | 50 + 61 | 89 | 4 / 4 | 2 | 29 / 21 |
+| Silent Hill 2 | 1 / 17 / 32 | 1 / 36 / 58 | 95 | 50 + 45 | 57 | 4 / 4 | 0 | 20 / 12 |
+| Shenmue | HTTP 503 | Not run | — | — | — | — | — | 11 / — |
+
+Both expansions completed 4/4 queries with zero unavailable removals. More pages were indicated for Silent Hill 2. Further page availability for Final Fantasy VII was not recorded. No pagination, retries or separate manual detail requests. Opening and closing one automatically checked Final Fantasy VII card left the balance at 21.
+
+Returned counts and exclusive likely / review / excluded in planner order above:
+
+| Game | Slot 1 | Slot 2 | Slot 3 | Slot 4 |
+| --- | --- | --- | --- | --- |
+| Final Fantasy VII | 50 (0/9/4) | 50 (3/4/6) | 50 (1/3/5) | 50 (0/3/19) |
+| Silent Hill 2 | 50 (0/3/10) | 50 (0/17/9) | 2 (0/0/2) | 50 (0/2/12) |
+
+- Final Fantasy VII had 26 contents, 25 region, 25 edition, 2 identity and 2 other blockers. Of 52 visible candidates, 51 lacked scoped identifiers and one had identifiers the pilot could not check. The two packaging references remain inconclusive.
+- Silent Hill 2 had 35 edition, 30 region, 30 contents, 4 identity and 4 platform blockers. All 37 visible candidates lacked scoped identifiers. Blockers overlap. The second slot contributed 17 exclusive reviews. The third yielded only exclusions in this sample. Test alternatives before dropping an alias.
+- A limited text screen found no obvious bundle wording from the selected patterns in the visible results. This does not measure false positives or missed warnings. Seller images from i.ebayimg.com did not load in the restricted browser. No visual verification of contents, editions, regions or identity. The larger first pages and changing stock prevent attributing differences from 11 December solely to the code.
+- Stopped on the first Shenmue error after a reservation. The private endpoint returned 503 while the pilot stayed on. Full allowance was projected for 15 December at 20:00 UTC if unused. No evidence of local quota exhaustion. The response does not identify the underlying failure. Investigate safe failure categories offline before a separately agreed retest.
