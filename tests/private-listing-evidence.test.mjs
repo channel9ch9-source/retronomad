@@ -127,3 +127,33 @@ test("seller questions do not establish completeness, printed language or editio
  expectTier(await evaluate(1,["PAL CIB Re-issue"]),"LIKELY_MATCH");
  for(const r of await evaluate(1,["PAL CIB Re-issue rear cover","PAL CIB Re-issue?"]))assert.notEqual(r.presentation.tier,"LIKELY_MATCH");
 });
+
+test("private PS2 checks retain explicit edition evidence after a catalogue-resolved Roman numeral",async()=>{
+ const title="Silent Hill II PS2 PAL CIB";
+ const rows=await evaluate(1,[{title:title+" Reissue"},{title:title+" 1st Press"},{title:title+" First Release"},
+  {title:title+" Blacklabel"},{title,itemSpecifics:{edition:["Platinum Edition"]}},
+  {title,sellerDescriptionEvidence:"This copy is the first pressing."}]);
+ expectTier(rows,"LIKELY_MATCH");
+ assert.deepEqual(rows.map(r=>r.classification.edition),["Budget / reissue","Original","Original","Original / black label","Platinum","Original"]);
+ assert.deepEqual(rows.map(r=>r.copyEvidence.editionSource),["TITLE","TITLE","TITLE","TITLE","ITEM_SPECIFIC","DETAIL"]);
+ expectTier(await evaluate(1,[{title:title+" Reissue"}],{editionPreference:"original"}),"EXCLUDED");
+ expectTier(await evaluate(1,[{title:title+" Reissue"}],{},false),"NEEDS_REVIEW");
+});
+
+test("Roman numeral edition handling rejects uncertainty, mismatched editions, accessories and alternate releases",async()=>{
+ const title="Silent Hill II PS2 PAL CIB";
+ const rows=await evaluate(1,["Blue Case 2009","Standard Edition","First Release Date 2001","1st Press Kit","Blacklabel manual","Reissue case","First release?","Not Platinum","Not a reissue","First pressing or reissue","Reproduction first press","Director's Cut","Silent Hill 3","First release with replacement cover"].map(s=>({title:title+" "+s})).concat([
+  {title:title+" First release",itemSpecifics:{edition:["Platinum Edition"]}},
+  {title:title+" Black Label",sellerDescriptionEvidence:"This is a reissue."},
+  {title,itemSpecifics:{edition:["Standard Edition"]}},{title:title+" Reissue",sellerDescriptionEvidence:"Manual missing."}
+ ]));
+ for(const r of rows)assert.notEqual(r.presentation.tier,"LIKELY_MATCH",r.title);
+});
+
+test("numbered title equivalence uses only existing catalogue numerals and never skips edition conflicts",async()=>{
+ const title="Final Fantasy 7 PS1 PAL CIB";
+ const [positive]=await evaluate(0,[{title:title+" Reissue"}]);
+ assert.equal(positive.presentation.tier,"LIKELY_MATCH");
+ assert.equal(positive.copyEvidence.editionSource,"TITLE");
+ expectTier(await evaluate(0,[{title:title+" not Platinum"},{title:title+" Blacklabel",itemSpecifics:{edition:["Platinum Edition"]}}]),"NEEDS_REVIEW");
+});

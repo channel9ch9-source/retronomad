@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {handlePrivateEbaySearch,loadPrivateCatalogue,PRIVATE_EBAY_SEARCH_PATH} from "../backend/ebay-private-worker.js";
+import {createEbayBrowseClient} from "../backend/ebay-browse-provider.js";
 import {createCatalogueIdentityResolver} from "../backend/catalogue-identity.js";
 const origin="https://grailraven.com",index=[{id:"ps1:test",title:"Example Game",platform:"PS1",coverage:"BASE_ONLY"}];
 const body={catalogueId:"ps1:test",game:"Example Game",platform:"PS1",releasePreference:"uk-preferred",editionPreference:"any",completeness:"any",condition:"any",englishRequired:false,excludeBundles:true,excludePromo:true};
@@ -84,4 +85,79 @@ test("capability diagnostics distinguish failures only in fixed-code logs, prese
   assert.equal((await handlePrivateEbaySearch(request({url:origin+"/api/private/ebay/capability",payload:{},patch:{origin:"https://other.invalid"}}),good,f.options)).status,404);
   assert.equal(events.length,n);
  }finally{console.log=original;}
+});
+
+test("owner 503 separates provider, transport and processing errors without echoing exception data",async()=>{
+ const header="x-grailraven-search-failure";
+ for(const [code,status,expected] of [
+  ["browse_timeout",0,"TIMEOUT"],["oauth_network",0,"NETWORK"],["oauth_http",400,"PROVIDER_AUTH"],
+  ["browse_http",403,"PROVIDER_ACCESS"],["browse_http",429,"PROVIDER_LIMIT"],
+  ["browse_http",502,"PROVIDER_HTTP"],["browse_json",0,"PROVIDER_DATA"],
+  ["PRIVATE_RAW_CODE",0,"LOOKUP"],[null,0,"PROCESSING"]
+ ]){
+  const f=fixture();
+  let calls=0;
+  f.options.clientFactory=()=>({search:async()=>{
+   calls++;
+   if(!code)return {rows:[null]};
+   throw Object.assign(Error("PRIVATE_BODY"),{code,status});
+  }});
+  const res=await handlePrivateEbaySearch(request(),env,f.options);
+  assert.equal(res.status,503);
+  assert.equal(res.headers.get(header),expected);
+  assert.equal(res.headers.get("cache-control"),"private, no-store");
+  assert.deepEqual(await res.json(),{error:"marketplace_temporarily_unavailable"});
+  assert.equal(f.calls.reserve,1);assert.equal(calls,1);
+ }
+ const f=fixture();
+ for(const options of [f.options,{...f.options,loadSession:async()=>null},{...f.options,budgetFactory:()=>({reserve:()=>false})}]){
+  assert.equal((await handlePrivateEbaySearch(request(),env,options)).headers.get(header),null);
+ }
+});
+
+test("Shenmue owner search isolates malformed entries on a full page and separates timeouts from empty results",async()=>{
+ const game={id:"dreamcast:shenmue",title:"Shenmue",platform:"Dreamcast",coverage:"BASE_ONLY"};
+ const resolver=createCatalogueIdentityResolver([game,{id:"dreamcast:shenmue-ii",title:"Shenmue II",platform:"Dreamcast",coverage:"BASE_ONLY"}]);
+ const payload={...body,game:game.title,platform:game.platform,catalogueId:game.id,editionPreference:"budget-ok",releasePreference:"pal-compatible",completeness:"cib"};
+ const items=Array.from({length:50},(_,i)=>{
+  const id=123456789000+i;
+  return {itemId:"v1|"+id+"|0",itemWebUrl:"https://www.ebay.co.uk/itm/"+id,
+   title:(i===3?"Shenmue II":"Shenmue")+" Dreamcast PAL CIB Original UK Release"};
+ });
+ items[0].shippingOptions=[null];
+ items[1].estimatedAvailabilities=[null];
+ items[2].estimatedAvailabilities=[{estimatedAvailabilityStatus:"OUT_OF_STOCK"}];
+ items[4].itemEndDate={toString:"invalid"};
+ for(const mode of ["page","timeout","invalid","empty"]){
+  let calls=0,reserved=0;
+  const fetcher=async url=>{
+   calls++;
+   if(url.endsWith("/oauth2/token"))return Response.json({access_token:"fixture",expires_in:7200});
+   assert.equal(new URL(url).searchParams.get("q"),"Shenmue Dreamcast");
+   assert.equal(new URL(url).searchParams.get("limit"),"50");
+   if(mode==="timeout")throw new DOMException("PRIVATE_DATA","TimeoutError");
+   if(mode==="invalid")return Response.json({total:0,itemSummaries:{}});
+   return Response.json(mode==="empty"?{total:0}:{total:50,itemSummaries:items});
+  };
+  const result=await handlePrivateEbaySearch(request({payload}),env,{
+   ...fixture().options,loadCatalogue:async()=>resolver,
+   clientFactory:options=>createEbayBrowseClient({...options,fetcher}),
+   budgetFactory:()=>({reserve:async()=>++reserved===1,snapshot:async()=>({remaining:12-reserved,limit:30})})
+  });
+  assert.equal(calls,2);assert.equal(reserved,1);
+  assert.equal(result.headers.get("x-grailraven-search-remaining"),"11");
+  const data=await result.json();
+  if(mode==="timeout"||mode==="invalid"){
+   assert.equal(result.status,503);
+   assert.equal(result.headers.get("x-grailraven-search-failure"),mode==="timeout"?"TIMEOUT":"PROVIDER_DATA");
+   assert.deepEqual(data,{error:"marketplace_temporarily_unavailable"});
+  }else{
+   assert.equal(result.status,200);
+   assert.equal(data.candidates.length,mode==="page"?47:0);
+   if(mode==="page"){
+    assert.equal(data.candidates.find(r=>r.itemId===items[0].itemId).postageEstimate,null);
+    assert.equal(data.candidates.find(r=>r.itemId===items[3].itemId).tier,"EXCLUDED");
+   }
+  }
+ }
 });

@@ -1,3 +1,4 @@
+import {normalizeSeriesNumbers} from "./catalogue-identity.js";
 import {hasPrivateGameSet} from "./private-game-sets.js";
 // Private interactive evidence model. Fixed, bounded claims with provenance.
 // No photo retrieval, provider retention, inferred language from disc IDs,
@@ -153,20 +154,34 @@ function contentsWarnings(row,c){
 // distinguish the first release from a later reprint. Never combine fields
 // to form an edition phrase. Free text must describe this copy directly.
 const editionPatterns=[
- ["Original",/\b(?:original (?:(?:uk|pal|european|europe) ){0,2}(?:release|edition|version)|(?:first|1st) (?:print|printing|pressing|edition))\b/],
- ["Original / black label",/\bblack label\b/],
+ ["Original",/\b(?:original (?:(?:uk|pal|european|europe) ){0,2}(?:release|edition|version)|(?:first|1st) (?:print|printing|pressing|edition|release|press))\b/],
+ ["Original / black label",/\bblack ?label\b/],
  ["Platinum",/\bplatinum\b/],
  ["Budget / reissue",/\b(?:reissue(?:d)?|re issue(?:d)?|re release(?:d)?|rerelease(?:d)?|reprint|greatest hits|essentials|value series|white label)\b/]
 ];
 const editionFamily=value=>value.startsWith("Original")?"original":"reissue";
 const componentSuffix=/^\s+(?:(?:replacement|outer|front|rear|back|instruction|game) )?(?:case|box|manual|cover|artwork|disc|disk|insert|booklet)\b/;
+// Use only catalogue-confirmed ordinal equivalents of a numbered title.
+// Do not treat arbitrary aliases as seller evidence or rewrite the claim.
+function editionTitleSpan(rawTitle,identity){
+ const title=norm(rawTitle),name=norm(identity.title);
+ if(!name)return null;
+ const canonical=normalizeSeriesNumbers(name);
+ const numbered=/ [0-9]+$/.test(canonical)&&identity.matchedName===canonical;
+ const padded=" "+(numbered?normalizeSeriesNumbers(title):title)+" ";
+ const needle=" "+(numbered?canonical:name)+" ";
+ const at=padded.indexOf(needle);
+ if(at<0||padded.indexOf(needle,at+needle.length-1)>=0)return null;
+ const before=padded.slice(0,at).trim();
+ const skip=(before?before.split(" ").length:0)+name.split(" ").length;
+ return {title,before,suffix:title.split(" ").slice(skip).join(" ")};
+}
 function editionEvidence(row,c){
  const identity=c.catalogueIdentity;
  if(c.itemType!=="GAME"||c.isBundle||c.isPromo||c.conflicts?.length||identity?.status!=="UNIQUE")return null;
- const title=norm(row.title),name=norm(identity.title);
- if(!name)return null;
- const padded=" "+title+" ",needle=" "+name+" ",at=padded.indexOf(needle);
- if(at<0||padded.indexOf(needle,at+needle.length-1)>=0)return null;
+ const span=editionTitleSpan(row.title,identity);
+ if(!span)return null;
+ const {title,before,suffix}=span;
  const claims=[];
  let disputed=false;
  function inspect(raw,source){
@@ -175,8 +190,11 @@ function editionEvidence(row,c){
    const hit=n.match(pattern);
    if(!hit)continue;
    const prefix=n.slice(0,hit.index).trim(),suffix=n.slice(hit.index+hit[0].length);
-   const direct=source==="TITLE"||(!suffix&&(!prefix||/^(?:this (?:copy|game) is|this is|it is|edition)(?: (?:the|an?))?$/.test(prefix)));
-   if(!direct||componentSuffix.test(suffix)||uncertainty.test(n)||raw.includes("?")||
+   // Structured "Platinum Edition" and "Black Label Edition" qualify.
+   // A phrase about a release date, press kit or component does not.
+   const rest=/^(?:Platinum|Original \/ black label)$/.test(value)?suffix.replace(/^ (?:edition|version)\b/,""):suffix;
+   const direct=source==="TITLE"||(!rest&&(!prefix||/^(?:this (?:copy|game) is|this is|it is|edition)(?: (?:the|an?))?$/.test(prefix)));
+   if(!direct||componentSuffix.test(rest)||/^ (?:date|year|kit|pack|material|advert|poster|art|sleeve|inlay|guide|soundtrack|extras?|bonus|sticker|leaflet|flyer|obi|map|in [0-9]{4})\b/.test(rest)||uncertainty.test(n)||raw.includes("?")||
       /\b(?:not|no|non|without|rather than|or|bootleg|fake|replica|repro|reproduction|counterfeit|replacement|custom|bundle|collection|job lot|demo|promo|promotional|resale|limited|collectors|collector|special|directors cut|director s cut)\b/.test(n)){
     disputed=true;
     continue;
@@ -185,8 +203,7 @@ function editionEvidence(row,c){
   }
  }
  // Avoid treating edition words in a catalogue title as seller evidence.
- const suffix=padded.slice(at+needle.length).trim();
- if(!uncertainty.test(title)&&!/\b(?:not|no|non|without|possibly|fake|bootleg|repro)\b/.test(padded.slice(0,at))){
+ if(!uncertainty.test(title)&&!/\b(?:not|no|non|without|possibly|fake|bootleg|repro)\b/.test(before)){
   inspect(suffix+(String(row.title).includes("?")?"?":""),"TITLE");
  }else disputed=true;
  for(const [source,text] of [["SUMMARY",row.description],["DETAIL",row.sellerDescriptionEvidence]]){
