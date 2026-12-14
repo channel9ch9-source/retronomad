@@ -35,13 +35,17 @@ export function normalizeEbayItem(item,{includeSellerDescription=false}={}){
   const canonicalUrl=urlFor(item.itemWebUrl,"listing");
   const title=plain(item.title,180);
   if(!canonicalUrl||!title||!canonicalUrl.match(/\d{9,15}\/?$/)?.[0].replace(/\/$/,"")||canonicalUrl.match(/\d{9,15}\/?$/)[0].replace(/\/$/,"")!==item.itemId.split("|")[1])return null;
-  if(item.itemEndDate&&(!Number.isFinite(Date.parse(item.itemEndDate))||Date.parse(item.itemEndDate)<=Date.now()))return null;
-  if(Array.isArray(item.estimatedAvailabilities)&&item.estimatedAvailabilities.length&&item.estimatedAvailabilities.every(x=>x.estimatedAvailabilityStatus==="OUT_OF_STOCK"))return null;
+  if(item.itemEndDate&&(typeof item.itemEndDate!=="string"||!Number.isFinite(Date.parse(item.itemEndDate))||Date.parse(item.itemEndDate)<=Date.now()))return null;
+  // A malformed availability entry cannot establish stock. Keep other
+  // listings on the page, but fail closed for this item.
+  const availability=item.estimatedAvailabilities;
+  if(availability!=null&&(!Array.isArray(availability)||availability.some(x=>!x||typeof x!=="object"||Array.isArray(x))||
+     (availability.length&&availability.every(x=>x.estimatedAvailabilityStatus==="OUT_OF_STOCK"))))return null;
   const itemPrice=gbp(item.price);
   const fixed=Array.isArray(item.buyingOptions)&&item.buyingOptions.includes("FIXED_PRICE");
   // Country of listing or shipping does not establish disc region. Shipping
   // estimates without the buyer's postcode are not confirmed delivered totals.
-  const postageEstimates=(Array.isArray(item.shippingOptions)?item.shippingOptions:[]).filter(x=>x.shippingCostType==="FIXED").map(x=>gbp(x.shippingCost)).filter(x=>x!==null);
+  const postageEstimates=(Array.isArray(item.shippingOptions)?item.shippingOptions:[]).filter(x=>x?.shippingCostType==="FIXED").map(x=>gbp(x.shippingCost)).filter(x=>x!==null);
   const itemSpecifics=Object.create(null),languageSpecifics=Object.create(null),referenceSpecifics=Object.create(null);
   for(const aspect of (Array.isArray(item.localizedAspects)?item.localizedAspects:[]).slice(0,80)){
     const name=plain(aspect?.name,60).toLowerCase(),value=plain(aspect?.value,150);
@@ -72,9 +76,9 @@ export function createEbayBrowseClient({clientId,clientSecret,fetcher=fetch,now=
   let cached=null,inflight=null;
   async function json(url,init,stage){
     let response;
-    try{response=await fetcher(url,{...init,redirect:"error",signal:AbortSignal.timeout(10000)});}catch{throw fail(stage+"_network");}
+    try{response=await fetcher(url,{...init,redirect:"error",signal:AbortSignal.timeout(10000)});}catch(error){throw fail(stage+(error?.name==="TimeoutError"?"_timeout":"_network"));}
     if(!response.ok)throw fail(stage+"_http",response.status);
-    try{return await response.json();}catch{throw fail(stage+"_json");}
+    try{return await response.json();}catch(error){throw fail(stage+(error?.name==="TimeoutError"?"_timeout":"_json"));}
   }
   async function token(){
     if(cached&&cached.until>now())return cached.value;
@@ -105,7 +109,7 @@ export function createEbayBrowseClient({clientId,clientSecret,fetcher=fetch,now=
       if(newlyListed)params.set("sort","newlyListed");
       if(offset)params.set("offset",String(offset));
       const data=await browse("item_summary/search?"+params);
-      if(!Array.isArray(data?.itemSummaries)&&data?.total!==0)throw fail("browse_invalid");
+      if(!Array.isArray(data?.itemSummaries)&&(data?.total!==0||data.itemSummaries!=null))throw fail("browse_invalid");
       const seen=new Set(),rows=[];
       for(const item of (data.itemSummaries||[]).slice(0,limit)){
         const row=normalizeEbayItem(item);

@@ -60,6 +60,22 @@ function internalRequest(request,body){
  }
  return new Request(url,{method:"GET"});
 }
+// Only the authenticated owner receives a fixed stage on a failed lookup.
+// Never echo exception text, provider payloads, URLs, IDs or upstream codes.
+function providerFailure(error){
+ const code=error?.code;
+ if(code==="oauth_timeout"||code==="browse_timeout")return "TIMEOUT";
+ if(code==="oauth_network"||code==="browse_network")return "NETWORK";
+ if(code==="oauth_http"||code==="browse_http"){
+  if(error.status===429)return "PROVIDER_LIMIT";
+  if([401,403].includes(error.status))return "PROVIDER_ACCESS";
+  return code==="oauth_http"?"PROVIDER_AUTH":"PROVIDER_HTTP";
+ }
+ if(code==="oauth_invalid"||code==="oauth_json")return "PROVIDER_AUTH";
+ if(code==="browse_invalid"||code==="browse_json"||code==="browse_item_mismatch")return "PROVIDER_DATA";
+ return "LOOKUP";
+}
+
 export async function handlePrivateEbaySearch(request,env,{loadSession,loadCatalogue=loadPrivateCatalogue,clientFactory=createEbayBrowseClient,budgetFactory=createEbayCallBudget}={}){
  // Keep external responses indistinguishable. Only fixed codes in private
  // operational logs; no email, cookie, URL, request body or secret values.
@@ -97,12 +113,26 @@ export async function handlePrivateEbaySearch(request,env,{loadSession,loadCatal
   if(!input)return reply("invalid_request",400);
   const identityResolver=await loadCatalogue(env,origin);
   const releaseReferenceIndex=loadPrivatePilotReference(env,identityResolver);
-  const client=clientFactory({clientId:env.EBAY_PRODUCTION_CLIENT_ID,clientSecret:env.EBAY_PRODUCTION_CLIENT_SECRET});
+  const provider=clientFactory({clientId:env.EBAY_PRODUCTION_CLIENT_ID,clientSecret:env.EBAY_PRODUCTION_CLIENT_SECRET});
   // A separate low ceiling for owner-only trials. No quota bypass, and do not
   // create schema on request. Missing DB table causes reserve to fail closed.
   const budget=budgetFactory(env.DB,privateLimits);
-  const result=await handleEbaySearch(input,{enabled:true,identityResolver,client,reserve:()=>budget.reserve("interactive"),limit:50,detailLimit:4,allowExpanded:true,releaseReferenceIndex});
+  let stage="PROCESSING";
+  const reserve=async()=>{
+   stage="RESERVATION";
+   const allowed=await budget.reserve("interactive");
+   stage="PROCESSING";
+   return allowed;
+  };
+  const tracked=method=>async(...args)=>{
+   try{return await provider[method](...args);}
+   catch(error){stage=providerFailure(error);throw error;}
+  };
+  const client={search:tracked("search")};
+  if(typeof provider.getItem==="function")client.getItem=tracked("getItem");
+  const result=await handleEbaySearch(input,{enabled:true,identityResolver,client,reserve,limit:50,detailLimit:4,allowExpanded:true,releaseReferenceIndex});
   const headers=new Headers(result.headers);
+  if(result.status===503)headers.set("x-grailraven-search-failure",stage);
   const snapshot=await budget.snapshot?.("interactive");
   for(const [key,value] of Object.entries(allowanceHeaders(snapshot,env)))headers.set(key,value);
   headers.set("cache-control","private, no-store");

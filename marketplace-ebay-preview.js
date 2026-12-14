@@ -434,6 +434,19 @@
    const notice=append(controls,"p","","");notice.setAttribute("role","status");button.addEventListener("click",()=>more(button,notice));
   }else append(output,"p","v2-preview-note","End of this bounded search. Other listings may exist; refine your search to find more.");
  }
+ // Fixed owner diagnostics only. Never render arbitrary response text.
+ const failureHints=new Map([
+  ["TIMEOUT","The marketplace request timed out."],
+  ["NETWORK","The marketplace connection failed."],
+  ["PROVIDER_LIMIT","The marketplace rate limit was reached."],
+  ["PROVIDER_ACCESS","The marketplace declined app access."],
+  ["PROVIDER_AUTH","Marketplace authentication failed."],
+  ["PROVIDER_HTTP","The marketplace returned an error."],
+  ["PROVIDER_DATA","The marketplace response was invalid."],
+  ["LOOKUP","The listing lookup failed."],
+  ["PROCESSING","GrailRaven could not process the results."],
+  ["RESERVATION","GrailRaven could not reserve a request."]
+ ]);
  async function run(target,status,{expanded=false}={}){
   if(!enabled())return;
   const previous=expanded&&current()&&targetParams(active.target).toString()===targetParams(target).toString()?active:null;
@@ -448,20 +461,22 @@
    const data=await response.json().catch(()=>({}));
    if(ctrl.signal.aborted)return;
    if(accessLost(response))return;
-   if(!response.ok||!Array.isArray(data.candidates))throw Object.assign(new Error("unavailable"),{status:response.status});
+   if(!response.ok||!Array.isArray(data.candidates))throw Object.assign(new Error("unavailable"),{status:response.status,stage:response.headers.get("x-grailraven-search-failure")});
    clearTimeout(expiry);
    active={data,target,expiresAt:Date.now()+300000};render();
    status.textContent=fixture()?"Synthetic fixture preview.":data.discovery?.partial?"Expanded search returned partial results.":data.discovery?"Expanded eBay UK search completed.":"Live eBay UK search completed.";
    expiry=setTimeout(expire,300000);
   }catch(e){
    if(ctrl.signal.aborted)return;
+   const hint=ownerEnabled&&e.status===503&&failureHints.get(e.stage);
+   const reason=hint?hint+" ":"";
    if(previous&&active===previous&&current()){
-    render();status.textContent=e.status===429?"Private testing limit reached. Your previous results are still available.":"Could not find more listings. Your previous results are still available.";return;
+    render();status.textContent=e.status===429?"Private testing limit reached. Your previous results are still available.":reason+"Could not find more listings. Your previous results are still available.";return;
    }
    $("resultsHeading").textContent="eBay search unavailable";$("resultNote").textContent="No current listings can be shown.";
    if(e.status===429)status.textContent="Private testing limit reached. Try again when the allowance refreshes.";
    else if(!ownerEnabled)status.textContent="Search failed. Check the local preview server and try again.";
-   else if(e.status===503)status.textContent="Search temporarily unavailable (503). This attempt may have used a request. Check your allowance before trying again later.";
+   else if(e.status===503)status.textContent="Search temporarily unavailable (503). "+reason+"This attempt may have used a request. Check your allowance before trying again later.";
    else status.textContent="Private search could not complete. Check your connection and allowance before trying again.";
   }finally{if(controller===ctrl)controller=null;}
  }

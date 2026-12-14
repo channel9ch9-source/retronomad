@@ -327,3 +327,14 @@ test("a 503 after a reservation preserves owner access and reports an incomplete
  assert.equal(h.get("resultsHeading").textContent,"eBay search unavailable");
  assert.deepEqual(h.titles(),[]);
 });
+
+test("owner failure messages distinguish a provider limit from local exhaustion and discard arbitrary text",async()=>{
+ for(const [stage,message] of [["PROVIDER_LIMIT",/marketplace rate limit/],["PROCESSING",/could not process/],["TIMEOUT",/timed out/],["PRIVATE_VALUE",/temporarily unavailable/]]){
+  const h=harness([Response.json({error:"PRIVATE_VALUE"},{status:503,headers:{"x-grailraven-search-failure":stage}})],{owner:true});
+  await h.api.init();await h.api.run(target,h.get("searchStatus"));
+  const text=h.get("searchStatus").textContent;
+  assert.match(text,message);
+  assert.doesNotMatch(text,/PRIVATE_VALUE|Private testing limit|sign in/i);
+  assert.equal(h.calls.length,2);
+ }
+});

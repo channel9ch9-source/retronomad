@@ -10,7 +10,8 @@ const generic=new Set(["game","games","video game","video games","pal","ntsc","m
 // collapsed to the standalone English word "and". Retain Unicode letters,
 // marks and numbers, without changing catalogue IDs or browser search.
 const identityText=value=>String(value||"").normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[’']/g,"").replace(/&/g," and ").replace(/[^\p{L}\p{M}\p{N}]+/gu," ").trim().replace(/\s+/g," ");
-const norm=value=>identityText(value).replace(/\bviii\b/g,"8").replace(/\bvii\b/g,"7").replace(/\bix\b/g,"9").replace(/\biii\b/g,"3").replace(/\bii\b/g,"2").replace(/\biv\b/g,"4").replace(/\bvi\b/g,"6");
+export const normalizeSeriesNumbers=value=>value.replace(/\bviii\b/g,"8").replace(/\bvii\b/g,"7").replace(/\bix\b/g,"9").replace(/\biii\b/g,"3").replace(/\bii\b/g,"2").replace(/\biv\b/g,"4").replace(/\bvi\b/g,"6");
+const norm=value=>normalizeSeriesNumbers(identityText(value));
 // Narrow supplemental canonical-title lookup: uppercase standalone XI/XII
 // only. V/X can be literal title words; decimal and hyphenated forms are
 // not inferred. Never change exact target resolution or global alias keys.
