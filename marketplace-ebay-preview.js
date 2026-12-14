@@ -459,7 +459,10 @@
     render();status.textContent=e.status===429?"Private testing limit reached. Your previous results are still available.":"Could not find more listings. Your previous results are still available.";return;
    }
    $("resultsHeading").textContent="eBay search unavailable";$("resultNote").textContent="No current listings can be shown.";
-   status.textContent=e.status===429?"Private testing limit reached. Try again when the allowance refreshes.":ownerEnabled?"Private search unavailable. Sign in again or check preview configuration.":"Search failed. Check the local preview server and try again.";
+   if(e.status===429)status.textContent="Private testing limit reached. Try again when the allowance refreshes.";
+   else if(!ownerEnabled)status.textContent="Search failed. Check the local preview server and try again.";
+   else if(e.status===503)status.textContent="Search temporarily unavailable (503). This attempt may have used a request. Check your allowance before trying again later.";
+   else status.textContent="Private search could not complete. Check your connection and allowance before trying again.";
   }finally{if(controller===ctrl)controller=null;}
  }
  let initialized=false,checking=null;
