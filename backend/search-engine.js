@@ -1,6 +1,7 @@
 // RetroNomad server-side search evaluation.
 // Uses the same shared PALScout classifier + target matcher as the browser Deal Finder.
 
+import {namedDemoField} from "./private-game-sets.js";
 import { createPALScoutClassifier } from "../shared/palscout-core.js";
 import { createSearchMatcher } from "../shared/search-matcher-core.js";
 import { RELEASE_EVIDENCE } from "../shared/release-evidence-data.js";
@@ -33,12 +34,30 @@ function privateAttributeTitle(listing,target,identity,resolver){
 export function classifyCandidate(target, listing, {identityResolver,privateEvidence=false} = {}) {
   const identity=identityResolver?.resolveTitle(listing.title,target?.platform,{privateEvidence});
   const attributeTitle=privateEvidence?privateAttributeTitle(listing,target,identity,identityResolver):undefined;
-  const classified = PALScout.classifyMarketplaceListing(listing, {
+  const options = {
     platform: target?.platform || "",
     ...(identityResolver?{catalogueIdentity:identity}:{}),
     ...(privateEvidence?{privateContents:true}:{}),
     ...(attributeTitle!==undefined?{attributeTitle}:{})
-  });
+  };
+  const classified = PALScout.classifyMarketplaceListing(listing,options);
+  const c=classified.classification;
+  if(privateEvidence&&(c.isBundle||c.isPromo)&&c.itemType==="GAME"){
+    const field=namedDemoField(listing,target,identity,identityResolver);
+    if(field){
+      // Check whether the other evidence independently indicates a bundle
+      // or promo. Preserve original evidence and require manual review.
+      const primary=PALScout.classifyListing({...listing,[field]:""},options);
+      if(!primary.isBundle&&!primary.isPromo){
+        c.isBundle=false;
+        c.bundleGames=primary.bundleGames;
+        c.isPromo=false;
+        c.edition=primary.edition;
+        c.confidence="Low";
+        c.conflicts.push("Confirm the full game is included alongside the named demo.");
+      }
+    }
+  }
   const match = Matcher.evaluate(target || {}, classified);
   return { ...classified, match };
 }

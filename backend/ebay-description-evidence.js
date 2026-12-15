@@ -20,7 +20,7 @@ export function extractSellerDescriptionEvidence(value){
  // A line wrap in prose must never detach "not" from a claim or turn
  // quoted examples into independent assertions.
  const lines=text.split(/[\r\n]+/).map(line=>line.replace(/[\u0000-\u001f\u007f\s]+/g," ").trim()).filter(Boolean);
- const field=/^(?:edition|region(?: code)?|contents|includes|manual|case|box|disc|disk|postage|shipping|delivery)\s*:\s*\S/i;
+ const field=/^(?:edition|region(?: code)?|contents|includes|(?:games|titles)(?: included)?|manual|case|box|disc|disk|postage|shipping|delivery)\s*:\s*\S/i;
  const structured=lines.length>=2&&lines.length<=20&&lines.every(line=>field.test(line))&&
   !/\b(?:example|stock photo|possibly|unsure|cannot confirm|unknown|may|might|could|if|or|replacement|reproduction|replica)\b/i.test(text)&&!text.includes("?");
  text=lines.join(structured?"\n":" ");

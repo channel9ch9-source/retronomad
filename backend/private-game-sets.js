@@ -9,9 +9,10 @@ const normalized=text=>text.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N
 function explicitSet(text,isTitle){
  const n=normalized(text).replace(/\b(?:playstation|ps) 2 games\b/g," ");
  if(/\b(?:not|no|without|other listings|choose|pick|select|buy|save|discount|postage|shipping|if|possibly|may|might|sold separately)\b/.test(n)||text.includes("?"))return false;
- if(countedOffer.test(n)||(isTitle&&count.test(n)))return true;
  if(/\b(?:separately|choice|either|also available|compatible with)\b/.test(n))return false;
- if(/\b(?:games|titles) (?:manuals?|cases?|boxes|covers?|guides?|discs?|disks?|demos?|only on)\b/.test(n))return false;
+ // "Two games, manuals and cases" still explicitly offers two games.
+ if(/\b(?:games|titles)[’']?\s+(?:manuals?|cases?|boxes|covers?|guides?|discs?|disks?|demos?|only on)\b/i.test(text))return false;
+ if(countedOffer.test(n)||(isTitle&&count.test(n)))return true;
  // A plus sign is lost in normalization. Limit this cue to an explicit
  // offer at the end of a resolved title, never a cross-promotion.
  if(isTitle&&!/\b(?:see|check|view|available|listings?|wanted|looking for|combine|combined)\b/.test(n)&&
@@ -19,11 +20,50 @@ function explicitSet(text,isTitle){
  const paired=/\b(?:includes?|contains?|comes with) (?:both games|both titles|(?:a )?(?:two|2) game (?:set|pack|collection))\b/.test(n);
  return paired||additionalOffer.test(n);
 }
+// Free prose may mention other games for comparison. Require an explicit
+// offer and exact names on this platform, including the selected game.
+// Never break a recognised compilation title into its constituent games.
+function namedOffer(part,target,resolver){
+ if(!resolver?.resolveTarget||!resolver.resolveTitle||!target.catalogueId||part.length>400)return false;
+ const offer=part.trim().match(/^(?:(?:this (?:listing|sale|lot|set) )?(?:includes?|contains?|comes with)\b\s*:?\s*|(?:games|titles)(?: included)?\s*:\s*)(.+)$/i);
+ if(!offer)return false;
+ const names=offer[1].trim();
+ if(names.includes("?")||/\b(?:or|choose|pick|select|separately|demo|bonus|manual|guide|soundtrack|poster|only|without|not)\b/i.test(names))return false;
+ const parts=names.split(/\s*(?:,\s*(?:and\b)?|[+&]|\band\b|\bplus\b)\s*/i);
+ if(parts.length<2||parts.length>8||parts.some(name=>!name))return false;
+ const ids=new Set();
+ for(const name of parts){
+  const hit=resolver.resolveTarget({game:name,platform:target.platform});
+  if(!hit||resolver.resolveTitle(name,target.platform).id!==hit.id)return false;
+  ids.add(hit.id);
+ }
+ if(ids.size<2||!ids.has(target.catalogueId))return false;
+ return resolver.resolveTitle(names,target.platform).status==="AMBIGUOUS";
+}
+// Only a complete, standalone statement naming the retail game first
+// can qualify a second title as a demo. Keep all other sources intact.
+export function namedDemoField(listing,target,identity,resolver){
+ if(!resolver?.resolveTarget||!target?.catalogueId||identity?.status!=="UNIQUE"||identity.id!==target.catalogueId)return null;
+ if(!/\b(?:cib|complete in box)\b/i.test(listing.title)||/\b(?:demo|promo|bundle|lot|collection)\b/i.test(listing.title))return null;
+ for(const field of ["description","sellerDescriptionEvidence"]){
+  const raw=listing[field];
+  if(typeof raw!=="string"||raw.length>400)continue;
+  const parts=raw.trim().match(/^includes (.+?) (?:and|\+|&) (.+?) demo(?: disc)?[.!]?$/i);
+  if(!parts)continue;
+  const resolve=game=>resolver.resolveTarget({game,platform:target.platform});
+  const game=resolve(parts[1]),extra=resolve(parts[2]);
+  if(game?.id!==target.catalogueId||!extra||extra.id===game.id)continue;
+  if(game.title.toLowerCase()!==parts[1].toLowerCase()||extra.title.toLowerCase()!==parts[2].toLowerCase())continue;
+  return field;
+ }
+ return null;
+}
 function seriesPair(title,target,resolver){
  // Require an anchored game title and independent catalogue support for
  // BOTH numbers. Never convert arbitrary Roman numerals or count scores.
  const parts=title.match(/^(.+?)\s+(\d{1,2}|ii|iii|iv|vi|vii|viii|ix)\s*(?:[+&/]|\band\b)\s*(\d{1,2}|ii|iii|iv|vi|vii|viii|ix)\b(.*)$/i);
- if(!parts||/^\s*(?:[./]\d|(?:bonus |extra |game |playable )?(?:dis[ck]s?|cds?|dvds?|demos?|manuals?|cases?|inserts?|hours?|days?)\b)/i.test(parts[4]))return false;
+ if(!parts||title.includes("?")||/\b(?:sold separately|choose|pick|either|or|not included)\b/i.test(title))return false;
+ if(/^\s*(?:[./]\d|(?:(?:bonus|extra|game|playable|official) )*(?:dis[ck]s?|cds?|dvds?|demos?|manuals?|cases?|inserts?|soundtracks?|guides?|posters?|hours?|days?)\b)/i.test(parts[4]))return false;
  const resolve=n=>resolver.resolveTarget({platform:target.platform,game:parts[1]+" "+n})?.id;
  const first=resolve(parts[2]),second=resolve(parts[3]);
  return !!first&&!!second&&first!==second&&[first,second].includes(target.catalogueId);
@@ -35,13 +75,15 @@ export function hasPrivateGameSet(row,target,resolver){
  // describe the offer. A bare count in an unresolved title is ambiguous.
  if(explicitSet(title,standalone)&&explicitSet(privateAliasRemainder(row,target,resolver)??title,standalone))return true;
  for(const text of [row.description,row.sellerDescriptionEvidence]){
-  if(String(text||"").slice(0,6000).split(/[.!;\n]+/).some(part=>explicitSet(part,false)))return true;
+  const description=String(text||"").slice(0,6000);
+  const separate=/\b(?:sold separately|choose one|pick one|other listings|also available)\b/i.test(description);
+  if(description.split(/[.!;\n]+/).some(part=>explicitSet(part,false)||(!separate&&namedOffer(part,target,resolver))))return true;
  }
  if(!resolver||!target.catalogueId)return false;
  if(seriesPair(title,target,resolver))return true;
  // Split explicit joins only when the full title was already ambiguous.
  // This preserves longer canonical names and colliding aliases for review.
- if(identity?.status!=="AMBIGUOUS"||/\b(?:demo|bonus|manual|poster|guide|choose|pick|or)\b/i.test(title))return false;
+ if(identity?.status!=="AMBIGUOUS"||/\b(?:demo|bonus|manual|poster|guide|choose|pick|or|sold separately|not included)\b/i.test(title))return false;
  const games=new Set();
  for(const part of title.split(/\s*(?:[+&]|\band\b|\bplus\b)\s*/i)){
   const hit=resolver.resolveTitle(part,target.platform,{privateEvidence:true});
