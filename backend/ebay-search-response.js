@@ -30,6 +30,7 @@ function publicCandidate(row,{detail=false}={}){
   fetchedAt:new Date().toISOString(),itemId:row.externalId||null,title:row.title,url:row.canonicalUrl,imageUrl:row.imageUrl,itemPrice:row.itemPrice,postageEstimate:row.postageEstimate,
   rank:row.presentation.rank,currency:row.currency,condition:row.conditionText||"",tier:row.presentation.tier,evidence:row.presentation.evidence,cautions:row.presentation.cautions,
   edition:row.classification?.edition||"",completeness:row.classification?.completeness||"",market:row.classification?.marketBucket||"",
+  ...(row.presentation.editionOnlyReview===true?{editionOnlyReview:true}:{}),
   ...(row.copyEvidence?{copyEvidence:row.copyEvidence}:{}),
   ...(row.regionEvidence?{regionEvidence:row.regionEvidence}:{}),
   ...(row.releaseReference?{releaseReference:{status:row.releaseReference.status,basis:"REFERENCE_ONLY",copyVerified:false,identifierCount:row.releaseReference.identifierCount,unrecognizedCount:row.releaseReference.unrecognizedCount,invalidCount:row.releaseReference.invalidCount,discrepancies:row.releaseReference.discrepancies.map(d=>({attribute:d.attribute,code:d.code,basis:"REFERENCE_ONLY"}))}}:{}),

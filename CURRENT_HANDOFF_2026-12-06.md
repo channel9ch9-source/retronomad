@@ -1,6 +1,6 @@
 # GrailRaven — current handoff, 6 December 2026
 
-> **Latest update, 15 December 2026.** Start with the [owner release record](#15-december-2026--approved-owner-deployment-through-96) and [consolidated owner QA plan](PSXPAL_PRIVATE_PILOT_QA.md#proposed-consolidated-private-comparison-after-89). The deployment record below supersedes older snapshots.
+> **Latest update, 15 December 2026.** Start with the [stopped comparison](#15-december-2026--owner-manual-comparison-stopped-on-96), [owner release record](#15-december-2026--approved-owner-deployment-through-96) and [consolidated owner QA plan](PSXPAL_PRIVATE_PILOT_QA.md#proposed-consolidated-private-comparison-after-89). The deployment record below supersedes older snapshots.
 
 **Read this before the historical sections of NEXT_CHAT_HANDOFF.md, PROJECT_STATE.md and ROADMAP.md.** This snapshot records the 28 November–6 December independent-catalogue/eBay work and the current chat's search/artwork/monitoring progress. Older statements saying eBay access was rejected, only 100 titles are public, or IGDB execution is merely awaited are superseded by the status below. The repository is authoritative, but distinguish validated development code from deployed features.
 
@@ -807,3 +807,15 @@ The owner-search-test-psxpal profile keeps interactive search owner-only, the tw
 520 tests, build, Worker checks and three local simulated searches passed. The production smoke check passed, including anonymous denial and public eBay route closure. Live marketplace-ebay-preview.js and shared/catalogue-search-core.js matched the deployed Git revision by SHA-256. Signed-out Chromium at 390 and 1366 pixels showed sign-in guidance, no allowance and no search request. No eBay reservations during these checks.
 
 Use the [consolidated comparison](PSXPAL_PRIVATE_PILOT_QA.md#proposed-consolidated-private-comparison-after-89) in order. The previous estimate of 20:00 UTC on 15 December assumes no further use. Require a fresh authenticated balance and pilot check before spending a request. Record actual status before any future run to avoid duplicate attempts.
+
+## 15 December 2026 — owner manual comparison on #96 in progress
+
+The 20:01 scheduled check produced no recorded comparison. The owner confirmed 30/30 and pilot on before manual testing. Stop under the misleading-result rule. No retries, expansion for Silent Hill 2, Final Fantasy VII or pagination under this run. Last observed allowance 20/30 with pilot on.
+
+Owner screenshots with the agreed broad PAL/CIB filters show Shenmue standard 1 likely / 28 review / 21 excluded, 29 requests left. Expansion completed 4/4 queries, 50 original + 27 unique additions, 81 duplicates removed, further pages indicated. Of 77 unique listings, 1 likely / 41 review / 35 excluded. Details retrieved 4/4, 0 upgrades, 0 unavailable, 3 checked copies visible. Expected balance 21/30 pending confirmation. Manual eligibility unmeasured. The 14 December 503 gives no inventory baseline.
+
+The deployed "Initial review blockers" panel uses quality.after, after automatic checks. Edition 41, contents 29, region 27, identity 4, other 4. These overlap. At most 12 reviews could have edition as their only blocker. A visible checked candidate had UK and complete claims but unresolved edition. Investigate highlighting otherwise suitable copies with edition still to verify, without treating unknown editions as verified or changing alert eligibility.
+
+Silent Hill 2 PS2 standard on #96 returned 1 likely, 17 review and 32 excluded, the same counts as 14 December. The English packaging switch appears on in this screenshot, so treat the comparison as indicative. A multi-game collection remained in review with an edition warning despite bundle exclusion. Manual eligibility and overall recall are unknown. Do not infer more qualifying copies from the aggregate counts.
+
+Offline regression work addresses the missed series heading with a spaced numbered inventory. The private Check edition view surfaces complete seller claims with only unresolved edition evidence for budget-inclusive searches. These copies remain reviews, with no extra API call, promotion or change to alert eligibility. Validation covers synthetic offers and catalogue identity. No deployment or further live test approved. Next evaluate whether actual eligible copies become easier to find by auditing a small owner-reviewed sample of false negatives, exclusions and misleading results. Record only aggregate outcomes and use fictional examples in tests.

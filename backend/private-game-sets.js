@@ -58,6 +58,35 @@ export function namedDemoField(listing,target,identity,resolver){
  }
  return null;
 }
+// A series heading plus a compact list can name a set without repeating
+// each title. Require the series in the listing, a collection cue, and
+// at least two different games independently resolved on this platform.
+function numberedCollection(title,target,resolver){
+ if(!resolver?.resolveTarget||title.length>400||!/\b(?:collection|trilogy|box set)\b/i.test(title))return false;
+ const series=String(target.game).match(/^(.+?)\s+([1-9]\d?)(?::.*)?$/);
+ if(!series||title.includes("?"))return false;
+ if(/\b(?:choose|pick|select|either|or|separately|other listings|not|no|without|from my|personal collection|collection of|only|bonus|demo|replacement)\b/i.test(title))return false;
+ const stem=normalized(series[1]);
+ const text=" "+normalized(title)+" ";
+ // Do not turn ratings, dates or disc ranges into a numbered inventory.
+ if(/\d\s*[./:]\s*\d/.test(title))return false;
+ const start=text.lastIndexOf(" "+stem+" ");
+ if(start<0)return false;
+ const prefix=text.slice(0,start+1);
+ const heading=["collection","trilogy","box set"].some(label=>prefix.includes(" "+stem+" "+label+" "));
+ const tail=text.slice(start+stem.length+2);
+ const list=tail.match(/^((?:[1-9]\d? ){3,8})(.*)$/);
+ if(!list||(!heading&&!/^(?:collection|trilogy|box set)\b/.test(list[2])))return false;
+ if(/^(?:dis[ck]s?|manuals?|cases?|inserts?|guides?|posters?|soundtracks?|cds?|dvds?)\b/.test(list[2]))return false;
+ const numbers=new Set(list[1].trim().split(" "));
+ if(numbers.size<3||!numbers.has(series[2]))return false;
+ const ids=new Set();
+ for(const n of numbers){
+  const game=resolver.resolveTarget({platform:target.platform,game:series[1]+" "+n});
+  if(game)ids.add(game.id);
+ }
+ return ids.size>=2&&ids.has(target.catalogueId);
+}
 function seriesPair(title,target,resolver){
  // Require an anchored game title and independent catalogue support for
  // BOTH numbers. Never convert arbitrary Roman numerals or count scores.
@@ -80,7 +109,7 @@ export function hasPrivateGameSet(row,target,resolver){
   if(description.split(/[.!;\n]+/).some(part=>explicitSet(part,false)||(!separate&&namedOffer(part,target,resolver))))return true;
  }
  if(!resolver||!target.catalogueId)return false;
- if(seriesPair(title,target,resolver))return true;
+ if(seriesPair(title,target,resolver)||numberedCollection(title,target,resolver))return true;
  // Split explicit joins only when the full title was already ambiguous.
  // This preserves longer canonical names and colliding aliases for review.
  if(identity?.status!=="AMBIGUOUS"||/\b(?:demo|bonus|manual|poster|guide|choose|pick|or|sold separately|not included)\b/i.test(title))return false;

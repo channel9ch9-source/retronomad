@@ -358,3 +358,19 @@ test("owner continues expanded results only on click, preserving detail checks a
  assert.equal(h.button("Check more eBay listings"),undefined);
  assert.ok(h.all(h.get("liveResults")).some(node=>node.textContent.includes("Additional original-search pages checked: 1")));
 });
+
+test("edition review narrows current results for free and clears after a fresh exclusion",async()=>{
+ const a={...row("v1|123456789001|0","Check me","NEEDS_REVIEW",5),editionOnlyReview:true};
+ const b=row("v1|123456789002|0","Multiple issues","NEEDS_REVIEW",8);
+ const c=row("v1|123456789003|0","Likely","LIKELY_MATCH",20);
+ const h=harness([{candidates:[a,b,c]},{candidate:{...a,tier:"EXCLUDED"}}],{owner:true});
+ await h.api.init();await h.api.run(target,h.get("searchStatus"));
+ const count=h.calls.length;
+ assert.ok(h.button("Needs review (2)"));assert.ok(h.button("Likely matches (1)"));
+ await h.button("Check edition (1)").events.click();
+ assert.deepEqual(h.titles(),["Check me"]);
+ assert.equal(h.calls.length,count);
+ await h.button("Inspect listing details").events.click();
+ assert.deepEqual(h.titles(),["Likely","Multiple issues"]);
+ assert.equal(h.button("Check edition (1)"),undefined);
+});

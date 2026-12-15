@@ -12,6 +12,8 @@ const PAL_MARKETS=new Set(["UK_EXACT","UK_SHARED_PAL","PAL_SHARED","UK_COMPATIBL
 const CLAIM_ONLY=new Set(["The seller's physical copy has not been independently verified.","Physical copy evidence is not independently verified."]);
 const PAL_REVIEW=new Set(["PAL/UK hardware compatibility is not confirmed.","Exact release market is not confirmed.","PAL-family release is not confirmed."]);
 const UK_VISUAL="UK package/release still requires visual confirmation.";
+const missingEdition="Edition remains unclear.";
+const missingRelease="Edition is not confirmed; no evidence of the original or a permitted reissue.";
 const KNOWN_EDITION=new Set(["original","original / black label","platinum","budget","budget / reissue","greatest hits","essentials","director's cut","special / limited edition"]);
 const KNOWN_CONTENTS=new Set(["complete","no_manual","disc_only"]);
 const TIER_ORDER={LIKELY_MATCH:0,NEEDS_REVIEW:1,EXCLUDED:2};
@@ -59,7 +61,7 @@ export function describeEbayCandidate(target,row){
   const source={TITLE:"listing title",SUMMARY:"summary",DETAIL:"seller description",ITEM_SPECIFIC:"item specifics"}[row.copyEvidence?.editionSource];
   evidence.push("Edition evidence: "+c.edition+(source?" ("+source+")":"")+".");rank+=10;
  }
- else if(target.editionPreference!=="any")cautions.push("Edition remains unclear.");
+ else if(target.editionPreference!=="any")cautions.push(missingEdition);
  const contentsKnown=KNOWN_CONTENTS.has(c.completeness);
  if(contentsKnown){
   evidence.push("Seller-described contents: "+({complete:"complete",no_manual:"manual missing",disc_only:"disc only"}[c.completeness])+".");
@@ -84,12 +86,19 @@ export function describeEbayCandidate(target,row){
  for(const reason of m.reasons||[])if(!softReasons.has(reason)&&!cautions.includes(reason))cautions.push(reason);
  // Never treat unknown match state as a likely match.
  const likely=m.state==="REVIEW"&&game&&platform&&pal&&!conflict&&cautions.length===0;
+ // A shortcut for broad private hunts, never a promotion. Require the
+ // positive copy signals and fail closed on any additional matching caution.
+ const editionOnlyReview=!!row.copyEvidence&&target.editionPreference==="budget-ok"&&
+  m.state==="REVIEW"&&game&&platform&&pal&&!conflict&&c.completeness==="complete"&&
+  !row.releaseReference?.discrepancies?.length&&
+  cautions.includes(missingEdition)&&cautions.includes(missingRelease)&&
+  cautions.every(reason=>reason===missingEdition||reason===missingRelease);
  if(likely&&market==="UK_VISUAL_REQUIRED")cautions.push("Exact UK package still needs visual confirmation.");
  if(likely&&genericPal)cautions.push("Generic PAL wording is not independent proof of hardware compatibility.");
  if(limited&&row.copyEvidence)cautions.push("Catalogue title recognized; detailed physical-release reference coverage is limited.");
  cautions.push("Physical copy and seller claims are not independently verified.");
  if(row.deliveredGbp==null)cautions.push("Delivered price is unconfirmed.");
- return {tier:likely?"LIKELY_MATCH":"NEEDS_REVIEW",label:likely?"Likely match — seller evidence":"Needs review",evidence,cautions:[...new Set(cautions)],rank};
+ return {...(editionOnlyReview?{editionOnlyReview:true}:{}),tier:likely?"LIKELY_MATCH":"NEEDS_REVIEW",label:likely?"Likely match — seller evidence":"Needs review",evidence,cautions:[...new Set(cautions)],rank};
 }
 export function rankEbayCandidates(target,rows){
  return rows.map(row=>({...row,presentation:describeEbayCandidate(target,row)})).sort((a,b)=>{

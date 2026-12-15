@@ -319,3 +319,14 @@ test("expanded search finds subtitle-free listings but rejects a different named
  const tiers=titles.map(title=>result.rows.find(r=>r.title===title)?.presentation.tier);
  assert.deepEqual(tiers,["LIKELY_MATCH","EXCLUDED","NEEDS_REVIEW"]);
 });
+
+test("private search exposes only server-assessed edition-only reviews",async()=>{
+ const rows=["UK PAL CIB","UK PAL","UK PAL CIB Platinum"].map(suffix=>({
+  source:"ebay",title:"Final Fantasy VII PS1 "+suffix,editionOnlyReview:true
+ }));
+ const req=new Request(url.replace("editionPreference=original","editionPreference=budget-ok"));
+ const response=await handleEbaySearch(req,{enabled:true,allowExpanded:true,identityResolver,client:{search:async()=>({total:3,rows})},reserve:()=>true});
+ const {candidates}=await response.json();
+ assert.equal(candidates.length,3);
+ assert.deepEqual(candidates.filter(c=>c.editionOnlyReview).map(c=>[c.tier,c.title]),[["NEEDS_REVIEW",rows[0].title]]);
+});
