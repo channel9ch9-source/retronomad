@@ -57,3 +57,19 @@ test("private adaptive PS1 search keeps title variants and adds missing console 
  const r2=createCatalogueIdentityResolver([ps2]);
  assert.deepEqual(planPrivateExpandedQueries(ps2,{identityResolver:r2}),[null,...planCatalogueDiscovery(ps2,{identityResolver:r2}).queries.filter(q=>q.reason!=="canonical").map(q=>q.query)]);
 });
+
+test("private short-name retrieval needs a unique canonical title and never establishes listing identity",()=>{
+ for(const [title,platform,alternate] of [["D2","Dreamcast","D2 Sega Dreamcast"],["X2","PS1","X2 PlayStation"],["Vs.","PS1","Vs PSX"]]){
+  const game={id:"fixture:short",title,platform,aliases:[]};
+  const identityResolver=createCatalogueIdentityResolver([game]);
+  const plan=planPrivateExpandedQueries(game,{identityResolver});
+  assert.equal(plan[0],null);
+  assert.ok(plan.includes(alternate));
+  assert.ok(plan.length<=4);
+  assert.equal(identityResolver.resolveTitle(title+" "+platform+" PAL CIB",platform,{privateEvidence:true}).status,"NONE");
+  assert.deepEqual(planPrivateExpandedQueries(game),[]);
+  const duplicate=createCatalogueIdentityResolver([game,{...game,id:"fixture:other"}]);
+  assert.deepEqual(planPrivateExpandedQueries(game,{identityResolver:duplicate}),[]);
+  assert.deepEqual(planPrivateExpandedQueries({...game,title:"X+"},{identityResolver}),[]);
+ }
+});

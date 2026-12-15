@@ -73,3 +73,17 @@ test("independent localhost origin only accepts simulated listings without accou
     assert.equal(enabled(local,option),false);
   assert.equal(enabled("https://grailraven.com"),false);
 });
+
+test("duplicate game hints distinguish records without assigning edition, release year or identity",()=>{
+  const doc=sample();
+  doc.games[0].provenance=[{...game.provenance[0],gameLevelPublicationDates:["2001-01-01","1999-03-20"]}];
+  doc.games.push({...game,id:"ps2:wd-q235",externalRefs:{wikidata:"Q235"},aliases:[],
+    provenance:[{...game.provenance[0],sourceRef:"Q235",sourceUrl:"https://www.wikidata.org/wiki/Q235"}]});
+  const index=independentIndex(doc);
+  assert.equal(index.find(g=>g.id===game.id).recordHint,"Game year 1999 · Fixture Quest · Q234");
+  assert.equal(index.find(g=>g.id!==game.id).recordHint,"Q235");
+  assert.ok(index.every(g=>g.releaseYear===null && g.coverage==="BASE_ONLY"));
+  const resolver=createCatalogueIdentityResolver(index);
+  assert.equal(resolver.resolveTitle(game.title+" PS2 PAL CIB","PS2",{privateEvidence:true}).status,"AMBIGUOUS");
+  assert.equal(independentIndex(sample())[0].recordHint,undefined);
+});

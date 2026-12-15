@@ -110,3 +110,19 @@ For the next authorised comparison, confirm the deployed version, candidate sour
 - Record additional unique visible copies and likely, review and excluded counts after each page. Where manual evidence permits, distinguish an eligible copy never retrieved from an eligible copy incorrectly excluded or held for review. Count uncertain cases separately.
 - Check likely results for wrong game, platform, pressing, region and contents. Missing seller evidence remains uncertain. Review at least one common, scarce and ambiguous title per platform before judging readiness.
 - Report eligible copies found against the manually checked sample and the number of provider requests spent. Do not claim whole-market recall. Catalogue size and synthetic fixtures cannot measure this.
+
+## Proposed consolidated private comparison after #89
+
+Internal plan only. The previous approval was used. Wait for separate owner approval for the live comparison and for any deployment. Verify the deployed revision, catalogue source, owner access, expected pilot state and 30/30 allowance before the first request. The independent preview is simulated. Never enable the legacy pilot against unmapped Wikidata IDs. A test on the incumbent deployment cannot validate the independent catalogue or undeployed changes.
+
+Use the [same filters](#record-aggregates-only) as 14 December. Start with Shenmue standard to isolate the earlier failure. Stop on an unexpected error, missing access, a cap warning, misleading results or a partial run. Record the failure category and remaining allowance. No retries. After a successful standard search, expand once per game. Finish the three comparisons before any optional page checks.
+
+| Order | Game | Standard likely / review / excluded | Expanded likely / review / excluded | New unique / duplicates | Details attempted / upgraded | Main blockers | Allowance left |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | Shenmue, Dreamcast | — | — | — | — | — | — |
+| 2 | Silent Hill 2, PS2 | — | — | — | — | — | — |
+| 3 | Final Fantasy VII, PS1 | — | — | — | — | — | — |
+
+Maximum 27 reservations for three standard searches, up to 12 expansion searches and up to 12 detail calls. If approved and supported by the deployed build, use at most one additional original-query page per game, only where offered. That caps the whole run at 30. Do not substitute extra manual detail calls, other games or retries. Record each optional page's incremental visible copies separately.
+
+For each game, use the same short time window and a permitted manual UK comparison. Record aggregate counts of manually eligible copies seen, eligible copies retrieved, eligible copies wrongly excluded, eligible copies held for review, and misleading likely results. Keep unresolved cases separate. If a manual comparison is unavailable, leave those cells unmeasured. Do not save any listing content, identifiers, seller data or images. No notification or public trial.
