@@ -791,3 +791,9 @@ Added a separate [offline barcode and photo lookup](OFFLINE_COPY_EVIDENCE.md#ind
 Checked every returned association against its CSV record and URL, including UPC-A equivalence for leading zeros. A rendered barcode for Final Fantasy VII reached source record 286 and PS1 Q214232 through the photo reader. No new physical photo was tested. 517 Node tests, 14 Python photo tests, Cloudflare build and fixture smoke passed. No eBay, public access, notifications or deployment changes.
 
 Priority for review is games with multiple labels and a meaningful collector decision. Verify conflicting editions against independently permitted physical evidence. The live sample rarely provided scoped identifiers, so measure usable barcode availability before widening runtime coverage. PS2 remains a source gap. Direct Wikidata access for Silent Hill 2 returned a proxy denial, which tells us nothing about the record's contents.
+
+## Independent PS2 and Dreamcast source review after #95
+
+See [the aggregate serial audit and licence review](CROSS_PLATFORM_DISC_STAGING_V1.md#independent-catalogue-and-reuse-review-after-95). Verified both pinned Libretro snapshots against the 15 December Wikidata candidate. Consistent European serial groups reached 1,028 PS2 and 147 Dreamcast game IDs. No packaging barcodes or approved releases added. Nine eligible Dreamcast groups span multiple disc numbers. Never use a serial alone to certify contents. PCSX2 shares upstream sources and offers no identified barcode fields. Keep Libretro staging separate pending reuse review.
+
+520 Node tests, Cloudflare build and private fixture smoke passed locally. No deployment, commercial integration or live eBay access. Keep PS1, PS2 and Dreamcast as the current focus. Before investing in additional systems, prioritise measuring usable identifier availability and missed copies during separately authorised private QA. Production #75 cannot validate the subsequent changes.
