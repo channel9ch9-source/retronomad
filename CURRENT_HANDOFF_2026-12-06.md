@@ -1,8 +1,14 @@
 # GrailRaven — current handoff, 6 December 2026
 
-> **Latest update, 15 December 2026.** Start with the [current deployment](#15-december-2026--owner-sample-deployment-through-99). Earlier records include the [stopped comparison](#15-december-2026--owner-manual-comparison-stopped-on-96), [owner release record](#15-december-2026--approved-owner-deployment-through-96) and [single-search audit proposal](PSXPAL_PRIVATE_PILOT_QA.md#15-december-reassessment-and-proposed-single-search-audit). The deployment record below supersedes older snapshots.
+> **Latest update, 15 December 2026.** Start with the [current deployment](#owner-comparison-controls-through-100). Earlier records include the [stopped comparison](#15-december-2026--owner-manual-comparison-stopped-on-96), [owner release record](#15-december-2026--approved-owner-deployment-through-96) and [single-search audit proposal](PSXPAL_PRIVATE_PILOT_QA.md#15-december-reassessment-and-proposed-single-search-audit). The deployment record below supersedes older snapshots.
 
 **Read this before the historical sections of NEXT_CHAT_HANDOFF.md, PROJECT_STATE.md and ROADMAP.md.** This snapshot records the 28 November–6 December independent-catalogue/eBay work and the current chat's search/artwork/monitoring progress. Older statements saying eBay access was rejected, only 100 titles are public, or IGDB execution is merely awaited are superseded by the status below. The repository is authoritative, but distinguish validated development code from deployed features.
+
+## Owner comparison controls through #100
+
+15 December 2026. Owner approved deployment of #100 (e336939) with the existing owner-search-test-psxpal profile. This supersedes #99. The [deployment](https://github.com/channel9ch9-source/retronomad/actions/runs/49665026951) published successfully but the final check expected an unversioned script URL. The [corrected production check](https://github.com/channel9ch9-source/retronomad/actions/runs/49665412288) passed independently. No second deployment needed.
+
+Live search assets matched the build. With a simulated owner and synthetic results, the preset used zero requests and the comparison panel was visible at 390, 760, 761 and 1366 px. Signed-in production interaction remains unverified. Use **Set comparison filters** below the search controls before searching. The last owner screenshot showed 19/30 remaining. No further marketplace search was run or authorised by this deployment. Do not repeat the audit. Search classification and recall remain unmeasured for this change.
 
 ## Product and owner direction
 

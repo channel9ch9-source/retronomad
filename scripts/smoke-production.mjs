@@ -59,9 +59,12 @@ async function verify(){
   assert(cataloguePage.response.status===200,`Catalogue returned ${cataloguePage.response.status}`);
   const searchPage=await fetchText("/search");
   assert(searchPage.response.status===200,`Search returned ${searchPage.response.status}`);
-  assert(searchPage.body.includes('id="privateSearchAllowance"')&&searchPage.body.includes('src="marketplace-ebay-preview.js"'),"Search page missing private allowance support");
+  const previewPath=searchPage.body.match(/<script src="(marketplace-ebay-preview\.js(?:\?v=[A-Za-z0-9._-]+)?)"><\/script>/)?.[1];
+  assert(searchPage.body.includes('id="privateSearchAllowance"')&&previewPath,"Search page missing private allowance support");
   assert(searchPage.body.includes('id="privateSearchAccess"'),"Private access recovery UI missing");
-  const preview=await fetchText("/marketplace-ebay-preview.js");
+  assert(searchPage.body.includes('id="applySampleFilters"'),"Manual comparison setup missing");
+  const preview=await fetchText("/"+previewPath);
+  assert(preview.body.includes("Compare a manual eBay sample")&&preview.body.includes("privateSampleSetup"),"Manual comparison client missing");
   assert(preview.body.includes("Retry access"),"Private access retry missing");
   assert(preview.response.status===200&&preview.body.includes("x-grailraven-search-remaining"),"Search preview client version mismatch");
   for(const [pageName,page] of [["Catalogue",cataloguePage],["Search",searchPage]]){
