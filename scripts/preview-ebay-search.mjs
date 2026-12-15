@@ -89,7 +89,7 @@ const server=createServer(async(req,res)=>{
    if(inflight)return send(res,429,JSON.stringify({error:"search_busy"}),"application/json");
    inflight=true;
    try{
-    const result=await handleEbaySearch(new Request(url),{enabled:true,identityResolver,client,reserve,limit:20});
+    const result=await handleEbaySearch(new Request(url),{enabled:true,identityResolver,client,reserve,limit:20,allowExpanded:independent});
     return send(res,result.status,await result.text(),"application/json; charset=utf-8");
    }finally{inflight=false;}
   }

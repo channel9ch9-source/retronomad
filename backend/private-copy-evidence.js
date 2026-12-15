@@ -1,4 +1,4 @@
-import {normalizeSeriesNumbers} from "./catalogue-identity.js";
+import {normalizeSeriesNumbers,privateAliasRemainder} from "./catalogue-identity.js";
 import {hasPrivateGameSet} from "./private-game-sets.js";
 // Private interactive evidence model. Fixed, bounded claims with provenance.
 // No photo retrieval, provider retention, inferred language from disc IDs,
@@ -176,10 +176,29 @@ function editionTitleSpan(rawTitle,identity){
  const skip=(before?before.split(" ").length:0)+name.split(" ").length;
  return {title,before,suffix:title.split(" ").slice(skip).join(" ")};
 }
-function editionEvidence(row,c){
+// Short seller titles may identify the game by an alias alone. Require a
+// literal leading catalogue name, independently unique on the selected
+// platform, and the console immediately after it. Never invent initials.
+function aliasEditionSpan(row,target,resolver){
+ if(!target||!resolver)return null;
+ const rest=privateAliasRemainder(row,target,resolver);
+ if(!rest)return null;
+ const consoleAfter={
+  PS1:/^\s+(?:ps1|psx|playstation(?!\s*[2-5])(?:\s+1)?)\b/i,
+  PS2:/^\s+(?:ps2|playstation\s+2)\b/i,
+  Dreamcast:/^\s+(?:sega\s+)?dreamcast\b/i
+ };
+ if(!consoleAfter[target.platform]?.test(rest))return null;
+ const title=norm(row.title);
+ const alias=norm(String(row.title).normalize("NFC").slice(0,-rest.length));
+ if(!alias||editionPatterns.some(([,pattern])=>pattern.test(alias))||
+    (" "+norm(rest)+" ").includes(" "+alias+" "))return null;
+ return {title,before:"",suffix:norm(rest)};
+}
+function editionEvidence(row,c,target,resolver){
  const identity=c.catalogueIdentity;
  if(c.itemType!=="GAME"||c.isBundle||c.isPromo||c.conflicts?.length||identity?.status!=="UNIQUE")return null;
- const span=editionTitleSpan(row.title,identity);
+ const span=editionTitleSpan(row.title,identity)??aliasEditionSpan(row,target,resolver);
  if(!span)return null;
  const {title,before,suffix}=span;
  const claims=[];
@@ -230,7 +249,7 @@ export function applyPrivateCopyEvidence(row,target,identityResolver){
  const prior=c.completeness;
  contentsWarnings(row,c);
  c.completeness=refinePrivateCompleteness(row,c);
- const evidence=editionEvidence(row,c);
+ const evidence=editionEvidence(row,c,target,identityResolver);
  if(evidence?.conflict){
   c.edition="Unknown";
   c.conflicts=[...new Set([...c.conflicts,"Edition claims are conflicting or unclear."])];

@@ -92,12 +92,17 @@ test("PS2 Black as a game stays distinct from black label edition wording",async
 test("single-game searches separate bundles from a multi-disc copy, bonus extras or an official collection",async()=>{
  const multi=["PAL CIB original release set of 2 games","PAL CIB black label 3 game collection","PAL 2 games CIB black label",
   {title:"Moonlit Circuit Dreamcast PAL CIB black label",sellerDescriptionEvidence:"Includes three games."},
+  "PAL CIB black label + other games","PAL CIB black label plus extra games",
   {title:"Moonlit Circuit + Neon Rally Dreamcast PAL CIB"}];
  const rows=await evaluate(5,multi);
  expectTier(rows,"EXCLUDED");
  assert.ok(rows.every(r=>r.classification.isBundle));
  expectTier(await evaluate(5,multi,{excludeBundles:false}),"NEEDS_REVIEW");
  expectTier(await evaluate(5,["PAL CIB black label 2 disc set","PAL CIB black label from my collection","PAL CIB original release with bonus demo disc","PAL CIB original release 2 game discs"]),"LIKELY_MATCH");
+ for(const text of ["+ other games sold separately","see my other listings + other games","plus other games manuals","plus other games?"]){
+  const [listing]=await evaluate(5,["PAL CIB black label "+text]);
+  assert.ok(!listing.classification.isBundle,text);
+ }
  expectTier(await evaluate(7,["PAL CIB black label"]),"LIKELY_MATCH");
  expectTier(await evaluate(1,["PAL CIB black label two-disc set"]),"LIKELY_MATCH");
 });
@@ -156,4 +161,38 @@ test("numbered title equivalence uses only existing catalogue numerals and never
  assert.equal(positive.presentation.tier,"LIKELY_MATCH");
  assert.equal(positive.copyEvidence.editionSource,"TITLE");
  expectTier(await evaluate(0,[{title:title+" not Platinum"},{title:title+" Blacklabel",itemSpecifics:{edition:["Platinum Edition"]}}]),"NEEDS_REVIEW");
+});
+
+test("independent catalogue aliases preserve explicit private edition claims at a console boundary",async()=>{
+ const game={id:"ps2:wd-q907226",title:"Metal Gear Solid 2: Sons of Liberty",platform:"PS2",
+  coverage:"BASE_ONLY",aliases:["MGS2","Metal Gear Solid 2","Sons of Liberty"]};
+ const target={game:game.title,platform:game.platform,catalogueId:game.id,releasePreference:"pal-compatible",
+  editionPreference:"original",completeness:"cib",condition:"any",englishRequired:false,excludeBundles:true,excludePromo:true};
+ async function check(listing,others=[],privateEvidence=true){
+  const identityResolver=createCatalogueIdentityResolver([game,...others]);
+  const {rows:[result]}=await searchEbayCandidates(target,{identityResolver,privateEvidence,
+   client:{search:async()=>({rows:[{source:"ebay",...listing}]})}});
+  assert.notEqual(result.match.state,"MATCH");
+  return result;
+ }
+ for(const alias of game.aliases){
+  const result=await check({title:alias+" PS2 PAL CIB First Press"});
+  assert.equal(result.copyEvidence.editionSource,"TITLE");
+  assert.equal(result.presentation.tier,"LIKELY_MATCH");
+ }
+ const title="MGS2 PlayStation 2 PAL CIB";
+ const detail=await check({title,sellerDescriptionEvidence:"This copy is the original release."});
+ assert.equal(detail.copyEvidence.editionSource,"DETAIL");
+ assert.equal(detail.presentation.tier,"LIKELY_MATCH");
+ assert.equal((await check({title:title+" Reissue"})).presentation.tier,"EXCLUDED");
+ for(const listing of [{title},{title:title+" Not first press"},{title:title+" First press manual"},
+   {title:title+" First press?"},{title:title+" First press",itemSpecifics:{edition:["Platinum Edition"]}},
+   {title:"MGS2 PAL CIB First press"},{title:"MGS2 PS2 PAL CIB MGS2 First press"},
+   {title:"MGS2 PS2 PAL CIB First press + other games"},{title:"MGS2 PS1 PAL CIB First press"}]){
+  assert.notEqual((await check(listing)).presentation.tier,"LIKELY_MATCH",listing.title);
+ }
+ const other={...game,id:"ps2:other",title:"Another Game",aliases:["MGS2"]};
+ const offer={title:"MGS2 PS2 PAL CIB First press"};
+ assert.notEqual((await check(offer,[other])).presentation.tier,"LIKELY_MATCH");
+ assert.equal((await check(offer,[],false)).copyEvidence,undefined);
 });
