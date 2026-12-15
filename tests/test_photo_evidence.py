@@ -177,6 +177,25 @@ class PhotoEvidence(unittest.TestCase):
         self.assertEqual(reader.compare_pilot(dict(observation, multipleIdentifiers=True), offline=True),
                          {"status": "AMBIGUOUS"})
 
+    def test_research_requires_one_packaging_code_and_keeps_local_paths_out_of_stdin(self):
+        research = ("source.csv", "candidate.json")
+        data = dict(scope="packaging", packagingBarcodeCandidates=["711719694328"], multipleIdentifiers=False)
+        with patch.object(reader.subprocess, "run") as run:
+            for changes, status in [
+                (dict(scope="disc"), "OUT_OF_SCOPE"),
+                (dict(multipleIdentifiers=True), "AMBIGUOUS"),
+                (dict(packagingBarcodeCandidates=["96385074"]), "UNSUPPORTED_FORMAT"),
+                (dict(packagingBarcodeCandidates=[]), "NO_BARCODE")
+            ]:
+                self.assertEqual(reader.compare_pilot(dict(data, **changes), research=research)["status"], status)
+            run.assert_not_called()
+            run.return_value.stdout = '{"status":"WITHHELD"}'
+            self.assertEqual(reader.compare_pilot(data, research=research), {"status": "WITHHELD"})
+            self.assertEqual(run.call_args.kwargs["input"], "711719694328")
+            self.assertEqual(run.call_args.args[0][-2:], list(research))
+            with self.assertRaises(ValueError):
+                reader.compare_pilot(data, offline=True, research=research)
+
     def test_blank_and_unrelated_codes_abstain(self):
         image = Image.new("L", (1000, 800), 255)
         for add_qr in [False, True]:
