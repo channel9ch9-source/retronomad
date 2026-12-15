@@ -1,4 +1,12 @@
-# Current owner-approved priorities — 8 December 2026
+# Current direction after PR #87
+
+**Public testing is on hold.** Keep GrailRaven as the working name. The owner wants a distinct replacement because of similarity to GrailHound, followed by a full desktop and mobile redesign before outside testing. Shortlist and check names with the owner before changing any domain or brand.
+
+1. Use Wikidata for independent game identity and authorised eBay UK inventory for private search work. IGDB is unavailable for this route. Keep incumbent data isolated from the independent candidate and preserve Saved Hunts during migration planning.
+2. Validate title resolution across the actual candidate, including aliases, collisions, missing games and mismatched platform IDs. Separately measure eBay retrieval and classification using the [private comparison protocol](PSXPAL_PRIVATE_PILOT_QA.md#search-readiness-before-public-testing). Prioritise missed eligible copies and misleading results over raw match counts.
+3. Demonstrate reliable search, comparison, saved hunts and alerts within marketplace permissions and capacity. Complete the rename and redesign. Obtain explicit owner approval for any deployment or public test.
+
+## Previous priorities — 8 December 2026
 
 **11 December 2026** — See the [latest handoff](CURRENT_HANDOFF_2026-12-06.md). Prioritise collector search coverage and trustworthy copy evidence, then a consolidated owner-only retest after approval. Use the [per-query comparison](PSXPAL_PRIVATE_PILOT_QA.md) to identify which requests add useful copies. Assess provider capacity, notification delivery and desktop/mobile usability before public testing. Use only permitted images for photo work.
 

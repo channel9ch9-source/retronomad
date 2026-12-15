@@ -65,7 +65,8 @@ export async function handleEbaySearch(request,{enabled=false,identityResolver,c
   if(expanded){
    const result=await expandedPrivateDiscovery(target,{identityResolver,client,reserve,limit,detailLimit,releaseReferenceIndex:privateIndex});
    if(result.error)return json({error:result.error},result.status);
-   return json({provider:"eBay",marketplace:"EBAY_GB",fetchedAt:new Date().toISOString(),nextOffset:null,discovery:result.discovery,candidates:result.rows.map(row=>{
+   return json({provider:"eBay",marketplace:"EBAY_GB",fetchedAt:new Date().toISOString(),nextOffset:result.nextOffset,
+    ...(result.unavailableIds.length?{unavailableIds:result.unavailableIds}:{}),discovery:result.discovery,candidates:result.rows.map(row=>{
     // Only return the existing display fields for successful visible checks.
     // Never accept a provider flag as proof that we inspected a summary.
     if(row.presentation.tier==="EXCLUDED"||!result.inspectedIds.has(row.externalId))return publicCandidate(row);

@@ -338,3 +338,23 @@ test("owner failure messages distinguish a provider limit from local exhaustion 
   assert.equal(h.calls.length,2);
  }
 });
+
+test("owner continues expanded results only on click, preserving detail checks and removed listings",async()=>{
+ const first={...row("v1|123456789001|0","Fresh detail","NEEDS_REVIEW",10),autoInspected:true};
+ const gone=row("v1|123456789002|0","Removed","LIKELY_MATCH",50);
+ const later=row("v1|123456789003|0","Later","LIKELY_MATCH",20);
+ const discovery={planned:2,completed:2,firstQueryUnique:2,additionalUnique:0,duplicates:0,pagesWithMore:1};
+ const h=harness([{candidates:[first],discovery,nextOffset:50,unavailableIds:[gone.itemId]},
+  {candidates:[{...first,title:"Older summary"},gone,later],nextOffset:null}],{owner:true});
+ await h.api.init();
+ await h.api.run(target,h.get("searchStatus"),{expanded:true});
+ assert.equal(h.calls.length,2);
+ await h.button("Check more eBay listings").events.click();
+ assert.equal(h.calls.length,3);
+ const params=JSON.parse(h.requests[2].init.body);
+ assert.equal(params.offset,"50");
+ assert.equal(params.discovery,undefined);
+ assert.deepEqual(h.titles(),["Later","Fresh detail"]);
+ assert.equal(h.button("Check more eBay listings"),undefined);
+ assert.ok(h.all(h.get("liveResults")).some(node=>node.textContent.includes("Additional original-search pages checked: 1")));
+});
