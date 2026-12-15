@@ -12,6 +12,10 @@ function explicitSet(text,isTitle){
  if(countedOffer.test(n)||(isTitle&&count.test(n)))return true;
  if(/\b(?:separately|choice|either|also available|compatible with)\b/.test(n))return false;
  if(/\b(?:games|titles) (?:manuals?|cases?|boxes|covers?|guides?|discs?|disks?|demos?|only on)\b/.test(n))return false;
+ // A plus sign is lost in normalization. Limit this cue to an explicit
+ // offer at the end of a resolved title, never a cross-promotion.
+ if(isTitle&&!/\b(?:see|check|view|available|listings?|wanted|looking for|combine|combined)\b/.test(n)&&
+    /(?:\+|\bplus\b|\bincludes?\b|\bcomes with\b)\s*(?:other|additional|extra)\s+games[.!\s]*$/i.test(text))return true;
  const paired=/\b(?:includes?|contains?|comes with) (?:both games|both titles|(?:a )?(?:two|2) game (?:set|pack|collection))\b/.test(n);
  return paired||additionalOffer.test(n);
 }
