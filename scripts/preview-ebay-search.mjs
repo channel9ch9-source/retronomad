@@ -1,4 +1,5 @@
-// Owner-only localhost preview using the actual built GrailRaven search page.
+// Owner-only localhost preview. --wikidata serves just the source search page
+// and its dependencies so no incumbent build or production index is required.
 // Default fixture mode needs no credentials. --live explicitly permits live API calls.
 import {createServer} from "node:http";
 import {readFile} from "node:fs/promises";
@@ -8,15 +9,29 @@ import {buildCatalogueSearchIndex} from "../shared/catalogue-core.js";
 import {createCatalogueIdentityResolver} from "../backend/catalogue-identity.js";
 import {createEbayBrowseClient} from "../backend/ebay-browse-provider.js";
 import {handleEbaySearch,EBAY_SEARCH_PATH,EBAY_DETAIL_PATH} from "../backend/ebay-search-response.js";
+import {independentIndex,searchAssets,sampleGames} from "./independent-preview.mjs";
+const args=process.argv.slice(2);
+const sample=args.includes("--sample");
+const independent=sample||args.includes("--wikidata");
+const validSample=sample&&args.length===1;
+const validCandidate=args.length===2&&args[0]==="--wikidata"&&args[1]&&!args[1].startsWith("-");
+const standard=args.every(arg=>["--live","--artwork-demo"].includes(arg));
+if(!validSample&&!validCandidate&&!standard)
+ throw Error("Use --sample or --wikidata candidate.json alone. Each only supports simulated listings.");
 const root=fileURLToPath(new URL("../",import.meta.url));
-const directory=resolve(root,"dist/public");
-const live=process.argv.includes("--live");
-const artworkDemo=process.argv.includes("--artwork-demo");
-const approvedArtwork=process.env.CATALOGUE_ARTWORK_ENABLED==="true";
-const port=8789,origin="http://127.0.0.1:"+port;
-const document=JSON.parse(await readFile(resolve(root,"catalogue/base-catalogue.json"),"utf8"));
-const aliases=JSON.parse(await readFile(resolve(root,"catalogue/search-aliases.json"),"utf8"));
-const catalogueIndex=buildCatalogueSearchIndex(document,aliases.aliases||{},aliases.suppressAliases||{},{includeArtwork:approvedArtwork});
+const directory=independent?resolve(root):resolve(root,"dist/public");
+const live=!independent&&args.includes("--live");
+const artworkDemo=!independent&&args.includes("--artwork-demo");
+const approvedArtwork=!independent&&process.env.CATALOGUE_ARTWORK_ENABLED==="true";
+const port=independent?8790:8789,origin="http://127.0.0.1:"+port;
+async function loadIndex(){
+ if(sample)return sampleGames;
+ if(independent)return independentIndex(JSON.parse(await readFile(resolve(args[1]),"utf8")));
+ const document=JSON.parse(await readFile(resolve(root,"catalogue/base-catalogue.json"),"utf8"));
+ const aliases=JSON.parse(await readFile(resolve(root,"catalogue/search-aliases.json"),"utf8"));
+ return buildCatalogueSearchIndex(document,aliases.aliases||{},aliases.suppressAliases||{},{includeArtwork:approvedArtwork});
+}
+const catalogueIndex=await loadIndex();
 const identityResolver=createCatalogueIdentityResolver(catalogueIndex);
 // Original geometric design samples, not publisher artwork or release evidence.
 // Never change the canonical dataset or emit these in a production build.
@@ -79,15 +94,27 @@ const server=createServer(async(req,res)=>{
    }finally{inflight=false;}
   }
   if(artworkDemo&&samplePaths.has(url.pathname))return send(res,200,sampleSvg(samplePaths.get(url.pathname)),"image/svg+xml");
-  if((artworkDemo||approvedArtwork)&&url.pathname==="/catalogue-index.js")return send(res,200,"window.BASE_CATALOGUE_INDEX="+JSON.stringify(previewIndex)+";",mime[".js"]);
+  if((independent||artworkDemo||approvedArtwork)&&url.pathname==="/catalogue-index.js")return send(res,200,"window.BASE_CATALOGUE_INDEX="+JSON.stringify(previewIndex)+";",mime[".js"]);
   if(url.pathname==="/runtime-config.js")return send(res,200,runtime,mime[".js"]);
   if(url.pathname==="/health")return send(res,200,JSON.stringify({preview:true,fixture:!live,catalogueRecords:identityResolver.size}),mime[".json"]);
   if(url.pathname.startsWith("/api/")||url.pathname.startsWith("/internal/"))return send(res,404,"Not available in preview");
   const name=["/","/search"].includes(url.pathname)?"search.html":url.pathname.slice(1);
+  if(independent){
+   if(name==="search.html"){
+    const html=await readFile(resolve(root,name),"utf8");
+    const label=sample?"Sample games only · "+sampleGames.map(g=>g.title+" ("+g.platform+")").join(" · "):"Independent catalogue preview";
+    const notice='<p role="note" style="padding:12px;text-align:center;color:#fff;background:#293047">'+label+' · Simulated listings only</p>';
+    return send(res,200,html.replace('<header class="v2-hero"',notice+'<header class="v2-hero"'),mime[".html"]);
+   }
+   if(name==="release-evidence.js")return send(res,200,"window.RELEASE_EVIDENCE=[];",mime[".js"]);
+   if(!searchAssets.has(name))return send(res,404,"Search preview only");
+  }
   if(!/^[a-zA-Z0-9_./-]+$/.test(name)||name.split("/").some(p=>p.startsWith(".")))return send(res,404,"Not found");
   const file=resolve(directory,name),type=mime[extname(file)];
   if(!type||!file.startsWith(directory+sep))return send(res,404,"Not found");
   try{return send(res,200,await readFile(file),type);}catch{return send(res,404,"Not found");}
  }catch{return send(res,500,"Preview unavailable");}
 });
-server.listen(port,"127.0.0.1",()=>console.log("GrailRaven private "+(live?"LIVE":"FIXTURE")+" preview: "+origin+"/search (Ctrl+C to stop). Maximum 30 Browse requests per run; no listing storage."));
+server.listen(port,"127.0.0.1",()=>console.log(independent?
+ "Independent catalogue fixture preview: "+origin+"/search (Ctrl+C to stop). Simulated listings only.":
+ "GrailRaven private "+(live?"LIVE":"FIXTURE")+" preview: "+origin+"/search (Ctrl+C to stop). Maximum 30 Browse requests per run; no listing storage."));
