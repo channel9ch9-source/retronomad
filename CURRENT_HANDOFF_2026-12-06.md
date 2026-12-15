@@ -1,6 +1,6 @@
 # GrailRaven — current handoff, 6 December 2026
 
-> **Latest update, 15 December 2026.** Start with the [stopped comparison](#15-december-2026--owner-manual-comparison-stopped-on-96), [owner release record](#15-december-2026--approved-owner-deployment-through-96) and [single-search audit proposal](PSXPAL_PRIVATE_PILOT_QA.md#15-december-reassessment-and-proposed-single-search-audit). The deployment record below supersedes older snapshots.
+> **Latest update, 15 December 2026.** Start with the [current deployment](#15-december-2026--owner-sample-deployment-through-99). Earlier records include the [stopped comparison](#15-december-2026--owner-manual-comparison-stopped-on-96), [owner release record](#15-december-2026--approved-owner-deployment-through-96) and [single-search audit proposal](PSXPAL_PRIVATE_PILOT_QA.md#15-december-reassessment-and-proposed-single-search-audit). The deployment record below supersedes older snapshots.
 
 **Read this before the historical sections of NEXT_CHAT_HANDOFF.md, PROJECT_STATE.md and ROADMAP.md.** This snapshot records the 28 November–6 December independent-catalogue/eBay work and the current chat's search/artwork/monitoring progress. Older statements saying eBay access was rejected, only 100 titles are public, or IGDB execution is merely awaited are superseded by the status below. The repository is authoritative, but distinguish validated development code from deployed features.
 
@@ -826,3 +826,13 @@ Offline regression work addresses the missed series heading with a spaced number
 The prior test sequence stopped after a misleading collection appeared. PR #98 merged at e4b6d96. Production was last verified on #96. The [reassessment](PSXPAL_PRIVATE_PILOT_QA.md#15-december-reassessment-and-proposed-single-search-audit) separates observable error types and proposes one standard search after separate deployment and test approval. No independent sample has been measured. Prior result totals cannot establish missed inventory.
 
 The private manual sample comparison checks pre-judged item numbers in browser memory against all currently loaded decisions. No extra lookup, persistence, change to ranking or alert eligibility. Exclusion reporting now retains prior hard filters and avoids promoting earlier review concerns to reasons for rejection. No new live searches or deployments during reassessment.
+
+## 15 December 2026 — owner sample deployment through #99
+
+The owner approved the release through #99 and one manual Shenmue sample comparison. [Cloudflare run 49662573373](https://github.com/channel9ch9-source/retronomad/actions/runs/49662573373) succeeded at 22:24 UTC on 090ebdad88e1ebd502364d5a2219464e259c65a5, superseding #96. The owner-search-test-psxpal profile retains the two PSX PAL rows and owner-only search, with scheduled review and alert emails off. Live search JavaScript, production CSS and the incumbent 8,462-game catalogue index matched the built files by SHA-256. Signed-out Chromium at 390 and 1366 pixels confirmed access guidance and no search request.
+
+Awaiting owner sample under the [single-search protocol](PSXPAL_PRIVATE_PILOT_QA.md#15-december-reassessment-and-proposed-single-search-audit). No reservation spent in deployment verification. Check for an existing manual result before any action. No repeat deployment, expansion, details, pagination or retries authorised.
+
+### Manual sample visibility follow-up
+
+Owner reported the comparison was missing. Reproduced a layout issue at widths up to 760 CSS pixels on #99 with an offline owner fixture. The two-line description style clips interactive controls. An automated click could scroll the clipped container and mask the problem. A separate controls class and prominent disclosure address this in development. The owner screenshot later showed a wide window without the link, so mobile clipping does not explain that case. An older open tab is possible but unconfirmed. The single approved search has been used. 19/30 remain, pilot on. 1 likely, 31 review, 18 excluded. UK PAL, original, standard and CIB appeared unchecked. No independent comparison obtained. Stop. A visible owner preset provides a way to check readiness before a future request. No automatic repeat, deployment or extra request is authorised.

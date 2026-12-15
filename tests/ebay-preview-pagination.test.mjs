@@ -448,3 +448,12 @@ test("completed expansion can be compared with the broad PAL settings even when 
  assert.match(text(),/0 excluded · 1 absent/);
  assert.equal(h.calls.length,2);
 });
+
+test("manual comparison is not nested in the mobile two-line description",async()=>{
+ const h=harness([{candidates:[],nextOffset:50}],{owner:true});
+ await h.api.init();await h.api.run(target,h.get("searchStatus"));
+ const controls=h.get("liveResults").children.filter(n=>n.className==="gr-ebay-controls");
+ for(const label of ["Compare this sample","Check more eBay listings"]){
+  assert.ok(controls.some(n=>n.contains(h.button(label))),label);
+ }
+});

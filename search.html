@@ -6,7 +6,7 @@
 <meta name="description" content="Search GrailRaven for the exact physical retro-game copy you want.">
 <title>Search — GrailRaven</title>
 <link rel="stylesheet" href="ui-v2.css">
-<link rel="stylesheet" href="production-v2.css">
+<link rel="stylesheet" href="production-v2.css?v=owner-sample-2">
 <style>
 .gr-hidden{display:none!important}
 .v2-searchrow{align-items:start;row-gap:8px}
@@ -112,6 +112,10 @@
         </div>
         <div id="searchStatus" class="v2-inline-status" role="status" aria-live="polite"></div>
         <div id="privateSearchAccess" class="v2-inline-status" role="status" aria-live="polite" hidden></div>
+        <div id="privateSampleSetup" style="grid-column:1/-1" hidden>
+          <button type="button" id="applySampleFilters" class="gr-compare-button">Set comparison filters</button>
+          <span class="v2-inline-status">Manual comparison available after search. Setting filters uses no requests.</span>
+        </div>
         <div id="privateSearchAllowance" class="v2-inline-status" role="status" aria-live="polite" hidden></div>
       </div>
     </div>
@@ -286,7 +290,7 @@
 <script src="runtime-config.js"></script>
 <script src="listing-handoff.js"></script>
 <script src="marketplace-us-public.js"></script>
-<script src="marketplace-ebay-preview.js"></script>
+<script src="marketplace-ebay-preview.js?v=owner-sample-2"></script>
 <script src="saved-hunts.js"></script>
 <script src="account-sync.js"></script>
 <script>
@@ -778,6 +782,13 @@ document.querySelector("#englishToggle").addEventListener("click",()=>{
  const input=document.querySelector("#english"),sw=document.querySelector("#englishSwitch");
  document.querySelector("#englishToggle").setAttribute("aria-pressed",String(!input.checked));
  input.checked=!input.checked;sw.classList.toggle("on",input.checked);resetSaveButtonLabel();markResultsNeedRefresh();
+});
+document.querySelector("#applySampleFilters").addEventListener("click",()=>{
+ if(document.querySelector("#privateSampleSetup").hidden)return;
+ document.querySelector("#resetFilters").click();
+ document.querySelector("#editionStandard").checked=true;
+ applyTargetToVisibleFilters({releasePreference:"pal-compatible",editionPreference:"budget-ok",completeness:"cib",englishRequired:false});
+ document.querySelector("#searchStatus").textContent="UK PAL and Other Europe · Original and reissues · Complete in box · English only off. No search sent.";
 });
 document.querySelector("#resetFilters").addEventListener("click",()=>{
  ["regionUs","regionJp","regionEu","releaseBudget","releaseReissue","releaseLimited","editionCollector","editionPromo","completeBoxDisc","completeDisc"].forEach(id=>document.querySelector("#"+id).checked=false);

@@ -17,7 +17,7 @@ test("production search keeps all functional hooks after v2 skin",()=>{
 test("production homepage and search use GrailRaven v2 shell",()=>{
   for(const html of [home,search]){
     assert.ok(html.includes('href="ui-v2.css"'));
-    assert.ok(html.includes('href="production-v2.css"'));
+    assert.ok(html.includes(html===search?'href="production-v2.css?v=owner-sample-2"':'href="production-v2.css"'));
     assert.ok(html.includes("v2-raven"));
     assert.ok(html.includes("v2-wordmark"));
     assert.ok(html.includes("GrailRaven"));

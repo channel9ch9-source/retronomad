@@ -82,6 +82,7 @@
   try{
    const response=await fetch(privateRoute+"capability",{method:"POST",credentials:"same-origin",cache:"no-store",signal:AbortSignal.timeout(5000),headers:{"content-type":"application/json","x-grailraven-preview":"1"},body:"{}"});
    if(response.status===204){
+    if($("privateSampleSetup"))$("privateSampleSetup").hidden=false;
     showAllowance(response);
     accessMessage($("privateSearchAllowance")?.hidden?"Private search is available. The allowance could not be read. Reload to check it.":"");
     return true;
@@ -110,6 +111,7 @@
   if(!ownerEnabled||![401,403,404].includes(response.status))return false;
   stop();
   ownerEnabled=false;
+  if($("privateSampleSetup"))$("privateSampleSetup").hidden=true;
   showAllowance(null);
   accessMessage("Private search access was lost. Check your account in this browser.",true);
   $("resultsHeading").textContent="Private search unavailable";
@@ -387,7 +389,7 @@
   $("resultNote").textContent=(fixture()?"PRIVATE FIXTURE PREVIEW — no live listings. ":"Private eBay UK preview. ")+rows.filter(r=>r.tier==="EXCLUDED").length+" excluded by your filters. Seller evidence only; photos are not independently verified. Item price is not a confirmed delivered total. Results expire after 5 minutes.";
   if(view==="edition")append(output,"p","v2-preview-note","Sellers describe these copies as complete. The only filter still flagged is edition. Check the cover and disc photos before buying.");
   if(ownerEnabled){
-   const controls=append(output,"div","v2-desc");
+   const controls=append(output,"div","gr-ebay-controls");
    if(data.discovery){
     const d=data.discovery;
     append(controls,"p","",`Expanded search: ${d.completed}/${d.planned} queries completed · ${d.firstQueryUnique} original-query listings · ${d.additionalUnique} additional unique listings · ${d.duplicates} duplicate results removed.`);
@@ -537,7 +539,7 @@
   comparison.update();
   if(!visible.length)append(output,"p","v2-preview-note",candidates.length?"No copies in this view. Choose All copies to see the other results.":"No candidates in the pages checked meet the selected filters. Try broader criteria or check more listings.");
   if(Number.isInteger(data.nextOffset)){
-   const controls=append(output,"div","v2-desc");
+   const controls=append(output,"div","gr-ebay-controls");
    if(data.discovery)append(controls,"p","","Check the next page of the original search for one additional request.");
    const button=append(controls,"button","v2-search-submit","Check more eBay listings");button.type="button";
    const notice=append(controls,"p","","");notice.setAttribute("role","status");button.addEventListener("click",()=>more(button,notice));
