@@ -261,7 +261,11 @@
    ["review","Needs review",r=>r.tier==="NEEDS_REVIEW"],
    ["checked","Details checked",r=>r.autoInspected===true||r.detailLoaded===true]
   ];
-  const view=active.view||"all";
+  const editionReview=r=>r.tier==="NEEDS_REVIEW"&&r.editionOnlyReview===true;
+  if(candidates.some(editionReview))views.push(["edition","Check edition",editionReview]);
+  // A fresh inspection can resolve the last outstanding edition check.
+  const view=views.some(([key])=>key===active.view)?active.view:"all";
+  active.view=view;
   const visible=candidates.filter(views.find(([key])=>key===view)[2]);
   if($("sortResults").selectedIndex===1)visible.sort((a,b)=>(a.itemPrice??Infinity)-(b.itemPrice??Infinity));
   else visible.sort((a,b)=>(a.tier==="LIKELY_MATCH"?0:1)-(b.tier==="LIKELY_MATCH"?0:1)||(b.rank||0)-(a.rank||0));
@@ -285,6 +289,7 @@
   }
   append(summary,"span","",""+rows.filter(r=>r.tier==="EXCLUDED").length+" excluded");
   $("resultNote").textContent=(fixture()?"PRIVATE FIXTURE PREVIEW — no live listings. ":"Private eBay UK preview. ")+rows.filter(r=>r.tier==="EXCLUDED").length+" excluded by your filters. Seller evidence only; photos are not independently verified. Item price is not a confirmed delivered total. Results expire after 5 minutes.";
+  if(view==="edition")append(output,"p","v2-preview-note","Sellers describe these copies as complete. The only filter still flagged is edition. Check the cover and disc photos before buying.");
   if(ownerEnabled){
    const controls=append(output,"div","v2-desc");
    if(data.discovery){
@@ -310,7 +315,7 @@
      const labels={identity:"Game identity",platform:"Platform",region:"Region",edition:"Edition",completeness:"Contents",language:"English materials",price:"Delivered price",referenceCoverage:"Limited reference coverage",other:"Other checks"};
      const reasons=Object.entries(q.after.blockers).filter(([,n])=>n>0).sort((a,b)=>b[1]-a[1]);
      if(reasons.length){
-      append(controls,"strong","","Initial review blockers (a listing may have several)");
+      append(controls,"strong","","Review blockers after automatic checks (a listing may have several)");
       const list=append(controls,"ul","gr-ebay-evidence-list");
       for(const [key,n] of reasons)append(list,"li","",(labels[key]||"Other checks")+": "+n);
      }
@@ -328,7 +333,7 @@
    if(photo){const link=append(cover,"a");link.href=photo;link.target="_blank";link.rel="noopener noreferrer";const img=append(link,"img");img.src=photo;img.alt="Seller listing photograph — open full size";img.loading="lazy";img.referrerPolicy="no-referrer";}
    else append(cover,"div","v2-cover-main",target.game.slice(0,24));
    const body=append(card,"div","v2-cardbody"),chips=append(body,"div","v2-chips");
-   append(chips,"span",row.tier==="LIKELY_MATCH"?"v2-chip gr-ebay-likely":"v2-chip review",row.tier==="LIKELY_MATCH"?"Likely match — seller evidence":"Needs review");
+   append(chips,"span",row.tier==="LIKELY_MATCH"?"v2-chip gr-ebay-likely":"v2-chip review",row.tier==="LIKELY_MATCH"?"Likely match — seller evidence":editionReview(row)?"Needs review — check edition":"Needs review");
    append(body,"h3","v2-title",row.title||"Untitled candidate");
    append(body,"p","v2-meta-line",[editionLabel(row),contentsLabels[row.completeness]||row.completeness,marketLabels[row.market]||row.market,row.condition].filter(Boolean).join(" · "));
    if(row.tier==="NEEDS_REVIEW"&&Array.isArray(row.cautions)){

@@ -294,3 +294,33 @@ test("a separately named demo beside a boxed game requires review without hiding
  expectTier(await evaluate(1,excluded),"EXCLUDED");
  expectTier(await evaluate(1,[{title,sellerDescriptionEvidence:statement}],{},false),"EXCLUDED");
 });
+
+test("a series collection with a spaced sequel list is not a single copy",async()=>{
+ const offer=title=>({title:title+" PAL CIB"});
+ const inventory=["Neon Rally Collection Dreamcast - Neon Rally 2 3 4",
+  "Neon Rally Trilogy: Neon Rally 2, 3, 4",
+  "Dreamcast Neon Rally 2 3 4 Collection"].map(offer);
+ for(const englishRequired of [false,true]){
+  const rows=await evaluate(8,inventory,{englishRequired});
+  expectTier(rows,"EXCLUDED");
+  assert.ok(rows.every(r=>r.classification.isBundle));
+ }
+ expectTier(await evaluate(8,inventory,{excludeBundles:false}),"NEEDS_REVIEW");
+ const singles=["from my collection","collection 2 3 4","2 3 4","3 4 disc set collection",
+  "3 4 collection sold separately","3 4 collection choose one","3 4 collection?","3 4 from my personal collection",
+  "3 3 collection","3 4 collection of manuals","3 4 collection of bonus discs","5 6 collection","3 4/10 collection"];
+ for(const suffix of singles){
+  const [r]=await evaluate(8,[offer("Neon Rally 2 "+suffix+" Dreamcast")]);
+  assert.equal(r.classification.isBundle,false,suffix);
+ }
+});
+
+test("edition alone can be singled out for review without upgrading or hiding other blockers",async()=>{
+ const [single,extra,missing,conflict]=await evaluate(4,["UK PAL CIB","UK PAL","CIB",{title:"Shenmue Dreamcast UK PAL CIB",itemSpecifics:{edition:["Original release","Reissue"]}}]);
+ assert.equal(single.presentation.tier,"NEEDS_REVIEW");
+ assert.equal(single.presentation.editionOnlyReview,true);
+ assert.equal(conflict.presentation.tier,"NEEDS_REVIEW");
+ for(const row of [extra,missing,conflict,...await evaluate(4,["UK PAL CIB"],{editionPreference:"original"})]){
+  assert.ok(!row.presentation.editionOnlyReview);
+ }
+});
