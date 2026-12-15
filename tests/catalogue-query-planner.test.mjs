@@ -84,3 +84,15 @@ test("private discovery shortens verified aliases while retaining console and nu
  assert.deepEqual(plan(g,[{...g,id:"ps2:other",title:"Night Circuit II: Rival",aliases:["Night Circuit II"]}]),baseline);
  assert.deepEqual(plan({...g,aliases:["NC2","Night Circuit"]}),baseline);
 });
+
+test("private expansion prefers known regional names to dated forms and refuses shared aliases",()=>{
+ const g={id:"ps1:night",title:"Night Circuit 2",platform:"PS1",aliases:["1998 Night Circuit 2","Rennspiel 2","NC2"]};
+ const plan=(record,others=[])=>planPrivateExpandedQueries(record,{identityResolver:createCatalogueIdentityResolver([record,...others])});
+ assert.deepEqual(plan(g),[null,"Night Circuit II PS1","Rennspiel 2 PS1","Night Circuit 2 PlayStation"]);
+ const rival={...g,id:"ps1:rival",title:"Another Race",aliases:["Rennspiel 2"]};
+ assert.ok(plan(g,[rival]).includes("NC2 PS1"));
+ assert.ok(!plan(g,[rival]).includes("Rennspiel 2 PS1"));
+ assert.ok(plan({...g,aliases:[g.aliases[0]]}).includes("1998 Night Circuit 2 PS1"));
+ const dc={id:"dc:night",title:"Night Circuit Racing",platform:"Dreamcast",aliases:["Deluxe Night Circuit Racing","NDR","NCR","Night Drive Racing"]};
+ assert.deepEqual(plan(dc),[null,"NCR Dreamcast","Night Circuit Racing Sega Dreamcast","Night Drive Racing Dreamcast"]);
+});

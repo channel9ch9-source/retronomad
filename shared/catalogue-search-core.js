@@ -1,4 +1,11 @@
-import { normalizeCatalogueTitle } from "./catalogue-core.js";
+// Keep catalogue IDs and slug generation separate from search text. A
+// regional name such as 寂静岭2 must not collapse to just its sequel number.
+function searchText(value){
+  return String(value??"").normalize("NFKD")
+    .replace(/(\p{Script=Latin})\p{M}+/gu,"$1").normalize("NFC")
+    .toLowerCase().replace(/[’']/g,"").replace(/&/g," and ")
+    .replace(/[^\p{L}\p{M}\p{N}]+/gu," ").trim();
+}
 
 const ROMAN_NUMERALS=Object.freeze({
   ii:"2",iii:"3",iv:"4",v:"5",vi:"6",vii:"7",viii:"8",ix:"9",x:"10"
@@ -7,7 +14,11 @@ const STOP_WORDS=new Set(["the","of","and","a","an","to","for","in","on","vs","v
 const PLATFORM_ORDER=Object.freeze({PS1:0,PS2:1,Dreamcast:2});
 
 export function numeralSearchVariant(value){
-  return normalizeCatalogueTitle(value)
+  return numeralTokens(searchText(value));
+}
+
+function numeralTokens(normalized){
+  return normalized
     .split(" ")
     .filter(Boolean)
     .map(token=>ROMAN_NUMERALS[token]||token)
@@ -62,8 +73,8 @@ function typoAllowance(length){
 }
 
 function scoreSearchValue(rawValue,query,{title=false,allowTypos=true}={}){
-  const normalized=normalizeCatalogueTitle(rawValue);
-  const numeral=numeralSearchVariant(rawValue);
+  const normalized=searchText(rawValue);
+  const numeral=numeralTokens(normalized);
   if(!normalized)return null;
 
   const q=query.normalized;
@@ -74,6 +85,13 @@ function scoreSearchValue(rawValue,query,{title=false,allowTypos=true}={}){
 
   if(normalized===q||numeral===qNumeral){
     scores.push({score:title?1000:960,reason:title?"exact-title":"exact-alias"});
+  }
+
+  // Compare a stored numbered abbreviation with its spaced form. Do not
+  // invent initials or use a near match as evidence about a seller's copy.
+  if(!title&&/^[a-z]{2,6} ?[0-9]{1,2}$/.test(numeral)&&
+     /^[a-z]{2,6} ?[0-9]{1,2}$/.test(qNumeral)&&numeral.replace(" ","")===qCompact){
+    scores.push({score:960,reason:"exact-alias"});
   }
 
   if(qNumeral&&numeral!==qNumeral&&numeral.startsWith(qNumeral)){
@@ -134,9 +152,9 @@ function coverageOrder(value){
 }
 
 export function rankCatalogueMatches(index,query,options={}){
-  const normalized=normalizeCatalogueTitle(query);
+  const normalized=searchText(query);
   if(!normalized)return [];
-  const numeral=numeralSearchVariant(query);
+  const numeral=numeralTokens(normalized);
   const prepared={
     normalized,
     numeral,
