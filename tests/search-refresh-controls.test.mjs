@@ -160,3 +160,44 @@ test("private search navigation round trips only the requested UK path without o
  assert.match(page,/wishlist\.html\?returnTo=private-search/);
  assert.doesNotMatch(page,/wishlist\.html\?privatePreview/);
 });
+
+test("an explicit same-name selection survives search and filter edits but not title edits or platform changes",()=>{
+ const game={title:"Same Name",platform:"PS1",id:"second"};
+ const input={value:"Same Name"},platform={value:"PS1"};
+ const context={explicitGame:null,selectedSuggestionMatch:null,gameInput:input,platformButtons:[],
+  document:{querySelector:id=>id==="#game"?input:platform},window:{},setHeroArtwork(){},hideCatalogueSuggestions(){},
+  runSearch(){},catalogueSearchApi:{resolveCatalogueQuery:()=>({status:"ambiguous"})},catalogueIndex:[],
+  clearSearchCards(){},resetSaveButtonLabel(){},scheduleCatalogueSuggestions(){},
+  game};
+ const functions=page.slice(page.indexOf("function resolveGameInput()"),page.indexOf("function buildTarget("))+
+  page.slice(page.indexOf("function setSelectedPlatform("),page.indexOf("function paintSuggestionActive("));
+ vm.runInNewContext(functions+"\nselectCatalogueSuggestion({game});",context);
+ assert.equal(context.resolveGameInput().top.game.id,"second");
+ context.setSelectedPlatform("PS1");
+ assert.equal(context.resolveGameInput().top.game.id,"second");
+ context.setSelectedPlatform("PS2");
+ context.setSelectedPlatform("PS1");
+ assert.equal(context.resolveGameInput().status,"ambiguous");
+ context.selectCatalogueSuggestion({game});
+ const listener=page.slice(page.indexOf('gameInput.addEventListener("input"'),page.indexOf('gameInput.addEventListener("focus"'));
+ input.addEventListener=(_,cb)=>cb({target:input});
+ vm.runInNewContext(listener,context);
+ assert.equal(context.resolveGameInput().status,"ambiguous");
+});
+
+test("saved hunts never fall back from a missing ID or ambiguous title to the first game",async()=>{
+ const games=["first","second"].map(id=>({id,title:"Same Name",platform:"PS1"}));
+ const code=page.slice(page.indexOf("(async function restoreHunt()"),page.indexOf("syncLegacyFields();\nwindow.GrailRavenUSMarketplace"));
+ for(const catalogueId of ["first","second","missing",null]){
+  const target={catalogueId,game:"Same Name",platform:"PS1"};
+  let selected=null;
+  const ctx={RetroNomadSavedHunts:{migrateLegacy(){},get:()=>({id:"saved",target})},
+   URLSearchParams,location:{search:"?hunt=saved"},catalogueIndex:games,window:{},explicitGame:null,
+   document:{querySelector:()=>({})},setSelectedPlatform(){},applyTargetToVisibleFilters(){},clearSearchCards(){},
+   setHeroArtwork(){},runSearch:async ({canonicalGame})=>{selected=canonicalGame.id;}};
+  await vm.runInNewContext(code,ctx);
+  const expected=games.some(g=>g.id===catalogueId)?catalogueId:null;
+  assert.equal(selected,expected);
+  assert.equal(ctx.window.currentHuntId,expected?"saved":null);
+ }
+});

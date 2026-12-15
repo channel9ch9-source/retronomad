@@ -310,6 +310,9 @@ const privateSearchRequested=new URLSearchParams(location.search).get("privatePr
 const huntsPath=privateSearchRequested?"wishlist.html?returnTo=private-search":"wishlist.html";
 if(privateSearchRequested)document.querySelector('a[href="wishlist.html"]').href=huntsPath;
 let selectedSuggestionMatch=null;
+// A deliberate choice distinguishes duplicate catalogue titles. Never use
+// the chosen ID as evidence that a particular seller listing is that game.
+let explicitGame=null;
 
 function coverageLabel(value){
  if(value==="PALSCOUT_DEEP")return "PALScout evidence ready";
@@ -369,7 +372,7 @@ function renderCatalogueSelection(game,resolution,row,providers=[]){
  document.querySelector("#selectionPlatform").textContent=game.platform;
  document.querySelector("#selectionYear").textContent=game.releaseYear||"Release year unavailable";
  document.querySelector("#selectionCoverage").textContent=usMarket?"US Marketplace · REVIEW only":coverageLabel(game.coverage);
- document.querySelector("#selectionMatch").textContent=matchLabel(row,resolution);
+ document.querySelector("#selectionMatch").textContent=game.recordHint||matchLabel(row,resolution);
  document.querySelector("#selectionCopy").textContent=
    game.coverage==="PALSCOUT_DEEP"
    ?"PALScout has release references for this game. A title match alone cannot confirm a particular copy."
@@ -484,6 +487,9 @@ function resolveGameInput(){
  const query=document.querySelector("#game").value.trim();
  const platform=document.querySelector("#platform").value;
  if(!query)return {status:"none",ranked:[]};
+ if(explicitGame&&explicitGame.title===query&&explicitGame.platform===platform){
+   return {status:"resolved",top:{game:explicitGame,reason:"canonical-id",matchedText:query}};
+ }
  return catalogueSearchApi
   ?catalogueSearchApi.resolveCatalogueQuery(catalogueIndex,query,{platform})
   :fallbackCatalogueResolution(query,platform);
@@ -571,13 +577,13 @@ async function runSearch(options={}){
    clearSearchCards("No matching game");
    status.textContent=document.querySelector("#game").value.trim()?"No catalogue match found. Try a shorter title or another platform.":"Enter a game title to start your search.";
    document.querySelector("#saveBtn").disabled=true;
-   if(document.querySelector("#game").value.trim().length>=2)renderCatalogueSuggestions(document.querySelector("#game").value.trim(),true);
+   if(document.querySelector("#game").value.trim().length>=2)renderCatalogueSuggestions(document.querySelector("#game").value.trim());
    return;
  }
  if(resolution.status==="ambiguous"){
    window.currentTarget=null;
    clearSearchCards("Choose the exact game");
-   renderCatalogueSuggestions(document.querySelector("#game").value.trim(),true);
+   renderCatalogueSuggestions(document.querySelector("#game").value.trim());
    status.textContent="More than one catalogue game could match. Choose the exact title and platform from the suggestions.";
    document.querySelector("#saveBtn").disabled=true;
    return;
@@ -632,12 +638,14 @@ function hideCatalogueSuggestions(){
  gameInput.setAttribute("aria-expanded","false");
 }
 function setSelectedPlatform(platform){
+ if(explicitGame?.platform!==platform)explicitGame=null;
  document.querySelector("#platform").value=platform||"";
  platformButtons.forEach(button=>{const selected=button.dataset.platform===platform;button.classList.toggle("active",selected);button.setAttribute("aria-pressed",String(selected));});
 }
 function selectCatalogueSuggestion(row){
  if(!row?.game)return;
  selectedSuggestionMatch=row;
+ explicitGame=row.game;
  gameInput.value=window.GrailRavenUSMarketplace?.current()
     ?window.GrailRavenUSMarketplace.displayTitle(row.game.title,row.game.platform):row.game.title;
  setSelectedPlatform(row.game.platform);
@@ -656,14 +664,20 @@ function paintSuggestionActive(){
    }
  });
 }
-async function renderCatalogueSuggestions(query,force=false){
+async function renderCatalogueSuggestions(query){
  const q=String(query||"").trim();
- if(q.length<2&&!force){hideCatalogueSuggestions();return;}
+ // Only show one-character searches for an exact catalogue title on the
+ // selected platform. Do not offer the first fuzzy matches for a letter.
+ const single=q.length===1;
+ if(!q){hideCatalogueSuggestions();return;}
  await catalogueSearchReady;
  if(q!==gameInput.value.trim())return;
  if(!catalogueSearchApi){hideCatalogueSuggestions();return;}
  const selected=document.querySelector("#platform").value;
- const rows=catalogueSearchApi.rankCatalogueMatches(catalogueIndex,q,{limit:14});
+ const rows=single
+  ?catalogueIndex.filter(g=>g.platform===selected&&g.title.toLowerCase()===q.toLowerCase())
+    .map(game=>({game,score:1000,reason:"exact-title",matchedText:game.title}))
+  :catalogueSearchApi.rankCatalogueMatches(catalogueIndex,q,{limit:14});
  rows.sort((a,b)=>(b.score+(b.game.platform===selected?15:0))-(a.score+(a.game.platform===selected?15:0)));
  suggestionRows=rows.slice(0,6);
  suggestionActive=-1;
@@ -676,6 +690,10 @@ async function renderCatalogueSuggestions(query,force=false){
    if(row.matchedText&&row.matchedText!==row.game.title){
      const match=document.createElement("small");match.className="v2-suggestion-match";match.textContent="matched “"+row.matchedText+"”";
      left.appendChild(match);
+   }
+   if(row.game.recordHint){
+     const hint=document.createElement("small");hint.className="v2-suggestion-match";
+     hint.textContent=row.game.recordHint;left.appendChild(hint);
    }
    const meta=document.createElement("span");meta.className="v2-suggestion-meta";meta.textContent=row.game.platform;
    button.append(left,meta);
@@ -695,6 +713,7 @@ gameInput.addEventListener("input",e=>{
  window.GrailRavenEbayPreview?.stop();
  const value=e.target.value.trim()||"your search";
  selectedSuggestionMatch=null;
+ explicitGame=null;
  clearSearchCards("Choose a game");
  setHeroArtwork(null,value);
  document.querySelector("#searchStatus").textContent="";
@@ -703,7 +722,7 @@ gameInput.addEventListener("input",e=>{
  resetSaveButtonLabel();
  scheduleCatalogueSuggestions(e.target.value);
 });
-gameInput.addEventListener("focus",()=>{if(gameInput.value.trim().length>=2)scheduleCatalogueSuggestions(gameInput.value);});
+gameInput.addEventListener("focus",()=>{if(gameInput.value.trim())scheduleCatalogueSuggestions(gameInput.value);});
 gameInput.addEventListener("keydown",e=>{
  if(!suggestionBox.hidden&&(e.key==="ArrowDown"||e.key==="ArrowUp")){
    e.preventDefault();
@@ -731,7 +750,7 @@ platformButtons.forEach(button=>button.addEventListener("click",()=>{
  markResultsNeedRefresh();
  const selectedArtGame=catalogueIndex.find(g=>g.platform===button.dataset.platform&&g.title.toLowerCase()===String(gameInput.value||"").trim().toLowerCase())||null;
  setHeroArtwork(selectedArtGame,gameInput.value);
- if(gameInput.value.trim().length>=2)scheduleCatalogueSuggestions(gameInput.value);
+ if(gameInput.value.trim())scheduleCatalogueSuggestions(gameInput.value);
 }));
 
 // Changing preferences must not leave old seller offers displayed as if they were
@@ -819,6 +838,7 @@ document.querySelector("#saveBtn").addEventListener("click",async()=>{
    status.textContent="That catalogue game is not available in the current public catalogue.";
    return;
  }
+ explicitGame=canonical;
  gameInput.value=canonical.title;
  setSelectedPlatform(canonical.platform);
  document.querySelector("#heroArtTitle").textContent=canonical.title;
@@ -842,7 +862,17 @@ document.querySelector("#saveBtn").addEventListener("click",async()=>{
  document.querySelector("#platform").value=t.platform||"PS1";
  setSelectedPlatform(document.querySelector("#platform").value);
  applyTargetToVisibleFilters(t);
- const restoredCanonical=(t.catalogueId&&catalogueIndex.find(g=>g.id===t.catalogueId))||catalogueIndex.find(g=>g.title===t.game&&g.platform===t.platform)||null;
+ const candidates=catalogueIndex.filter(g=>g.platform===t.platform&&
+   (t.catalogueId?g.id===t.catalogueId:g.title===t.game));
+ const restoredCanonical=candidates.length===1?candidates[0]:null;
+ if(!restoredCanonical&&(t.catalogueId||candidates.length>1)){
+   window.currentHuntId=null;window.currentTarget=null;
+   clearSearchCards("Choose the exact game");
+   document.querySelector("#saveBtn").disabled=true;
+   document.querySelector("#searchStatus").textContent="This saved game cannot be identified uniquely. Choose a catalogue entry to start a separate hunt. Your original hunt is unchanged.";
+   return;
+ }
+ explicitGame=restoredCanonical;
  setHeroArtwork(restoredCanonical,t.game);
  if(restoredCanonical){
    await runSearch({

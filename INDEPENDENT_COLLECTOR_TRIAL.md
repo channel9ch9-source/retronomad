@@ -50,3 +50,13 @@ Three records lacked a safe expanded query, D2 on Dreamcast and Vs. and X2 on PS
 3. If collectors find the comparison useful, move to a separately authorised, limited real-inventory trial. Measure how many find a plausible copy, voluntarily save a specific hunt and return within seven days. Compare missed copies against the collector's usual search. No automated emails or charges are needed to measure a return visit.
 
 Before switching catalogues, regenerate and audit real data, isolate old metadata and artwork, and review links from existing Saved Hunts and release references. Map by platform and independently verified identity, with unresolved cases held for review. The current PS1 pilot points at legacy IDs and raises `invalid_release_reference_identity` against the test QIDs. Never silently reassign a hunt or enable the existing pilot on a new catalogue. Keep the deployed version intact pending explicit approval.
+
+## Follow-up on the 73 unresolved listing titles
+
+All 67 ambiguous records belong to 33 groups with the same normalised title and platform. The independent preview shows the Wikidata ID and, when available, a game-level year or distinctive alias. These cues distinguish records in the selector. They do not prove a platform release date, pressing, country or seller identity. Some pairs could be duplicate or misclassified source items. No records were merged.
+
+Selecting one of two Resident Evil PS1 entries previously lost the ID on the next search. Chromium reproduced that loop and confirmed the corrected request carried the selected ID. Editing the title or changing platforms clears the selection. An unavailable Saved Hunt ID cannot silently select another record by name. Existing hunts require separate migration review.
+
+The six short names were D, Z, X2 and Vs. on PS1, Up on PS2 and D2 on Dreamcast. D and Z now have exact single-letter suggestions on the chosen platform. D2, X2 and Vs. lacked expanded query plans. Private discovery can now pair their independently unique canonical titles with a console spelling. Single-letter names and Up already had longer aliases. Short tokens alone remain insufficient listing evidence.
+
+A 390-pixel Chromium pass using the candidate above exercised suggestion selection and ID retention for all 73 records. All 5,979 entries produced bounded private query plans. The original constructed listing test still had 67 ambiguous and six unrecognised names, with no incorrect unique game assignments. Selecting a game cannot turn its ambiguous listings into likely matches. No live retrieval gain measured.

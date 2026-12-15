@@ -54,7 +54,15 @@ export function planCatalogueDiscovery(game,{identityResolver,maxQueries=4,maxLe
 export function planPrivateExpandedQueries(game,{identityResolver}={}){
  const options={identityResolver,maxQueries:4};
  const standard=planCatalogueDiscovery(game,options);
- if(!standard.queries.length)return [];
+ if(!standard.queries.length){
+  // Very short canonical titles (D2, X2, Vs.) may have no longer alias.
+  // Only search a unique catalogue spelling paired with its console.
+  // This does not admit short tokens to the listing identity resolver.
+  if(!/^[A-Za-z][A-Za-z0-9]\.?$/.test(game.title))return [];
+  const record=identityResolver?.resolveTarget?.({game:game.title,platform:game.platform});
+  if(record?.id!==game.id||record.title!==game.title)return [];
+  return [null,...consoles[game.platform].slice(1).map(console=>words(game.title)+" "+console)];
+ }
  const current=standard.queries.filter(q=>q.reason!=="canonical").map(q=>q.query).slice(0,3);
  if(game.platform!=="PS1")return [null,...current];
  const canonical=words(game.title);
