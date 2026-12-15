@@ -192,3 +192,12 @@ test("server-planned variant uses bounded plain keyword query without altering o
  await assert.rejects(client.search(target,{queryVariant:"Final Fantasy 7 PS1",newlyListed:true}),{code:"invalid_query_variant"});
  assert.equal(calls.length,2);
 });
+
+test("seller fields preserve only bounded labelled blocks and keep prose qualifications together",async()=>{
+ const {extractSellerDescriptionEvidence:extract}=await import("../backend/ebay-description-evidence.js");
+ assert.equal(extract("<p><b>Edition:</b> First Print</p><p>Region: UK PAL</p>"),"Edition: First Print\nRegion: UK PAL");
+ assert.equal(extract("Not<br>UK PAL"),"Not UK PAL");
+ assert.equal(extract("Stock photo only<br>Edition: First Print<br>Region: UK PAL"),"Stock photo only Edition: First Print Region: UK PAL");
+ assert.equal(extract("Edition: first print?<br>Region: UK PAL"),"Edition: first print? Region: UK PAL");
+ assert.equal(extract("Region: UK PAL<br>Edition: First print<script>hidden</script>"),"");
+});
