@@ -3,7 +3,10 @@
  "use strict";
  const $=id=>document.getElementById(id);
  let ownerEnabled=false;
- const localEnabled=()=>window.APP_CONFIG?.ebayPreviewEnabled===true&&window.location.origin==="http://127.0.0.1:8789";
+ const localEnabled=()=>window.APP_CONFIG?.ebayPreviewEnabled===true&&(
+  window.location.origin==="http://127.0.0.1:8789"||
+  (window.location.origin==="http://127.0.0.1:8790"&&window.APP_CONFIG.ebayPreviewFixture===true&&window.APP_CONFIG.accountSyncEnabled===false)
+ );
  const ownerRequested=()=>window.APP_CONFIG?.accountSyncEnabled===true&&window.location.protocol==="https:"&&new URLSearchParams(window.location.search).get("privatePreview")==="1";
  const enabled=()=>localEnabled()||ownerEnabled;
  const fixture=()=>window.APP_CONFIG?.ebayPreviewFixture===true;

@@ -237,10 +237,14 @@ Current action: park eBay rather than repeatedly reapplying. Strengthen the publ
 
 eBay access could materially strengthen inventory coverage, exact-copy hunting and alert usefulness, but the business architecture must remain marketplace-independent.
 
+## Independent demand testing
+
+Use the [independent collector trial](INDEPENDENT_COLLECTOR_TRIAL.md) before making an incorporation or paid data decision for IGDB. The signed agreement remains unconfirmed. The existing production catalogue has separate unresolved rights and migration questions.
+
 ## IGDB dependency
 
-Current near-term dependency:
-- awaiting the IGDB legal partnership agreement
+For the optional IGDB route only:
+- confirm contractual eligibility and applicable rights before using new provider data
 - do not publish the 8,433-game provider-backed candidate or provider artwork until the agreement is reviewed and the applicable rights are confirmed
 
 Once agreement terms are acceptable:
