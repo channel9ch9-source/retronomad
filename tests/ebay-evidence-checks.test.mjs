@@ -47,3 +47,13 @@ test("numbered Final Fantasy sets respect bundle preference without confusing bo
  assert.equal(allowed.classification.isBundle,true);
  assert.notEqual(allowed.match.state,"MATCH");
 });
+
+test("hard exclusions retain earlier filters but never turn review cautions into exclusion reasons",()=>{
+ const offer={title:"Final Fantasy VII PS1",currency:"GBP",itemPrice:51,classification:{}};
+ for(const state of ["REVIEW","FILTERED"]){
+  const row=applyEbayEvidenceChecks({...target,maxDeliveredGbp:50},{...offer,match:{state,reasons:["Previous check"]}});
+  assert.equal(row.match.state,"FILTERED");
+  assert.equal(row.match.reasons.includes("Previous check"),state==="FILTERED");
+  assert.ok(row.match.reasons.includes("Item price alone exceeds the delivered-price ceiling."));
+ }
+});

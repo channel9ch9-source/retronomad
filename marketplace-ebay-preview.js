@@ -250,6 +250,102 @@
    },update
   };
  }
+ // Match a pre-judged sample to the exact loaded snapshot, including hidden
+ // exclusions. Never put the sample on active, in a URL or in a request.
+ function compareManualSample(snapshot,groups){
+  const byNumber=new Map();
+  function index(id,outcome,row){
+   const parts=/^v1\|(\d{9,15})\|(\d{1,18})$/.exec(id);
+   if(!parts)return false;
+   const [,number,variation]=parts;
+   // A listing-level number cannot identify the buyer's chosen variant.
+   byNumber.set(number,variation!=="0"||byNumber.has(number)?{outcome:"ambiguous"}:{outcome,row});
+   return true;
+  }
+  const tiers={LIKELY_MATCH:"likely",NEEDS_REVIEW:"review",EXCLUDED:"excluded"};
+  for(const row of snapshot.data.candidates){
+   if(!Object.hasOwn(tiers,row.tier)||!index(row.itemId,tiers[row.tier],row))return null;
+  }
+  for(const id of snapshot.unavailable)if(!index(id,"removed"))return null;
+  const seen=new Set(),counts=[],exclusions=new Map();
+  let checkEdition=0;
+  for(const [group,value] of groups.entries()){
+   const tally={likely:0,review:0,excluded:0,absent:0,removed:0,ambiguous:0};
+   for(const number of value.split(/[\s,]+/).filter(Boolean)){
+    if(!/^\d{9,15}$/.test(number)||seen.has(number))return null;
+    seen.add(number);
+    const {outcome,row}=byNumber.get(number)||{outcome:"absent"};
+    tally[outcome]++;
+    if(group===0&&outcome==="review"&&row.editionOnlyReview===true)checkEdition++;
+    if(group===0&&outcome==="excluded"){
+     // Count a reason once per copy. Report only fixed categories.
+     const reasons=new Set((row.cautions||[]).map(exclusionCategory));
+     if(!reasons.size)reasons.add("Other");
+     for(const reason of reasons)exclusions.set(reason,(exclusions.get(reason)||0)+1);
+    }
+   }
+   counts.push(tally);
+  }
+  return seen.size?{counts,exclusions,checkEdition}:null;
+ }
+ function exclusionCategory(reason){
+  if(/bundle|multi-game/i.test(reason))return "Bundle";
+  if(/platform|console/i.test(reason))return "Platform";
+  if(/merchandise|non-game|different (?:catalogue )?game/i.test(reason))return "Game or item type";
+  if(/disc|complete|usable game|game and case/i.test(reason))return "Contents";
+  if(/english/i.test(reason))return "Language";
+  if(/promo|edition|reproduction|original|budget/i.test(reason))return "Edition";
+  if(/price/i.test(reason))return "Price";
+  if(/damage/i.test(reason))return "Condition";
+  if(/UK|PAL|market/i.test(reason))return "Region";
+  return "Other";
+ }
+ function manualSamplePanel(parent,snapshot){
+  const {data,target}=snapshot,d=data.discovery;
+  // Do not report missing inventory for an interrupted or incomplete snapshot.
+  if(d&&(d.partial!==false||!d.planned||d.completed!==d.planned||!d.quality?.details||d.quality.details.stopReason||
+    (d.quality?.details?.removedUnavailable||0)>(data.unavailableIds?.length||0)))return;
+  const panel=append(parent,"details","gr-ebay-evidence gr-sample-audit");
+  append(panel,"summary","","Compare a manual eBay sample");
+  const phase=d?"Expanded search":"Standard search";
+  append(panel,"p","",phase+" · "+snapshot.additionalPages+" extra pages · English packaging only "+(target.englishRequired?"on":"off"));
+  const broad=target.releasePreference==="pal-compatible"&&target.editionPreference==="budget-ok"&&
+   target.completeness==="cib"&&target.condition==="any"&&target.englishRequired===false&&
+   target.excludePromo&&target.excludeBundles&&target.maxDeliveredGbp==null;
+  append(panel,"p","",broad?"Broad PAL comparison filters match.":"Filters differ from the broad PAL comparison. Check them before comparing runs.");
+  append(panel,"p","","Use copies judged independently against the same filters. Enter unique eBay item numbers separated by spaces. This check stays in this tab, clears the inputs and uses no requests.");
+  const labels=["Eligible","Ineligible","Unsure"];
+  const inputs=labels.map(label=>{
+   const field=append(append(panel,"label","",label),"input");
+   field.type="text";field.autocomplete="off";field.spellcheck=false;
+   field.placeholder="Item numbers only";
+   return field;
+  });
+  const button=append(panel,"button","gr-compare-button","Compare this sample");
+  button.type="button";
+  const report=append(panel,"div");report.setAttribute("role","status");
+  for(const field of inputs)field.addEventListener("input",()=>report.replaceChildren());
+  button.addEventListener("click",()=>{
+   if(!current()||snapshot!==active||!$("liveResults").contains(button))return;
+   report.replaceChildren();
+   if(controller||detailController){append(report,"p","","Wait for the current lookup to finish.");return;}
+   const result=compareManualSample(snapshot,inputs.map(input=>input.value||""));
+   for(const input of inputs)input.value="";
+   if(!result){
+    append(report,"p","","No comparison made. Check that the sample contains unique 9–15 digit numbers and results have valid identifiers.");
+    return;
+   }
+   const {counts,checkEdition,exclusions}=result;
+   counts.forEach((c,i)=>{
+    const total=Object.values(c).reduce((sum,n)=>sum+n,0);
+    if(!total)return;
+    append(report,"p","",labels[i]+" ("+total+") · "+c.likely+" likely · "+c.review+" review · "+c.excluded+" excluded · "+c.absent+" absent · "+c.removed+" unavailable · "+c.ambiguous+" ambiguous");
+   });
+   if(counts[0].review)append(report,"p","",checkEdition+" of the eligible reviews appear under Check edition.");
+   if(exclusions.size)append(report,"p","","Filters excluding eligible copies (may overlap) · "+[...exclusions].map(([key,n])=>key+" "+n).join(" · "));
+   append(report,"p","","Absent means missing from these loaded results. Variations and repeated listing numbers are ambiguous. Counts apply only to your sample.");
+  });
+ }
  function render(focusView=false){
   if(!current())return;
   const {data,target}=active;
@@ -325,6 +421,7 @@
     append(controls,"p","","Search alternative game and console names with the same filters. This uses up to eight private requests, including up to four listing checks.");
     button.addEventListener("click",()=>{if(current()&&!controller&&!detailController)run(target,$("searchStatus"),{expanded:true});});
    }
+   manualSamplePanel(controls,active);
   }
   const comparison=comparisonControls(output,candidates);
   for(const row of visible){

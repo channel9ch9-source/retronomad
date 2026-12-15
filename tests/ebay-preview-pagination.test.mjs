@@ -374,3 +374,77 @@ test("edition review narrows current results for free and clears after a fresh e
  assert.deepEqual(h.titles(),["Likely","Multiple issues"]);
  assert.equal(h.button("Check edition (1)"),undefined);
 });
+
+function sampleControls(h){
+ const nodes=()=>h.all(h.get("liveResults"));
+ return {
+  fields:nodes().filter(n=>n.tag==="input"&&n.placeholder==="Item numbers only"),
+  compare:h.button("Compare this sample"),
+  text:()=>nodes().map(n=>n.textContent).join(" ")
+ };
+}
+test("manual comparison uses the full owner snapshot, including hidden exclusions, without sending or retaining sample input",async()=>{
+ const results=["LIKELY_MATCH","NEEDS_REVIEW","EXCLUDED","LIKELY_MATCH","NEEDS_REVIEW"].map((tier,i)=>
+  row("v1|12345678900"+i+"|0","Copy "+i,tier,10));
+ results[1].editionOnlyReview=true;
+ results[2].cautions=["Multi-game bundles are excluded.","Multi-game series set is excluded by the target.","Wrong platform.","PRIVATE_TEXT"];
+ const h=harness([{candidates:results}],{owner:true});
+ await h.api.init();await h.api.run({...target,englishRequired:true},h.get("searchStatus"));
+ await h.button("Likely matches (2)").events.click();
+ const {fields,compare,text}=sampleControls(h);
+ fields[0].value="123456789000 123456789001,123456789002 123456789099";
+ fields[1].value="123456789003";
+ fields[2].value="123456789004";
+ compare.events.click();
+ assert.match(text(),/English packaging only on/);
+ assert.match(text(),/Filters differ/);
+ assert.match(text(),/Eligible \(4\) · 1 likely · 1 review · 1 excluded · 1 absent/);
+ assert.match(text(),/Ineligible \(1\) · 1 likely/);
+ assert.match(text(),/Unsure \(1\) · 0 likely · 1 review/);
+ assert.match(text(),/1 of the eligible reviews appear under Check edition/);
+ assert.match(text(),/Bundle 1 · Platform 1 · Other 1/);
+ assert.doesNotMatch(text(),/123456789|Copy 2|PRIVATE_TEXT/);
+ assert.ok(fields.every(field=>field.value===""));
+ assert.equal(h.calls.length,2);
+ assert.doesNotMatch(JSON.stringify(h.requests),/123456789/);
+ fields[0].events.input();
+ assert.doesNotMatch(text(),/Eligible \(4\)/);
+ h.advance(300001);compare.events.click();
+ assert.equal(sampleControls(h).compare,undefined);
+ assert.equal(h.calls.length,2);
+});
+test("manual samples reject bad input and duplicate labels, separating variants and unavailable listings",async()=>{
+ const candidates=["v1|123456789001|1","v1|123456789002|0","v1|123456789002|45"].map(id=>row(id,"Variation","LIKELY_MATCH",10));
+ const h=harness([{candidates,unavailableIds:["v1|123456789003|0"]}],{owner:true});
+ await h.api.init();await h.api.run(target,h.get("searchStatus"));
+ const {fields,compare,text}=sampleControls(h);
+ for(const [a,b] of [["",""],["bad",""],["123456789001","123456789001"],["123456789001 123456789001",""]]){
+  fields[0].value=a;fields[1].value=b;compare.events.click();
+  assert.match(text(),/No comparison made/);
+  assert.ok(fields.every(field=>field.value===""));
+ }
+ fields[0].value="123456789001, 123456789002 123456789003";
+ compare.events.click();
+ assert.match(text(),/Eligible \(3\) · 0 likely · 0 review · 0 excluded · 0 absent · 1 unavailable · 2 ambiguous/);
+ assert.equal(h.calls.length,2);
+});
+test("manual sample panel stays out of non-owner, partial and interrupted results",async()=>{
+ const expanded=details=>({planned:1,completed:1,partial:false,quality:{details}});
+ for(const [owner,discovery] of [[false,null],[true,{partial:true}],[true,expanded({stopReason:"BUDGET"})],[true,expanded({removedUnavailable:1})]]){
+  const h=harness([{candidates:[],discovery}],{owner});
+  await h.api.init();await h.api.run(target,h.get("searchStatus"));
+  assert.equal(sampleControls(h).compare,undefined);
+ }
+});
+
+test("completed expansion can be compared with the broad PAL settings even when no copies remain",async()=>{
+ const discovery={planned:1,completed:1,partial:false,quality:{details:{attempted:0,retrieved:0,removedUnavailable:0,upgraded:0},after:{blockers:{}}}};
+ const h=harness([{candidates:[],discovery}],{owner:true});
+ await h.api.init();
+ await h.api.run({...target,releasePreference:"pal-compatible",editionPreference:"budget-ok",completeness:"cib",condition:"any",englishRequired:false,excludePromo:true,excludeBundles:true,maxDeliveredGbp:null},h.get("searchStatus"),{expanded:true});
+ const {fields,compare,text}=sampleControls(h);
+ fields[0].value="123456789001";compare.events.click();
+ assert.match(text(),/Broad PAL comparison filters match/);
+ assert.match(text(),/0 excluded · 1 absent/);
+ assert.equal(h.calls.length,2);
+});

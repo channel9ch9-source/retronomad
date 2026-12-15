@@ -126,3 +126,31 @@ Use the [same filters](#record-aggregates-only) as 14 December. Start with Shenm
 Maximum 27 reservations for three standard searches, up to 12 expansion searches and up to 12 detail calls. If approved and supported by the deployed build, use at most one additional original-query page per game, only where offered. That caps the whole run at 30. Do not substitute extra manual detail calls, other games or retries. Record each optional page's incremental visible copies separately.
 
 For each game, use the same short time window and a permitted manual UK comparison. Record aggregate counts of manually eligible copies seen, eligible copies retrieved, eligible copies wrongly excluded, eligible copies held for review, and misleading likely results. Keep unresolved cases separate. If a manual comparison is unavailable, leave those cells unmeasured. Do not save any listing content, identifiers, seller data or images. No notification or public trial.
+
+## 15 December reassessment and proposed single-search audit
+
+**The previous run stopped.** No approval for another search or deployment is implied. This smaller proposal supersedes repeating the three-game run. The goal is to identify which step lost an independently eligible copy. The owner comparison panel requires a later approved release.
+
+| Observed search | Standard likely / review / excluded | Expanded likely / review / excluded | Extra unique in expansion | Automatic upgrades / checks |
+| --- | --- | --- | ---: | ---: |
+| 14 Dec, Final Fantasy VII, #75 | 2 / 29 / 19 | 8 / 44 / 59 | 61 | 2 / 4 |
+| 14 Dec, Silent Hill 2, #75 | 1 / 17 / 32 | 1 / 36 / 58 | 45 | 0 / 4 |
+| 15 Dec, Shenmue, #96 | 1 / 28 / 21 | 1 / 41 / 35 | 27 | 0 / 4 |
+| 15 Dec, Silent Hill 2, #96 | 1 / 17 / 32 | Stopped | — | — |
+
+Expansion repeats page one. The extra unique count compares its own searches. The changes in likely counts are net differences across snapshots. Of the 15 December Shenmue reviews, 41 had an edition blocker and 29 had a contents blocker, so at most 12 could have edition alone. For Silent Hill 2 on 14 December at most 6 of 36 reviews could have edition alone because 30 had contents blockers. These bounds are not counts of eligible copies. The 15 December Silent Hill 2 screenshot appears to have English packaging on. Its counts agree with 14 December but do not establish identical inputs or copies. The collection in review is an observed inclusion error, not a false likely match.
+
+### Evidence needed before another ranking change
+
+1. With separate approval, start with Shenmue on Dreamcast. Before viewing GrailRaven results, manually review the first five distinct non-sponsored fixed-price offers in the same UK video game category for the game and platform, in displayed order. Keep the same short time window. Avoid cherry-picking promising offers. Use only permitted manual viewing, no scraping, screenshots, saved notes about individual listings or automated photo processing. Keep sample tabs open only as needed.
+2. Use the [14 December filters](#record-aggregates-only). Mark eligible only when there is clear evidence for the game, console, allowed retail release, PAL family, usable condition and complete required contents. Use ineligible for affirmative conflicts including collections, missing required contents or a different release. Put insufficient or conflicting evidence and unresolved variations in Unsure. A UK seller or case colour alone cannot establish release or edition.
+3. Verify the approved build, incumbent catalogue, signed-in owner, pilot and allowance. Run one standard search only, costing one reservation. Stop on failure, misleading results, a warning or a filter mismatch. No retries, expansion, pagination or detail requests. In **Compare a manual eBay sample**, check the broad PAL settings match. Enter only the unique item numbers from the open tabs under the preassigned judgements, then compare once within five minutes. The panel reads the full current snapshot including hidden exclusions, independent of the selected results tab. It clears input after comparison and discards the report on rerender or expiry. Do not send item numbers in chat.
+4. Record only game, platform, build, time window, filters, allowance before and after, and the aggregate counts below. Do not conflate an unmeasured cell with zero. A small sample identifies failure examples and cannot estimate whole-market recall or precision.
+
+| Manual judgement | Likely | Review | Excluded | Absent | Unavailable | Ambiguous |
+| --- | --- | --- | --- | --- | --- | --- |
+| Eligible | — | — | — | — | — | — |
+| Ineligible | — | — | — | — | — | — |
+| Unsure | — | — | — | — | — | — |
+
+Prioritise ineligible likely matches first. For eligible copies, likely plus review is visible coverage in the sample. Add excluded for coverage among classified candidates. Report unavailable and ambiguous separately. Absence only means missing from the loaded snapshot. Query coverage, ordering, listing changes and normalisation losses can all cause absence. An exclusion calls for checking the reported filter categories, which can overlap. A review calls for checking seller evidence and the edition-only subset. Never promote unresolved copies based on these counts.

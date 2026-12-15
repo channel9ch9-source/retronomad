@@ -70,7 +70,11 @@ export function applyEbayEvidenceChecks(target,row,{identityResolver}={}){
  if(new Set(hits.map(hit=>hit[0]+"|"+hit[1])).size>1)review.push("Seller identifiers refer to different games or platforms.");
  if(typeof target.maxDeliveredGbp==="number"&&target.maxDeliveredGbp>0&&row.currency==="GBP"&&typeof row.itemPrice==="number"&&row.itemPrice>target.maxDeliveredGbp)excluded.push("Item price alone exceeds the delivered-price ceiling.");
  if(review.length)c.conflicts=[...new Set([...(c.conflicts||[]),...review])];
- if(excluded.length){m.state="FILTERED";m.reasons=[...new Set([...excluded,...(m.state==="FILTERED"?m.reasons||[]:[])])];}
+ if(excluded.length){
+  const priorFilters=m.state==="FILTERED"?m.reasons||[]:[];
+  m.reasons=[...new Set([...excluded,...priorFilters])];
+  m.state="FILTERED";
+ }
  else if(review.length&&m.state!=="FILTERED"){m.state="REVIEW";m.reasons=[...new Set([...(m.reasons||[]),...review])];}
  return {...row,classification:c,match:m};
 }

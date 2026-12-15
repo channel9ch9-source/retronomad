@@ -1,6 +1,6 @@
 # GrailRaven — current handoff, 6 December 2026
 
-> **Latest update, 15 December 2026.** Start with the [stopped comparison](#15-december-2026--owner-manual-comparison-stopped-on-96), [owner release record](#15-december-2026--approved-owner-deployment-through-96) and [consolidated owner QA plan](PSXPAL_PRIVATE_PILOT_QA.md#proposed-consolidated-private-comparison-after-89). The deployment record below supersedes older snapshots.
+> **Latest update, 15 December 2026.** Start with the [stopped comparison](#15-december-2026--owner-manual-comparison-stopped-on-96), [owner release record](#15-december-2026--approved-owner-deployment-through-96) and [single-search audit proposal](PSXPAL_PRIVATE_PILOT_QA.md#15-december-reassessment-and-proposed-single-search-audit). The deployment record below supersedes older snapshots.
 
 **Read this before the historical sections of NEXT_CHAT_HANDOFF.md, PROJECT_STATE.md and ROADMAP.md.** This snapshot records the 28 November–6 December independent-catalogue/eBay work and the current chat's search/artwork/monitoring progress. Older statements saying eBay access was rejected, only 100 titles are public, or IGDB execution is merely awaited are superseded by the status below. The repository is authoritative, but distinguish validated development code from deployed features.
 
@@ -808,7 +808,7 @@ The owner-search-test-psxpal profile keeps interactive search owner-only, the tw
 
 Use the [consolidated comparison](PSXPAL_PRIVATE_PILOT_QA.md#proposed-consolidated-private-comparison-after-89) in order. The previous estimate of 20:00 UTC on 15 December assumes no further use. Require a fresh authenticated balance and pilot check before spending a request. Record actual status before any future run to avoid duplicate attempts.
 
-## 15 December 2026 — owner manual comparison on #96 in progress
+## 15 December 2026 — owner manual comparison stopped on #96
 
 The 20:01 scheduled check produced no recorded comparison. The owner confirmed 30/30 and pilot on before manual testing. Stop under the misleading-result rule. No retries, expansion for Silent Hill 2, Final Fantasy VII or pagination under this run. Last observed allowance 20/30 with pilot on.
 
@@ -819,3 +819,10 @@ The deployed "Initial review blockers" panel uses quality.after, after automatic
 Silent Hill 2 PS2 standard on #96 returned 1 likely, 17 review and 32 excluded, the same counts as 14 December. The English packaging switch appears on in this screenshot, so treat the comparison as indicative. A multi-game collection remained in review with an edition warning despite bundle exclusion. Manual eligibility and overall recall are unknown. Do not infer more qualifying copies from the aggregate counts.
 
 Offline regression work addresses the missed series heading with a spaced numbered inventory. The private Check edition view surfaces complete seller claims with only unresolved edition evidence for budget-inclusive searches. These copies remain reviews, with no extra API call, promotion or change to alert eligibility. Validation covers synthetic offers and catalogue identity. No deployment or further live test approved. Next evaluate whether actual eligible copies become easier to find by auditing a small owner-reviewed sample of false negatives, exclusions and misleading results. Record only aggregate outcomes and use fictional examples in tests.
+
+
+## 15 December 2026 — search reassessment
+
+The prior test sequence stopped after a misleading collection appeared. PR #98 merged at e4b6d96. Production was last verified on #96. The [reassessment](PSXPAL_PRIVATE_PILOT_QA.md#15-december-reassessment-and-proposed-single-search-audit) separates observable error types and proposes one standard search after separate deployment and test approval. No independent sample has been measured. Prior result totals cannot establish missed inventory.
+
+The private manual sample comparison checks pre-judged item numbers in browser memory against all currently loaded decisions. No extra lookup, persistence, change to ranking or alert eligibility. Exclusion reporting now retains prior hard filters and avoids promoting earlier review concerns to reasons for rejection. No new live searches or deployments during reassessment.
