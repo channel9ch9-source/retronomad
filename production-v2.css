@@ -435,3 +435,8 @@ dialog.gr-compare{box-sizing:border-box;width:min(720px,96vw);max-width:96vw;max
 .gr-compare-grid a{color:#9bd8ff;text-decoration:underline}
 .gr-ebay-summary button:disabled{opacity:.55;cursor:default}
 .gr-compare-selection:not([hidden]){display:flex;flex-wrap:wrap;align-items:center;gap:10px;color:#c7d9e8;font-size:13px;overflow-wrap:anywhere}
+
+/* Manual sample comparison within the authorised owner's current results. */
+.gr-sample-audit label{display:block;margin:8px 0;max-width:42rem}
+.gr-sample-audit input{display:block;box-sizing:border-box;width:100%;margin-top:3px;border:1px solid #566677;border-radius:6px;padding:9px;background:#101820;color:#fff;font:inherit}
+.gr-sample-audit [role=status]{overflow-wrap:anywhere}
