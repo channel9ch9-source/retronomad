@@ -47,6 +47,41 @@ export function planCatalogueDiscovery(game,{identityResolver,maxQueries=4,maxLe
  return {catalogueId:game.id,platform:game.platform,status:queries.length?"PLANNED":"NO_SAFE_QUERY",queries};
 }
 
+// Sellers may omit a subtitle. Only shorten to a known, unambiguous
+// multi-word name. Keep the baseline for pagination and the existing
+// aliases. When adding the short primary query, pair the numeral variant
+// with the alternate console. Never use a query as listing evidence.
+function subtitleQueries(game,resolver,queries){
+ const split=game.title.indexOf(":");
+ if(split<0||!resolver?.resolveTarget)return null;
+ const short=words(game.title.slice(0,split)),full=words(game.title);
+ if(!usable(short)||!short.includes(" ")||!full.startsWith(short+" "))return null;
+ if(!Array.isArray(game.aliases)||!game.aliases.slice(0,100).some(a=>key(a)===key(short)))return null;
+ const unique=name=>resolver.resolveTarget({game:name,platform:game.platform})?.id===game.id;
+ if(!unique(short)||!unique(full))return null;
+ const [primary,alternate]=consoles[game.platform];
+ const base=short+" "+primary;
+ const hasBase=queries.some(q=>key(q.query)===key(base));
+ const variants=numeralVariants(short);
+ const plan=[null];
+ let alternateCovered=false;
+ for(const {query,reason} of queries){
+  if(reason==="canonical")continue;
+  if(reason==="console-synonym"&&query===full+" "+alternate){
+   plan.push(hasBase?short+" "+alternate:base);
+  }else if(reason==="numeral"){
+   const variant=variants.find(v=>query.startsWith(v+" ")&&unique(v));
+   if(variant&&!hasBase){
+    plan.push(variant+" "+alternate);
+    alternateCovered=true;
+   }else plan.push(variant?variant+" "+primary:query);
+  }else plan.push(query);
+ }
+ if(!hasBase&&(!alternateCovered||!plan.includes(base)))return null;
+ if(plan.length>4||plan.slice(1).some(q=>[...q].length>100))return null;
+ return new Set(plan.map(key)).size===plan.length?plan:null;
+}
+
 // Private expanded search only: prefer both PS1 console spellings when
 // this does not displace any existing canonical-platform alias or numeral
 // query. Never trade known name coverage for console coverage blindly.
@@ -63,6 +98,8 @@ export function planPrivateExpandedQueries(game,{identityResolver}={}){
   if(record?.id!==game.id||record.title!==game.title)return [];
   return [null,...consoles[game.platform].slice(1).map(console=>words(game.title)+" "+console)];
  }
+ const shortened=subtitleQueries(game,identityResolver,standard.queries);
+ if(shortened)return shortened;
  const current=standard.queries.filter(q=>q.reason!=="canonical").map(q=>q.query).slice(0,3);
  if(game.platform!=="PS1")return [null,...current];
  const canonical=words(game.title);

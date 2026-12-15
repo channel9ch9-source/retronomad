@@ -734,3 +734,28 @@ Reproduced six missed first-press claims with simulated seller titles using alia
 [PR #89](https://github.com/channel9ch9-source/retronomad/pull/89) merged as 6933908. [Full findings](INDEPENDENT_COLLECTOR_TRIAL.md#follow-up-on-the-73-unresolved-listing-titles). Fixed the repeated selection prompt, guarded Saved Hunts against silent reassignment and restored bounded query planning for three short names. All 73 cases retained the selected ID in a mobile Chromium walkthrough. Listing identity stayed conservative. 504 local app tests, static build and fixture smoke passed.
 
 [Prepared a consolidated private comparison](PSXPAL_PRIVATE_PILOT_QA.md#proposed-consolidated-private-comparison-after-89). No provider calls, deployment, settings changes or outside testing. The live test remains stopped. Next assess independent ID mappings against release references and Saved Hunts before considering any catalogue change.
+
+## Private comparison readiness review after #90
+
+Latest successful Cloudflare deployment found in GitHub Actions was #75 (2ece63e). A live run there cannot measure #83 failure isolation, #88 pagination, #89 alias evidence or #90 selection changes. The 15 December Wikidata candidate is local, with no live inventory. No new marketplace calls or migration in this review.
+
+Offline name overlap with the existing index, counted by incumbent row. Compare canonical names against all same-platform candidate titles and aliases, ignoring empty keys. Use NFKD, remove combining marks and apostrophes, lowercase, expand ampersands to “and” and collapse separators while retaining Unicode letters and numbers. This is a diagnostic only. Never import legacy names or infer release equivalence from these counts.
+
+| Platform | Existing | Candidate | One candidate ID | Multiple | No name hit |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| PS1 | 3,727 | 2,443 | 1,914 | 15 | 1,798 |
+| PS2 | 4,030 | 3,039 | 2,385 | 8 | 1,637 |
+| Dreamcast | 705 | 497 | 384 | 1 | 320 |
+| Total | 8,462 | 5,979 | 4,683 | 24 | 3,755 |
+
+The 4,683 single hits point to 4,641 distinct records. Adding existing aliases introduces competing IDs for 27 of the single hits and suggests a single ID for 255 of the no-hit rows. No user records examined. Preserve unresolved hunts for explicit reselection. Check a sample of no-hit names against independent sources before assuming missing games or adding a database.
+
+All three QA titles have one name hit. Final Fantasy VII (PS1 Q214232) retains all four query strings but both pilot references use the old ID. Shenmue (Dreamcast Q654354) changes slots two and four. Silent Hill 2 (PS2 Q752835) changes slots three and four, retaining the Roman numeral search that contributed 17 exclusive reviews. Compare by query text, not slot number. Keep the pilot isolated. Before a separately authorised live comparison, verify the build and source and follow PSXPAL_PRIVATE_PILOT_QA.md. Measure eligible misses separately from evidence gaps. The earlier 503 remains unexplained.
+
+## Private expansion for listings without subtitles
+
+Of 3,755 unmatched incumbent names, 1,702 contain a colon. Looking up only the text before the first colon against the same platform gave 273 single-ID hits and five ambiguous hits. This can conflate distinct games. These counts overlap the alias investigation. Do not map IDs, copy aliases across sources or infer missing releases from this exercise.
+
+Private expanded search can now omit a subtitle when the selected catalogue already lists the multi-word prefix as an alias and both names resolve uniquely to the same game. The original full-title query, pagination, four-query limit and listing evidence rules remain intact. For the independent Metal Gear Solid 2 entry the expansion now includes the short name with PS2, the Roman numeral with PlayStation 2 and the MGS2 alias. Broader queries may increase competing results and shifting a numeral to another console spelling can miss some combinations.
+
+Against #90, plans changed for 93 of 8,462 incumbent rows and 77 of 5,979 independent rows. For each affected record, construct the prefix plus each console spelling. With normalized all-query-token containment, 84 incumbent and 70 independent constructed strings newly passed and none regressed in that narrow check. This does not model ranking, other combinations or actual eBay recall. 506 tests, build and private fixture smoke passed. No deployment or provider calls. The three existing comparison games cannot exercise this change. In a separate approved test include a verified short alias such as Metal Gear Solid 2 and check competing releases, especially Substance, manually.
