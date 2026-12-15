@@ -112,6 +112,9 @@ function positiveContents(row){
    const answer=part.slice(part.lastIndexOf("?")+1);
    const n=norm(answer.replace(/(?:\bw\s*\/|\/\s*w)\s*(?=(?:the\s+)?(?:instruction\s+)?(?:manuals?|booklet|instructions)\b)/gi,"with ")),g=grammarText(answer);
    if(uncertainty.test(n)||negativeContents.test(n)||/\b(?:or|complete your collection|complete the collection|complete a collection)\b/.test(n))continue;
+   // Require the entire statement to describe the offered components.
+   // A manual alone, a bonus disc or wording about spare parts won't do.
+   if(/^(?:contents |includes )?(?:the )?(?:game )?dis[ck]s? (?:in|with) (?:the |its )?(?:original )?(?:case|box) (?:and|with) (?:the |its )?(?:original )?(?:instruction )?(?:manual|booklet|instructions)$/.test(n))three=true;
    if(/\b(?:cib|complete|sealed)\b/.test(n))full=true;
    if(/\bboxed(?: copy)?\s+(?:(?:with|and)\s+)?(?:the\s+)?(?:instruction\s+)?(?:manuals?|booklet|instructions)\b/.test(n))boxedManual=true;
    for(const m of g.matchAll(componentList))if(new Set(m.slice(1,4).map(componentKind)).size===3)three=true;
@@ -134,9 +137,12 @@ function contentsWarnings(row,c){
  for(const text of [scopedSellerTitle(row),row.description,row.sellerDescriptionEvidence]){
   for(const part of String(text||"").slice(0,6000).split(/[.!;\n]+/)){
    const n=norm(part.replace(/\bw\s*\/\s*o\b/gi,"without"));
-   const manual=/\b(?:(?:no|without|missing) (?:the )?(?:instruction )?(?:manual|booklet|instructions)|(?:manual|booklet|instructions) (?:(?:is|are|was|were|has been|have been) )?(?:missing|absent|lost|not included|not supplied))\b/.test(n);
-   const disc=/\b(?:(?:disc|disk)(?: ?\d+)? (?:(?:is|was|has been) )?(?:missing|absent|lost|not included|not supplied)|missing (?:the )?(?:first |second |third |fourth |game )?(?:disc|disk)(?: ?\d+)?)\b/.test(n);
-   const missingCase=/\b(?:(?:no|without|missing) (?:the )?(?:case|box)(?! (?:damage|cracks?|scratches|wear|defects?|issues?|art|artwork|inserts?|sleeve|manual|lid|hinges?|only))|(?:case|box) (?:(?:is|was|has been) )?(?:missing|absent|lost|not included|not supplied)(?! (?:a|an|the|its|one|both|hinges?|tabs?|clips?|artwork|inserts?)\b))\b/.test(n);
+   // A labelled negative applies only to that component. "Manual: no
+   // damage" and "Disc: no scratches" are condition statements.
+   const absent=part.trim().match(/^(manual|disc|disk|case|box)\s*:\s*(?:no|none)$/i)?.[1].toLowerCase();
+   const manual=absent==="manual"||/\b(?:(?:no|without|missing) (?:the )?(?:instruction )?(?:manual|booklet|instructions)|(?:manual|booklet|instructions) (?:(?:is|are|was|were|has been|have been) )?(?:missing|absent|lost|not included|not supplied))\b/.test(n);
+   const disc=absent==="disc"||absent==="disk"||/\b(?:(?:disc|disk)(?: ?\d+)? (?:(?:is|was|has been) )?(?:missing|absent|lost|not included|not supplied)|missing (?:the )?(?:first |second |third |fourth |game )?(?:disc|disk)(?: ?\d+)?)\b/.test(n);
+   const missingCase=absent==="case"||absent==="box"||/\b(?:(?:no|without|missing) (?:the )?(?:case|box)(?! (?:damage|cracks?|scratches|wear|defects?|issues?|art|artwork|inserts?|sleeve|manual|lid|hinges?|only))|(?:case|box) (?:(?:is|was|has been) )?(?:missing|absent|lost|not included|not supplied)(?! (?:a|an|the|its|one|both|hinges?|tabs?|clips?|artwork|inserts?)\b))\b/.test(n);
    const partial=/\b(?:disc|disk) ?\d+ only\b/.test(n);
    if(!missingCase&&!manual&&!disc&&!partial&&!/\b(?:manual|booklet|disc|disk) (?:may|might|could) be missing\b/.test(n))continue;
    if(uncertainty.test(n.replace(/\bnot (?:included|supplied)\b/g,""))||part.includes("?")||/\b(?:demo|bonus|soundtrack|extras?|passport|nothing missing|not missing|found|replaced|recovered)\b/.test(n)){

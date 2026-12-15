@@ -196,3 +196,31 @@ test("independent catalogue aliases preserve explicit private edition claims at 
  assert.notEqual((await check(offer,[other])).presentation.tier,"LIKELY_MATCH");
  assert.equal((await check(offer,[],false)).copyEvidence,undefined);
 });
+
+test("labelled detail separates edition, territory and contents from delivery terms",async()=>{
+ const {normalizeEbayItem}=await import("../backend/ebay-browse-provider.js");
+ const detail=description=>normalizeEbayItem({
+  itemId:"v1|123456789012|0",itemWebUrl:"https://www.ebay.co.uk/itm/123456789012",
+  title:"Silent Hill 2 PS2",description
+ },{includeSellerDescription:true});
+ const fields=["Edition: First Print","Region: UK PAL","Contents: Game disc in original case with instruction manual","Postage: UK only"];
+ const blocks=fields.map(s=>"<li>"+s+"</li>").join("");
+ const good=await evaluate(1,[detail(fields.join("<br>")),detail(fields.join("\r\n")),detail("<ul>"+blocks+"</ul>")]);
+ expectTier(good,"LIKELY_MATCH");
+ for(const row of good){
+  assert.equal(row.copyEvidence.editionSource,"DETAIL");
+  assert.equal(row.classification.edition,"Original");
+  assert.equal(row.regionEvidence.territory,"UK_CLAIM");
+  assert.equal(row.classification.completeness,"complete");
+  assert.equal(row.match.state,"REVIEW");
+ }
+ const extra=label=>detail([...fields,label].join("<br/>"));
+ expectTier(await evaluate(1,["Manual: No","Case: none","Disc: missing","Manual: Not supplied"].map(extra)),"EXCLUDED");
+ expectTier(await evaluate(1,["Region: NTSC-J","Edition: Platinum"].map(extra)),"NEEDS_REVIEW");
+ expectTier(await evaluate(1,[extra("Disc: no scratches")]),"LIKELY_MATCH");
+ for(const replacement of ["Edition: Standard Edition","Edition: First print?","Region: UK shipping","Region: PAL console","Contents: bonus disc in case with manual","Contents: disc in case with replacement manual","Contents: case with manual","Contents: disc in case with manual sold separately"]){
+  const input=fields.map(f=>f.split(":")[0]===replacement.split(":")[0]?replacement:f);
+  const [row]=await evaluate(1,[detail(input.join("<br>"))]);
+  assert.notEqual(row.presentation.tier,"LIKELY_MATCH",replacement);
+ }
+});

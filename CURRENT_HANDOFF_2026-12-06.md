@@ -767,3 +767,11 @@ Browser search retains Unicode letters and marks in indexed names so a regional 
 When the first eligible private alias includes the whole title, prefer distinct known aliases corroborated by initials or dated forms and numbered alternatives. These remain unique within the selected platform. The planner generates no guessed initials. Compared with #91, 8 incumbent and 10 Wikidata plans changed, including ordering. No plan used extra requests. Independent examples include Jet Grind Radio and JSR for Jet Set Radio and Biohazard 2 for Resident Evil 2. Limited slots can displace other names. Check actual incremental eligible copies and wrong-region offers in separately authorised QA before drawing conclusions about recall.
 
 509 tests, Cloudflare build and private fixture smoke passed. At 390 pixels in local Chromium, 寂静岭２ (PS2), RE 2 (PS1) and Jet Grind Radio (Dreamcast) returned the intended first suggestion. No live eBay requests or Cloudflare deployment.
+
+## Seller detail fields after #92
+
+The eBay description reader used to flatten every block to a space. In an offline reproduction this combined an edition claim with the next field and made the region reader discard UK PAL alongside postage wording. Preserve line boundaries for 2–20 recognised, labelled fields in plain text and allowed simple markup. Continue flattening ordinary prose and qualified examples. Keep existing size and markup restrictions. Private completeness checks recognise explicit statements such as “game disc in original case with instruction manual” and distinguish “Manual: No” from “Disc: no scratches”.
+
+A constructed Silent Hill 2 detail with first print, UK PAL, disc in case with manual and UK-only postage now presents as likely under PAL-compatible filters. Its underlying match stays in review. Missing components exclude it and conflicting edition or region claims keep it under review. This does not prove an exact UK pressing, all required discs or any bonus material. Check incremental upgrades and false inclusions on a separately authorised live comparison. No request budget or delivery settings changed.
+
+511 app tests, Cloudflare build and fixture preview smoke passed locally. No live marketplace call or Cloudflare deployment.
