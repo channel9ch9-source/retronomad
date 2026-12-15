@@ -1,6 +1,6 @@
 # GrailRaven — current handoff, 6 December 2026
 
-> **Latest update, 12 December 2026.** Start with the [owner release record](#owner-search-deployment-and-allowance) and [consolidated owner QA plan](PSXPAL_PRIVATE_PILOT_QA.md). The deployment record below supersedes older snapshots.
+> **Latest update, 15 December 2026.** Start with the [owner release record](#15-december-2026--approved-owner-deployment-through-96) and [consolidated owner QA plan](PSXPAL_PRIVATE_PILOT_QA.md#proposed-consolidated-private-comparison-after-89). The deployment record below supersedes older snapshots.
 
 **Read this before the historical sections of NEXT_CHAT_HANDOFF.md, PROJECT_STATE.md and ROADMAP.md.** This snapshot records the 28 November–6 December independent-catalogue/eBay work and the current chat's search/artwork/monitoring progress. Older statements saying eBay access was rejected, only 100 titles are public, or IGDB execution is merely awaited are superseded by the status below. The repository is authoritative, but distinguish validated development code from deployed features.
 
@@ -797,3 +797,13 @@ Priority for review is games with multiple labels and a meaningful collector dec
 See [the aggregate serial audit and licence review](CROSS_PLATFORM_DISC_STAGING_V1.md#independent-catalogue-and-reuse-review-after-95). Verified both pinned Libretro snapshots against the 15 December Wikidata candidate. Consistent European serial groups reached 1,028 PS2 and 147 Dreamcast game IDs. No packaging barcodes or approved releases added. Nine eligible Dreamcast groups span multiple disc numbers. Never use a serial alone to certify contents. PCSX2 shares upstream sources and offers no identified barcode fields. Keep Libretro staging separate pending reuse review.
 
 520 Node tests, Cloudflare build and private fixture smoke passed locally. No deployment, commercial integration or live eBay access. Keep PS1, PS2 and Dreamcast as the current focus. Before investing in additional systems, prioritise measuring usable identifier availability and missed copies during separately authorised private QA. Production #75 cannot validate the subsequent changes.
+
+## 15 December 2026 — approved owner deployment through #96
+
+[Cloudflare deployment 49616139278](https://github.com/channel9ch9-source/retronomad/actions/runs/49616139278) passed on e042125d8ed95a95be66c54e5e7931737ecbc3d4 at 18:33 UTC. Worker 1c701d8e-40e5-4684-99dc-8be6c6c12d6a replaces #75. The owner explicitly authorised this deployment and one consolidated comparison once 30/30 is available. Do not deploy again under this approval.
+
+The owner-search-test-psxpal profile keeps interactive search owner-only, the two-row pilot enabled, the 30-reservation cap in force, scheduled review and alert delivery off. No migrations were pending. The public catalogue remains the incumbent 8,462 entries. The independent Wikidata trial, research sources, photo analysis and extended packaging proposals remain offline. This deployment cannot measure independent catalogue recall.
+
+520 tests, build, Worker checks and three local simulated searches passed. The production smoke check passed, including anonymous denial and public eBay route closure. Live marketplace-ebay-preview.js and shared/catalogue-search-core.js matched the deployed Git revision by SHA-256. Signed-out Chromium at 390 and 1366 pixels showed sign-in guidance, no allowance and no search request. No eBay reservations during these checks.
+
+Use the [consolidated comparison](PSXPAL_PRIVATE_PILOT_QA.md#proposed-consolidated-private-comparison-after-89) in order. The previous estimate of 20:00 UTC on 15 December assumes no further use. Require a fresh authenticated balance and pilot check before spending a request. Record actual status before any future run to avoid duplicate attempts.
