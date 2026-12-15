@@ -95,7 +95,9 @@ def language_candidates(tsv):
                   & {"en", "fr", "de", "it", "es", "nl"})
 
 
-def compare_pilot(observation, *, offline=False):
+def compare_pilot(observation, *, offline=False, research=None):
+    if offline and research is not None:
+        raise ValueError("Select one comparison mode")
     if observation["scope"] != "packaging":
         return {"status": "OUT_OF_SCOPE"}
     codes = observation["packagingBarcodeCandidates"]
@@ -105,7 +107,12 @@ def compare_pilot(observation, *, offline=False):
         return {"status": "NO_BARCODE"}
     helper = Path(__file__).resolve().with_name("lookup-photo-packaging.mjs")
     command = ["node", str(helper)]
-    if offline:
+    if research is not None:
+        if len(codes[0]) == 8:
+            return {"status": "UNSUPPORTED_FORMAT"}
+        command = ["node", str(helper.with_name("lookup-independent-packaging.mjs")),
+                   str(research[0]), str(research[1])]
+    elif offline:
         command.append("--offline")
     return json.loads(subprocess.run(
         command, input=codes[0], text=True,
@@ -168,6 +175,8 @@ def main():
     parser.add_argument("--rotate", type=int, choices=(0, 90, 180, 270), default=0,
                         help="Clockwise degrees after EXIF correction, for sideways print")
     comparison = parser.add_mutually_exclusive_group()
+    comparison.add_argument("--compare-research", nargs=2, type=Path, metavar=("PSXPAL_CSV", "WIKIDATA_JSON"),
+                            help="Check unapproved PS1 packaging candidates locally (requires Node)")
     comparison.add_argument("--compare-offline", action="store_true",
                             help="Check reviewed PAL packaging and single-copy observations locally (requires Node)")
     comparison.add_argument("--compare-psxpal", action="store_true",
@@ -182,6 +191,8 @@ def main():
             result["clockwiseDegreesAfterExif"] = args.rotate
         if args.compare_psxpal:
             result["psxpalPilot"] = compare_pilot(result)
+        if args.compare_research:
+            result["researchComparison"] = compare_pilot(result, research=args.compare_research)
         if args.compare_offline:
             result["offlineComparison"] = compare_pilot(result, offline=True)
     except (OSError, ValueError, RuntimeError, subprocess.SubprocessError, Image.DecompressionBombError):

@@ -58,3 +58,22 @@ Use `--compare-offline` with Node 22 or 24 to check the wider set. The original 
 * Overlapping records return `AMBIGUOUS`. `NO_PILOT_REFERENCE` means no association in the selected set. A miss carries no evidence against the game.
 
 The offline snapshot is the unmodified output of the [reviewed PAL proposal](PSXPAL_PILOT_SOURCE_REVIEW_2026-12-11.md). PSX PAL Database (2026), PAL PlayStation release variants, version 2026.12, [source](https://www.psxpaldb.com/dataset/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changes include selection, catalogue reconciliation and generic PAL labelling. Each row retains its source URL. Reproduce the packet and multi-market proposal with the pinned CSV and commands in [pilot validation](.github/workflows/validate-psxpal-pilot.yml), then compare the generated file byte for byte with `scripts/offline/psxpal-reviewed-pal.json`. Review changes before replacing the snapshot or its regression digest. Neither local file authorises a live import.
+
+## Independent PS1 packaging research
+
+Use only permitted local photos as above. This opt-in path needs the [PSX PAL Database](https://www.psxpaldb.com/dataset/) 2026.12 CSV and the [independent Wikidata trial](INDEPENDENT_COLLECTOR_TRIAL.md) candidate JSON outside the checkout. It reads neither the incumbent game catalogue nor the pilot. The existing reviewed and single-copy modes are unchanged.
+
+```sh
+node scripts/lookup-independent-packaging.mjs /path/to/psxpal_variants.csv /path/to/candidate.json --counts
+printf '%s' 0711719694328 | node scripts/lookup-independent-packaging.mjs /path/to/psxpal_variants.csv /path/to/candidate.json
+python3 -B scripts/extract_packaging_evidence.py --source own-photo-rights-confirmed --scope packaging --compare-research /path/to/psxpal_variants.csv /path/to/candidate.json /path/to/own-photo.jpg
+```
+
+The image reader passes one checksum-valid UPC-A or EAN-13 on stdin. UPC-A regains the leading zero for comparison. Disc or manual images, multiple codes and EAN-8 cannot identify a candidate here. The Node helper checks the pinned CSV digest, validates independent record provenance, reconciles two name joins, requires a literal canonical title and checks every supplied title against the catalogue resolver. Shared identifiers, uncertain rows and the [documented holds](PSXPAL_PILOT_SOURCE_REVIEW_2026-12-11.md) stay out.
+
+* `RESEARCH_ONLY_NOT_APPROVED` supplies a candidate game and the publisher's edition label for human investigation. Use the returned record number and source link to review it.
+* `WITHHELD` means the code exists but fails a check. `NO_SOURCE_RECORD` means it was absent from this source. Neither result rules out a genuine copy.
+
+A source row cannot establish the actual disc, authenticity, language, country, contents or exact pressing. No approval or identity migration follows from this lookup. Both joins use the same publisher. Apply the [approval protocol](PSXPAL_REFERENCE_APPROVAL_PROTOCOL.md) before considering any runtime integration.
+
+Credit for the packaging facts goes to [PSX PAL Database (2026), PAL PlayStation release variants, version 2026.12](https://doi.org/10.5281/zenodo.24718381), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The lookup filters the records, checks identifiers, links titles to Wikidata and returns selected fields. The licence excludes imagery. Wikidata structured data is [CC0](https://www.wikidata.org/wiki/Wikidata:Licensing).
