@@ -73,3 +73,14 @@ test("private short-name retrieval needs a unique canonical title and never esta
   assert.deepEqual(planPrivateExpandedQueries({...game,title:"X+"},{identityResolver}),[]);
  }
 });
+
+test("private discovery shortens verified aliases while retaining console and numeral coverage",()=>{
+ const g={id:"ps2:race",title:"Night Circuit 2: Final Lap",platform:"PS2",aliases:["NC2","Night Circuit 2"]};
+ const plan=(record,others=[])=>planPrivateExpandedQueries(record,{identityResolver:createCatalogueIdentityResolver([record,...others])});
+ assert.deepEqual(plan(g),[null,"Night Circuit II PlayStation 2","NC2 PS2","Night Circuit 2 PS2"]);
+ assert.deepEqual(plan({...g,aliases:["Night Circuit 2"]}),[null,"Night Circuit II PS2","Night Circuit 2 PS2","Night Circuit 2 PlayStation 2"]);
+ const baseline=plan({...g,aliases:["NC2"]});
+ assert.ok(baseline.includes("Night Circuit II Final Lap PS2"));
+ assert.deepEqual(plan(g,[{...g,id:"ps2:other",title:"Night Circuit II: Rival",aliases:["Night Circuit II"]}]),baseline);
+ assert.deepEqual(plan({...g,aliases:["NC2","Night Circuit"]}),baseline);
+});

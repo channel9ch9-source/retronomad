@@ -299,3 +299,23 @@ test("expansion withholds unavailable details and stops continuation on provider
   }
  }
 });
+
+test("expanded search finds subtitle-free listings but rejects a different named game",async()=>{
+ const {expandedPrivateDiscovery}=await import("../backend/ebay-expanded-discovery.js");
+ const g={id:"ps2:race",platform:"PS2",title:"Night Circuit 2: Final Lap",aliases:["NC2","Night Circuit 2"]};
+ const rival={...g,id:"ps2:rival",title:"Night Circuit 2: Rival",aliases:[]};
+ const resolver=createCatalogueIdentityResolver([g,rival]);
+ const target={...parseEbaySearchTarget(new URL(url)),game:g.title,platform:g.platform,catalogueId:g.id};
+ const titles=["Night Circuit 2 PS2 PAL UK black label CIB","Night Circuit 2 Rival PS2 PAL UK black label CIB","Night Circuit 2 PS2"];
+ let calls=0;
+ const client={search:async(_target,{queryVariant})=>{
+  const terms=(queryVariant??"Night Circuit 2 Final Lap PS2").split(" ");
+  return {rows:titles.map((title,i)=>({title,source:"ebay",externalId:"v1|12345678901"+i+"|0"})).filter(r=>terms.every(t=>r.title.split(" ").includes(t)))};
+ }};
+ const result=await expandedPrivateDiscovery(target,{identityResolver:resolver,client,reserve:()=>{calls++;return true;},detailLimit:0});
+ assert.equal(calls,4);
+ assert.equal(result.discovery.firstQueryUnique,0);
+ assert.equal(result.discovery.additionalUnique,3);
+ const tiers=titles.map(title=>result.rows.find(r=>r.title===title)?.presentation.tier);
+ assert.deepEqual(tiers,["LIKELY_MATCH","EXCLUDED","NEEDS_REVIEW"]);
+});
