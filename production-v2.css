@@ -440,3 +440,8 @@ dialog.gr-compare{box-sizing:border-box;width:min(720px,96vw);max-width:96vw;max
 .gr-sample-audit label{display:block;margin:8px 0;max-width:42rem}
 .gr-sample-audit input{display:block;box-sizing:border-box;width:100%;margin-top:3px;border:1px solid #566677;border-radius:6px;padding:9px;background:#101820;color:#fff;font:inherit}
 .gr-sample-audit [role=status]{overflow-wrap:anywhere}
+
+/* Interactive controls must stay outside the two-line mobile card description. */
+.gr-ebay-controls{margin-top:8px;min-width:0;color:#adb7c0;font-size:12px}
+.gr-sample-audit>summary{padding:12px 14px;border:1px solid #526e85;border-radius:8px;background:#162331;color:#deefff;font-size:14px;font-weight:600}
+.gr-sample-audit>summary:hover,.gr-sample-audit[open]>summary{background:#25415b;border-color:#9bc8ef}
