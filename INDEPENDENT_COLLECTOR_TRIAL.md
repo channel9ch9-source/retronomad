@@ -1,6 +1,6 @@
 # Testing demand with an independent catalogue
 
-Start with a supervised search exercise before spending money on catalogue access or incorporation for IGDB. Test whether a collector can select the right game, reject a cheaper wrong edition and explain what remains uncertain. A simulated listing cannot measure stock coverage, repeat usage, willingness to pay or trust in real alerts.
+Use the preview for internal checks only. External testing is on hold until search and API readiness, a new name and a full redesign are complete. Test whether a collector can select the right game, reject a cheaper wrong edition and explain what remains uncertain. A simulated listing cannot measure stock coverage, repeat usage, willingness to pay or trust in real alerts.
 
 ## Evidence and source limits
 
@@ -29,7 +29,7 @@ Use the same local URL in a fresh profile. The server uses the source search pag
 
 The compatibility check used three synthetic importer records, one per platform. It exercised the current search page, a PS2 selection, simulated prices, exclusions and two-copy comparison at 390 and 1366 pixels. This did not rerun the full catalogue. Never publish test QIDs.
 
-## Suggested first trial
+## Deferred collector trial after owner approval
 
 1. With the broader candidate available, ask five UK collectors to name a game they are actively hunting, the price ceiling and their deal-breakers before seeing results. Record misses and ambiguous titles too.
 2. Tell them offers are simulated. Observe whether they select the platform, set filters, compare two copies and identify which seller claim needs checking. Record if they need help. Treat intent to save a hunt as a weak signal only.

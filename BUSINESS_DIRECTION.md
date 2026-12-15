@@ -239,7 +239,7 @@ eBay access could materially strengthen inventory coverage, exact-copy hunting a
 
 ## Independent demand testing
 
-Use the [independent collector trial](INDEPENDENT_COLLECTOR_TRIAL.md) before making an incorporation or paid data decision for IGDB. The signed agreement remains unconfirmed. The existing production catalogue has separate unresolved rights and migration questions.
+Keep the [independent preview](INDEPENDENT_COLLECTOR_TRIAL.md) internal. Establish search quality with Wikidata and eBay, replace the working name and redesign the site before public testing. The signed agreement remains unconfirmed. The existing production catalogue has separate unresolved rights and migration questions.
 
 ## IGDB dependency
 

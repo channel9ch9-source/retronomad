@@ -60,6 +60,7 @@ export async function expandedPrivateDiscovery(target,{identityResolver,client,r
  // from the validated catalogue record. Preserve original result order.
  const seen=new Map(),stats={planned:variants.length,attempted:0,completed:0,firstQueryUnique:0,additionalUnique:0,duplicates:0,pagesWithMore:0,partial:false,stopReason:null};
  const pages=[];
+ let originalHasMore=false;
  for(const variant of variants){
   let allowed=false;try{allowed=await reserve()===true;}catch{}
   if(!allowed){stats.stopReason="BUDGET";break;}
@@ -71,6 +72,7 @@ export async function expandedPrivateDiscovery(target,{identityResolver,client,r
   stats.completed++;
   pages.push(new Set(page.rows.map(row=>row.externalId)));
   if(page.hasMore===true)stats.pagesWithMore++;
+  if(variant===null)originalHasMore=page.hasMore===true;
   for(const row of page.rows){
    // Do not combine claims or cherry-pick the most favourable duplicate.
    if(seen.has(row.externalId)){stats.duplicates++;continue;}
@@ -123,5 +125,10 @@ export async function expandedPrivateDiscovery(target,{identityResolver,client,r
  const initialReview=new Set(initial.filter(row=>row.presentation.tier==="NEEDS_REVIEW").map(row=>row.externalId));
  detailStats.upgraded=rows.filter(row=>row.presentation.tier==="LIKELY_MATCH"&&initialReview.has(row.externalId)).length;
  const queries=queryCoverage(pages,rows,stats.partial);
- return {rows,inspectedIds,discovery:{...stats,quality:{before:summarize(initial),after:summarize(rows),details:detailStats,queries}}};
+ // Only the original query can continue through the standard offset endpoint.
+ // Never offer another request after a partial expansion or a failed detail batch.
+ const nextOffset=originalHasMore&&!stats.partial&&!detailStats.stopReason?limit:null;
+ const unavailableIds=nextOffset&&detailStats.removedUnavailable?
+  initial.filter(row=>!seen.has(row.externalId)).map(row=>row.externalId):[];
+ return {rows,inspectedIds,nextOffset,unavailableIds,discovery:{...stats,quality:{before:summarize(initial),after:summarize(rows),details:detailStats,queries}}};
 }

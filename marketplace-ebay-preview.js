@@ -136,6 +136,7 @@
    const data=await response.json().catch(()=>({}));
    if(ctrl.signal.aborted||active!==snapshot||!current())return;
    if(response.status===404&&data.error==="listing_unavailable"){
+    snapshot.unavailable.add(row.itemId);
     snapshot.data.candidates=snapshot.data.candidates.filter(r=>r.itemId!==row.itemId);
     render();$("searchStatus").textContent="Listing no longer available. It has been removed from the results.";return;
    }
@@ -167,7 +168,8 @@
    if(accessLost(response))return;
    if(!response.ok||!Array.isArray(data.candidates)){notice.textContent=response.status===429?"Preview request limit reached.":"More listings unavailable.";return;}
    const seen=new Set(snapshot.data.candidates.map(r=>r.itemId).filter(Boolean));
-   for(const row of data.candidates){if(!row.itemId||seen.has(row.itemId))continue;seen.add(row.itemId);snapshot.data.candidates.push(row);}
+   for(const row of data.candidates){if(!row.itemId||seen.has(row.itemId)||snapshot.unavailable.has(row.itemId))continue;seen.add(row.itemId);snapshot.data.candidates.push(row);}
+   snapshot.additionalPages++;
    snapshot.data.nextOffset=Number.isInteger(data.nextOffset)&&data.nextOffset>snapshot.data.nextOffset?data.nextOffset:null;
    render();
    $("searchStatus").textContent="Additional page checked. Best-match ranking updated.";
@@ -288,8 +290,9 @@
    if(data.discovery){
     const d=data.discovery;
     append(controls,"p","",`Expanded search: ${d.completed}/${d.planned} queries completed · ${d.firstQueryUnique} original-query listings · ${d.additionalUnique} additional unique listings · ${d.duplicates} duplicate results removed.`);
-    append(controls,"p","",d.partial?"Partial results: "+(d.stopReason==="BUDGET"?"private API budget reached.":"a provider request failed."):"All planned queries completed. First page per query only.");
-    if(d.pagesWithMore)append(controls,"p","","More provider pages exist. This test does not check all available inventory.");
+    append(controls,"p","",d.partial?"Partial results: "+(d.stopReason==="BUDGET"?"private API budget reached.":"a provider request failed."):"All planned queries completed. These figures cover the first page of each query.");
+    if(active.additionalPages)append(controls,"p","",`Additional original-search pages checked: ${active.additionalPages}. Results below include those pages.`);
+    if(d.pagesWithMore)append(controls,"p","","The initial search reported more pages. Alternative searches cover their first page only.");
     if(d.quality){
      const q=d.quality,details=q.details;
      append(controls,"p","","Automatic detail checks: "+details.retrieved+"/"+details.attempted+" retrieved · "+details.upgraded+" upgraded to likely match · "+details.removedUnavailable+" unavailable removed.");
@@ -307,7 +310,7 @@
      const labels={identity:"Game identity",platform:"Platform",region:"Region",edition:"Edition",completeness:"Contents",language:"English materials",price:"Delivered price",referenceCoverage:"Limited reference coverage",other:"Other checks"};
      const reasons=Object.entries(q.after.blockers).filter(([,n])=>n>0).sort((a,b)=>b[1]-a[1]);
      if(reasons.length){
-      append(controls,"strong","","Remaining review blockers (a listing may have several)");
+      append(controls,"strong","","Initial review blockers (a listing may have several)");
       const list=append(controls,"ul","gr-ebay-evidence-list");
       for(const [key,n] of reasons)append(list,"li","",(labels[key]||"Other checks")+": "+n);
      }
@@ -433,6 +436,7 @@
   if(!visible.length)append(output,"p","v2-preview-note",candidates.length?"No copies in this view. Choose All copies to see the other results.":"No candidates in the pages checked meet the selected filters. Try broader criteria or check more listings.");
   if(Number.isInteger(data.nextOffset)){
    const controls=append(output,"div","v2-desc");
+   if(data.discovery)append(controls,"p","","Check the next page of the original search for one additional request.");
    const button=append(controls,"button","v2-search-submit","Check more eBay listings");button.type="button";
    const notice=append(controls,"p","","");notice.setAttribute("role","status");button.addEventListener("click",()=>more(button,notice));
   }else append(output,"p","v2-preview-note","End of this bounded search. Other listings may exist; refine your search to find more.");
@@ -466,7 +470,7 @@
    if(accessLost(response))return;
    if(!response.ok||!Array.isArray(data.candidates))throw Object.assign(new Error("unavailable"),{status:response.status,stage:response.headers.get("x-grailraven-search-failure")});
    clearTimeout(expiry);
-   active={data,target,expiresAt:Date.now()+300000};render();
+   active={data,target,additionalPages:0,unavailable:new Set(data.unavailableIds||[]),expiresAt:Date.now()+300000};render();
    status.textContent=fixture()?"Synthetic fixture preview.":data.discovery?.partial?"Expanded search returned partial results.":data.discovery?"Expanded eBay UK search completed.":"Live eBay UK search completed.";
    expiry=setTimeout(expire,300000);
   }catch(e){

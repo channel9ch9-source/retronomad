@@ -81,17 +81,17 @@ test("expanded discovery only on private opt-in, dedupes and reserves each outbo
  const result=await (await handleEbaySearch(new Request(url+"&discovery=expanded"),options)).json();
  assert.equal(queries.length,4);assert.equal(reserves.length,4);
  assert.deepEqual(queries,[null,"Final Fantasy 7 PS1","FF7 PS1","Final Fantasy VII PlayStation"]);
- assert.equal(result.candidates.length,2);assert.equal(result.nextOffset,null);
+ assert.equal(result.candidates.length,2);assert.equal(result.nextOffset,20);
  assert.deepEqual({...result.discovery,quality:undefined},{planned:4,attempted:4,completed:4,firstQueryUnique:1,additionalUnique:1,duplicates:5,pagesWithMore:4,partial:false,stopReason:null,quality:undefined});
  assert.ok(result.candidates.every(x=>x.tier==="LIKELY_MATCH"));
 });
 test("expanded results disclose partial budget and provider failures, no retry or unreserved call",async()=>{
  let n=0,attempts=0;
  const row={source:"ebay",externalId:"v1|123456789012|0",title:"Final Fantasy VII PS1 PAL UK black label CIB"};
- const options={enabled:true,allowExpanded:true,identityResolver,reserve:()=>++n===1,client:{search:async()=>{attempts++;return {rows:[row]};}}};
+ const options={enabled:true,allowExpanded:true,identityResolver,reserve:()=>++n===1,client:{search:async()=>{attempts++;return {rows:[row],hasMore:true};}}};
  const req=()=>new Request(url+"&discovery=expanded");
  const partial=await (await handleEbaySearch(req(),options)).json();
- assert.equal(partial.discovery.partial,true);assert.equal(partial.discovery.stopReason,"BUDGET");assert.equal(partial.candidates.length,1);assert.equal(attempts,1);
+ assert.equal(partial.nextOffset,null);assert.equal(partial.discovery.partial,true);assert.equal(partial.discovery.stopReason,"BUDGET");assert.equal(partial.candidates.length,1);assert.equal(attempts,1);
  assert.equal((await handleEbaySearch(req(),{...options,reserve:()=>false})).status,429);assert.equal(attempts,1);
  let calls=0;
  const failure=await (await handleEbaySearch(req(),{...options,reserve:()=>true,client:{search:async()=>{if(++calls>1)throw Error("SECRET");return {rows:[row]};}}})).json();
@@ -253,4 +253,49 @@ test("automatic checks break evidence ties by GBP item price and reuse only succ
  assert.equal(visible[0].description,"Short description");
  assert.ok(data.candidates.filter(c=>!c.autoInspected).every(c=>!("gallery" in c)&&!("description" in c)));
  assert.doesNotMatch(JSON.stringify(data),/SUMMARY_PRIVATE|SUMMARY_IMAGE|PRIVATE_SELLER|sellerDescriptionEvidence|inspectedIds/);
+});
+
+test("expanded continuation requires another original-query page, never an alias alone",async()=>{
+ for(const originalMore of [true,false]){
+  const calls=[];
+  const options={enabled:true,allowExpanded:true,identityResolver,limit:50,reserve:()=>true,
+   client:{search:async(t,o)=>{
+    calls.push(o);
+    return {rows:[],hasMore:o.queryVariant?!originalMore:originalMore};
+   }}};
+  const expanded=await (await handleEbaySearch(new Request(url+"&discovery=expanded"),options)).json();
+  assert.ok(expanded.discovery.pagesWithMore>0);
+  assert.equal(expanded.nextOffset,originalMore?50:null);
+  assert.ok(calls.every(o=>o.offset===0));
+  if(originalMore){
+   const count=calls.length;
+   const page=await handleEbaySearch(new Request(url+"&offset="+expanded.nextOffset),options);
+   assert.equal(page.status,200);
+   assert.equal(calls.length,count+1);
+   assert.equal(calls.at(-1).offset,50);
+   assert.equal(calls.at(-1).queryVariant,undefined);
+  }
+ }
+});
+
+test("expansion withholds unavailable details and stops continuation on provider failure",async()=>{
+ const item={source:"ebay",externalId:"v1|123456789016|0",title:"Final Fantasy VII PS1 PAL black label CIB"};
+ for(const failed of [true,false]){
+  const options={enabled:true,allowExpanded:true,identityResolver,limit:50,reserve:()=>true,
+   client:{search:async()=>({rows:[item],hasMore:true}),getItem:async()=>{
+    if(failed)throw Error("provider failure");
+    return null;
+   }}};
+  const req=new Request(url.replace("englishRequired=false","englishRequired=true")+"&discovery=expanded");
+  const result=await (await handleEbaySearch(req,options)).json();
+  assert.equal(result.discovery.quality.details.attempted,1);
+  if(failed){
+   assert.equal(result.nextOffset,null);
+   assert.equal(result.unavailableIds,undefined);
+  }else{
+   assert.equal(result.nextOffset,50);
+   assert.deepEqual(result.unavailableIds,[item.externalId]);
+   assert.deepEqual(result.candidates,[]);
+  }
+ }
 });

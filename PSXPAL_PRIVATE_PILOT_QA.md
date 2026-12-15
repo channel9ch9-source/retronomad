@@ -97,3 +97,16 @@ Two fabricated responses reproduced a page-wide exception in the deployed normal
 After deployment, a failed authenticated search can include a fixed explanation for timeout, connection, marketplace authentication, access, rate limit, response format, other lookup failure or local processing. Earlier failures can still produce a generic message. No raw provider text or credentials are returned. Record only the displayed category and before/after allowance. Stop on failure, do not retry or infer zero inventory.
 
 For a separately authorised retest, prioritise the unfinished Shenmue standard lookup with the same filters. Check the current balance and deployed revision first. A new combined run requires the full allowance. For PS2, compare how often explicit edition evidence resolves a review, including numbered title variants. Do not count case colours, dates or Standard Edition alone as pressing evidence.
+
+## Search readiness before public testing
+
+Keep the live test stopped pending separate agreement. No public access. The 14 December comparison recorded more pages for Silent Hill 2 but did not identify which query had more inventory. It cannot establish how many additional qualifying copies exist.
+
+After an approved deployment, a completed expansion can offer **Check more eBay listings** if the original query has another page. Each click uses one standard reservation. Original query pages remain capped at five including page one. Alternative queries still cover page one only. Do not add the initial query breakdown to later-page results. The combined list keeps the first snapshot per ID, including inspected details, and suppresses listings found unavailable during this search. No expiry extension.
+
+For the next authorised comparison, confirm the deployed version, candidate source and remaining allowance first. Preserve the earlier Shenmue failure retest as the first priority. Use identical filters and a time-bounded manual eBay UK comparison where permitted. Record only aggregate findings.
+
+- Separate unknown titles and ambiguous aliases from marketplace failures, no inventory and a genuine absence of qualifying copies.
+- Record additional unique visible copies and likely, review and excluded counts after each page. Where manual evidence permits, distinguish an eligible copy never retrieved from an eligible copy incorrectly excluded or held for review. Count uncertain cases separately.
+- Check likely results for wrong game, platform, pressing, region and contents. Missing seller evidence remains uncertain. Review at least one common, scarce and ambiguous title per platform before judging readiness.
+- Report eligible copies found against the manually checked sample and the number of provider requests spent. Do not claim whole-market recall. Catalogue size and synthetic fixtures cannot measure this.
