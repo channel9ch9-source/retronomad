@@ -1,14 +1,27 @@
 # GrailRaven — current handoff, 6 December 2026
 
-> **Latest update, 15 December 2026.** Start with the [current deployment](#owner-comparison-controls-through-100). Earlier records include the [stopped comparison](#15-december-2026--owner-manual-comparison-stopped-on-96), [owner release record](#15-december-2026--approved-owner-deployment-through-96) and [single-search audit proposal](PSXPAL_PRIVATE_PILOT_QA.md#15-december-reassessment-and-proposed-single-search-audit). The deployment record below supersedes older snapshots.
+> **Latest update, 15 December 2026.** Start with the [Shenmue sample](#shenmue-owner-sample) and [current deployment](#owner-comparison-controls-through-100). Earlier records include the [stopped comparison](#15-december-2026--owner-manual-comparison-stopped-on-96), [owner release record](#15-december-2026--approved-owner-deployment-through-96) and [single-search audit proposal](PSXPAL_PRIVATE_PILOT_QA.md#15-december-reassessment-and-proposed-single-search-audit). The deployment record below supersedes older snapshots.
 
 **Read this before the historical sections of NEXT_CHAT_HANDOFF.md, PROJECT_STATE.md and ROADMAP.md.** This snapshot records the 28 November–6 December independent-catalogue/eBay work and the current chat's search/artwork/monitoring progress. Older statements saying eBay access was rejected, only 100 titles are public, or IGDB execution is merely awaited are superseded by the status below. The repository is authoritative, but distinguish validated development code from deployed features.
+
+## Shenmue owner sample
+
+After #100 the owner completed a manual Dreamcast comparison. The intended setup was one standard search with the broad PAL CIB preset. The report crop confirms the following counts. It does not show the filter confirmation, exact timing, search phase or allowance before and after.
+
+| Owner judgement | Likely | Review | Excluded | Absent | Unavailable | Ambiguous |
+| --- | --- | --- | --- | --- | --- | --- |
+| Eligible | 0 | 4 | 0 | 0 | 0 | 0 |
+| Ineligible | 0 | 1 | 0 | 0 | 0 | 0 |
+
+All five surfaced. Two eligible reviews met the strict Check edition test, including a complete classification with only edition and release evidence unresolved among matching cautions. The other two eligible reviews and the ineligible review have unknown individual blockers. The owner used photos to judge manual presence in some cases where descriptions were silent. No per-copy link to these blockers was established.
+
+Prioritise distinguishing credible complete PAL copies with unresolved edition from other reviews under broad preferences. Keep exact edition requirements and alerts strict. Do not infer missing manuals from silence, process marketplace photos without permission, extrapolate to the whole market or repeat this sample.
 
 ## Owner comparison controls through #100
 
 15 December 2026. Owner approved deployment of #100 (e336939) with the existing owner-search-test-psxpal profile. This supersedes #99. The [deployment](https://github.com/channel9ch9-source/retronomad/actions/runs/49665026951) published successfully but the final check expected an unversioned script URL. The [corrected production check](https://github.com/channel9ch9-source/retronomad/actions/runs/49665412288) passed independently. No second deployment needed.
 
-Live search assets matched the build. With a simulated owner and synthetic results, the preset used zero requests and the comparison panel was visible at 390, 760, 761 and 1366 px. Signed-in production interaction remains unverified. Use **Set comparison filters** below the search controls before searching. The last owner screenshot showed 19/30 remaining. No further marketplace search was run or authorised by this deployment. Do not repeat the audit. Search classification and recall remain unmeasured for this change.
+Live search assets matched the build. With a simulated owner and synthetic results, the preset used zero requests and the comparison panel was visible at 390, 760, 761 and 1366 px. The later owner sample above confirms the comparison returned a report. Use **Set comparison filters** below the search controls before searching. Before the later sample the owner had shown 19/30 remaining. No further marketplace search was run or authorised by this deployment. Do not repeat the audit. Search classification and recall remain unmeasured for this change.
 
 ## Product and owner direction
 
