@@ -82,6 +82,7 @@
   try{
    const response=await fetch(privateRoute+"capability",{method:"POST",credentials:"same-origin",cache:"no-store",signal:AbortSignal.timeout(5000),headers:{"content-type":"application/json","x-grailraven-preview":"1"},body:"{}"});
    if(response.status===204){
+    if($("privateSampleSetup"))$("privateSampleSetup").hidden=false;
     showAllowance(response);
     accessMessage($("privateSearchAllowance")?.hidden?"Private search is available. The allowance could not be read. Reload to check it.":"");
     return true;
@@ -110,6 +111,7 @@
   if(!ownerEnabled||![401,403,404].includes(response.status))return false;
   stop();
   ownerEnabled=false;
+  if($("privateSampleSetup"))$("privateSampleSetup").hidden=true;
   showAllowance(null);
   accessMessage("Private search access was lost. Check your account in this browser.",true);
   $("resultsHeading").textContent="Private search unavailable";
