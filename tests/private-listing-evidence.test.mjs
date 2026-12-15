@@ -224,3 +224,73 @@ test("labelled detail separates edition, territory and contents from delivery te
   assert.notEqual(row.presentation.tier,"LIKELY_MATCH",replacement);
  }
 });
+
+test("explicit named inventories require the selected game and a different same-platform game",async()=>{
+ const title="Moonlit Circuit Dreamcast PAL CIB black label";
+ const claims=[
+  {title,description:"This listing includes Moonlit Circuit and Neon Rally."},
+  {title,sellerDescriptionEvidence:"Games included: Neon Rally, Moonlit Circuit."},
+  {title,sellerDescriptionEvidence:"Contains Moonlit Circuit + Neon Rally."},
+  {title,sellerDescriptionEvidence:"Titles: Neon Rally 2, Neon Rally 3, and Moonlit Circuit."}
+ ];
+ const rows=await evaluate(5,claims);
+ expectTier(rows,"EXCLUDED");
+ assert.ok(rows.every(r=>r.classification.isBundle));
+ expectTier(await evaluate(5,claims,{excludeBundles:false}),"NEEDS_REVIEW");
+ const {extractSellerDescriptionEvidence}=await import("../backend/ebay-description-evidence.js");
+ const sellerDescriptionEvidence=extractSellerDescriptionEvidence("<p>Games included: Moonlit Circuit &amp; Neon Rally</p><p>Postage: UK only</p>");
+ expectTier(await evaluate(5,[{title,sellerDescriptionEvidence}]),"EXCLUDED");
+});
+
+test("disc sets, comparisons, accessory counts and separate offers do not establish a game bundle",async()=>{
+ const title="Moonlit Circuit Dreamcast PAL CIB black label";
+ const descriptions=[
+  "Includes two games manuals.","Includes 2 games cases.","Contains both game discs.",
+  "Includes Moonlit Circuit and Moonlit Circuit.","Includes Moonlit Circuit and Silent Hill 2.",
+  "Contains Neon Rally and Neon Rally 2.","Includes Moonlit Circuit and Neon Rally?",
+  "Includes Moonlit Circuit and Neon Rally demo.","Includes Moonlit Circuit and Neon Rally manual.",
+  "Includes Moonlit Circuit and Neon Rally. Sold separately.","See my other listings. Games: Moonlit Circuit, Neon Rally.",
+  "Plays like Moonlit Circuit and Neon Rally.","Games: Moonlit Circuit or Neon Rally."
+ ];
+ const rows=await evaluate(5,descriptions.map(sellerDescriptionEvidence=>({title,sellerDescriptionEvidence})));
+ for(const row of rows)assert.equal(row.classification.isBundle,false,row.sellerDescriptionEvidence);
+ expectTier(rows.slice(0,3),"LIKELY_MATCH");
+ expectTier(await evaluate(5,[{title,description:"Includes two games, manuals and cases."}]),"EXCLUDED");
+ const pairs=await evaluate(8,["3 game discs","3 official soundtrack","3 sold separately","3 bonus demo discs","3?"].map(end=>({title:"Neon Rally 2 + "+end+" Dreamcast PAL CIB black label"})));
+ assert.ok(pairs.every(row=>!row.classification.isBundle));
+});
+
+test("one catalogue release or repeated alias in an inventory stays one game",async()=>{
+ const {hasPrivateGameSet}=await import("../backend/private-game-sets.js");
+ const resolver=createCatalogueIdentityResolver([
+  {...games[5],aliases:["Moonlit Racer"]},games[6],
+  {...games[7],aliases:["Moonlit Circuit and Neon Rally"]}
+ ]);
+ const target={platform:"Dreamcast",catalogueId:games[5].id,game:games[5].title};
+ const check=text=>hasPrivateGameSet({title:games[5].title,classification:{},description:text},target,resolver);
+ assert.equal(check("Includes Moonlit Circuit and Neon Rally."),false);
+ assert.equal(check("Includes Moonlit Circuit and Moonlit Racer."),false);
+ assert.equal(check("Games: Moonlit Racer, Neon Rally."),true);
+});
+
+test("a separately named demo beside a boxed game requires review without hiding other exclusions",async()=>{
+ const title="Silent Hill 2 PS2 UK PAL First Print CIB";
+ const statement="Includes Silent Hill 2 and Silent Hill 3 demo.";
+ const rows=await evaluate(1,[{title,sellerDescriptionEvidence:statement},{title,description:statement}]);
+ expectTier(rows,"NEEDS_REVIEW");
+ for(const row of rows){
+  assert.equal(row.classification.isBundle,false);
+  assert.equal(row.classification.isPromo,false);
+  assert.ok(row.classification.conflicts.some(reason=>reason.includes("named demo")));
+ }
+ const excluded=[
+  {title,sellerDescriptionEvidence:"Includes Silent Hill 2 and Silent Hill 3."},
+  {title,sellerDescriptionEvidence:"Includes Silent Hill 2 and Silent Hill 3 demo only."},
+  {title:title+" demo only",sellerDescriptionEvidence:statement},
+  {title,description:"Promo copy.",sellerDescriptionEvidence:statement},
+  {title,description:"Missing disc 1.",sellerDescriptionEvidence:statement},
+  {title,description:"Contains both games.",sellerDescriptionEvidence:statement}
+ ];
+ expectTier(await evaluate(1,excluded),"EXCLUDED");
+ expectTier(await evaluate(1,[{title,sellerDescriptionEvidence:statement}],{},false),"EXCLUDED");
+});
