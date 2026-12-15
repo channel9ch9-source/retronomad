@@ -16,7 +16,7 @@ function numeralVariants(title){
  if(roman!==title)out.push(roman);
  return out;
 }
-export function planCatalogueDiscovery(game,{identityResolver,maxQueries=4,maxLength=100}={}){
+export function planCatalogueDiscovery(game,{identityResolver,maxQueries=4,maxLength=100,privateExpansion=false}={}){
  if(!game||typeof game.id!=="string"||!game.id||typeof game.title!=="string"||!Object.hasOwn(consoles,game.platform)||!Number.isInteger(maxQueries)||maxQueries<1||maxQueries>6||!Number.isInteger(maxLength)||maxLength<24||maxLength>100)throw Error("invalid_discovery_plan");
  const canonical=words(game.title),platforms=consoles[game.platform];
  const queries=[],seen=new Set();
@@ -36,13 +36,14 @@ export function planCatalogueDiscovery(game,{identityResolver,maxQueries=4,maxLe
    if(resolved?.id===game.id&&key(raw)!==key(canonical)&&!aliases.some(a=>key(a)===key(raw)))aliases.push(words(raw));
   }
  }
+ const ordered=privateExpansion?prioritizeDistinctNames(canonical,aliases):aliases;
  const variants=numeralVariants(canonical);
  add(canonical,platforms[0],"canonical");
  for(const title of variants)add(title,platforms[0],"numeral");
- if(aliases.length)add(aliases[0],platforms[0],"alias");
+ if(ordered.length)add(ordered[0],platforms[0],"alias");
  add(canonical,platforms[1],"console-synonym");
- for(const title of aliases.slice(1))add(title,platforms[0],"alias");
- for(const title of [...variants,...aliases])add(title,platforms[1],"alternate-console");
+ for(const title of ordered.slice(1))add(title,platforms[0],"alias");
+ for(const title of [...variants,...ordered])add(title,platforms[1],"alternate-console");
  for(const console of platforms.slice(2))add(canonical,console,"console-synonym");
  return {catalogueId:game.id,platform:game.platform,status:queries.length?"PLANNED":"NO_SAFE_QUERY",queries};
 }
@@ -82,13 +83,35 @@ function subtitleQueries(game,resolver,queries){
  return new Set(plan.map(key)).size===plan.length?plan:null;
 }
 
+// Catalogue order can give a scarce slot to the full title plus a year.
+// Only reprioritize already-resolved names when the first repeats the title.
+// Initials and year removal are comparisons, never new aliases or evidence.
+function prioritizeDistinctNames(canonical,aliases){
+ const title=key(canonical);
+ if(aliases.length<2||!(" "+key(aliases[0])+" ").includes(" "+title+" "))return aliases;
+ const keys=new Set(aliases.map(key));
+ const undated=new Set([...keys].filter(k=>/^(?:19|20)\d{2} /.test(k)).map(k=>k.slice(5)));
+ const initials=name=>name.split(" ").map(t=>/^\d+$/.test(t)?t:t[0]).join("");
+ const main=initials(title);
+ const sequel=title.match(/ \d+$/)?.[0];
+ const preferred=[],other=[];
+ for(const alias of aliases){
+  const name=key(alias),abbr=initials(name);
+  const paired=name.includes(" ")&&/^[a-z]{3,}$/.test(abbr)&&keys.has(abbr);
+  const numbered=undated.has(title)&&sequel&&name.endsWith(sequel)&&/^[a-z]{3,} \d+$/.test(name);
+  const distinct=!(" "+name+" ").includes(" "+title+" ");
+  if(distinct&&(name===main||paired||undated.has(name)||numbered))preferred.push(alias);
+  else other.push(alias);
+ }
+ return [...preferred,...other];
+}
+
 // Private expanded search only: prefer both PS1 console spellings when
 // this does not displace any existing canonical-platform alias or numeral
 // query. Never trade known name coverage for console coverage blindly.
 // Keep the exact baseline (null), the four-call cap and provider-safe forms.
 export function planPrivateExpandedQueries(game,{identityResolver}={}){
- const options={identityResolver,maxQueries:4};
- const standard=planCatalogueDiscovery(game,options);
+ const standard=planCatalogueDiscovery(game,{identityResolver,maxQueries:4,privateExpansion:true});
  if(!standard.queries.length){
   // Very short canonical titles (D2, X2, Vs.) may have no longer alias.
   // Only search a unique catalogue spelling paired with its console.

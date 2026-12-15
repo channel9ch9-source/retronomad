@@ -46,3 +46,28 @@ test("partial token searches are ranked without requiring exact full title",()=>
   assert.equal(top("final fant 7","PS1")[0]?.game.id,"ps1:final-fantasy-vii");
   assert.equal(top("project zero iii","PS2")[0]?.game.id,"ps2:project-zero-3-the-tormented");
 });
+
+test("regional search keeps non-Latin names distinct even with identical sequel numbers",()=>{
+  const games=[
+    {id:"a",title:"Silent Hill 2",platform:"PS2",aliases:["寂静岭2"]},
+    {id:"b",title:"Another Game 2",platform:"PS2",aliases:["別のゲーム2"]},
+    {id:"c",title:"Racer",platform:"PS2",aliases:["レーサー"]}
+  ];
+  assert.equal(resolveCatalogueQuery(games,"寂静岭２").top.game.id,"a");
+  assert.equal(resolveCatalogueQuery(games,"別のゲーム2").top.game.id,"b");
+  assert.equal(resolveCatalogueQuery(games,"レーサー").top.game.id,"c");
+  assert.equal(resolveCatalogueQuery(games,"未知2").status,"none");
+  assert.equal(top("寂静岭2","PS2")[0]?.game.id,"ps2:silent-hill-2");
+});
+
+test("spacing in numbered abbreviations preserves collisions and platform choice",()=>{
+  const games=[
+    {id:"a",title:"Circuit",platform:"PS1",aliases:["NC2"]},
+    {id:"b",title:"Rally",platform:"PS1",aliases:["NC 2"]},
+    {id:"c",title:"Night race",platform:"PS2",aliases:["NC2"]}
+  ];
+  for(const query of ["NC 2","NC2","NC II"]){
+    assert.equal(resolveCatalogueQuery(games,query,{platform:"PS1"}).status,"ambiguous");
+    assert.equal(resolveCatalogueQuery(games,query,{platform:"PS2"}).top.game.id,"c");
+  }
+});
