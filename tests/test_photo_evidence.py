@@ -26,6 +26,40 @@ class PhotoEvidence(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.path = Path(tmp.name) / "private-name.png"
 
+    def test_contents_reads_print_without_claiming_physical_objects(self):
+        image = Image.new("L", (1100, 700), 255)
+        draw = ImageDraw.Draw(image)
+        for i, text in enumerate(["Island Adventures", "Instruction Manual", "Disc 2 of 3",
+                                  "Disc 1", "Bonus DVD", "SLES-99991"]):
+            draw.text((65, 35 + 100 * i), text, 0, ImageFont.truetype("DejaVuSans.ttf", 42))
+        image.save(self.path)
+        result = reader.extract(self.path, FIXTURE, "contents", title_line="ISLAND Adventures")
+        self.assertEqual(result["printedClues"], {
+            "titleLineSeen": True, "manualHeading": True, "discLabelNumbers": [1, 2],
+            "bonusDvdLabel": True, "manualPresence": "UNCONFIRMED", "completeness": "UNCONFIRMED"})
+        self.assertEqual(reader.compare_pilot(result), {"status": "OUT_OF_SCOPE"})
+        self.assertFalse(result["copyVerified"] or result["notificationEligible"])
+        for private in ("Island", "SLES", "private-name"):
+            self.assertNotIn(private, json.dumps(result))
+
+    def test_contents_abstains_on_adverts_negation_and_split_lines(self):
+        tsv = "level\tpage_num\tblock_num\tpar_num\tline_num\tconf\ttext\n"
+        for i, line in enumerate(["No Instruction Manual", "Includes Bonus DVD", "Disc 4 of 3",
+                                  "Instruction", "Booklet", "Official Strategy Guide", "Disc 1 missing",
+                                  "Disc 2", "Disc 2", "Disc I", "Island Adventures"]):
+            for word in line.split():
+                conf = 40 if word == "No" else 95
+                tsv += f"5\t1\t{i}\t1\t1\t{conf}\t{word}\n"
+        result = reader.contents_clues(tsv, "Island")
+        self.assertFalse(result["titleLineSeen"] or result["manualHeading"] or result["bonusDvdLabel"])
+        self.assertEqual(result["discLabelNumbers"], [2])
+        self.assertEqual(reader.contents_clues("")["manualPresence"], "UNCONFIRMED")
+        with patch.object(Image, "open") as decoder:
+            for source, scope in [("marketplace", "contents"), (FIXTURE, "disc")]:
+                with self.assertRaises(ValueError):
+                    reader.extract(self.path, source, scope, title_line="Island")
+            decoder.assert_not_called()
+
     def test_permission_and_scope_required_before_decoding(self):
         with patch.object(Image, "open") as decoder:
             for source, scope in [(None, "disc"), ("marketplace", "packaging"), (FIXTURE, None),
@@ -85,7 +119,7 @@ class PhotoEvidence(unittest.TestCase):
             box = scope == "packaging"
             self.assertEqual(result["packagingBarcodeCandidates"], ["2000000000015"] if box else [])
             self.assertEqual(result["packagingLanguageCandidates"], ["en"] if box else [])
-            self.assertEqual(result["printedSerialCandidates"], ["SLES-99991"])
+            self.assertEqual(result["printedSerialCandidates"], [] if scope == "contents" else ["SLES-99991"])
             self.assertFalse(result["multipleIdentifiers"])
             self.assertFalse(result["notificationEligible"] or result["copyVerified"])
             self.assertEqual(result["status"], "REVIEW_ONLY")

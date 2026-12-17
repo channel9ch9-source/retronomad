@@ -77,3 +77,17 @@ The image reader passes one checksum-valid UPC-A or EAN-13 on stdin. UPC-A regai
 A source row cannot establish the actual disc, authenticity, language, country, contents or exact pressing. No approval or identity migration follows from this lookup. Both joins use the same publisher. Apply the [approval protocol](PSXPAL_REFERENCE_APPROVAL_PROTOCOL.md) before considering any runtime integration.
 
 Credit for the packaging facts goes to [PSX PAL Database (2026), PAL PlayStation release variants, version 2026.12](https://doi.org/10.5281/zenodo.24718381), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The lookup filters the records, checks identifiers, links titles to Wikidata and returns selected fields. The licence excludes imagery. Wikidata structured data is [CC0](https://www.wikidata.org/wiki/Wikidata:Licensing).
+
+## Printed clues in contents photos
+
+For an owned, permitted open-case photo, use the existing local setup and optionally supply a known title or subtitle line.
+
+```sh
+/tmp/grailraven-photo/bin/python -B scripts/extract_packaging_evidence.py --source own-photo-rights-confirmed --scope contents --title-line "Island Adventures" /path/to/own-photo.jpg
+```
+
+The reader checks for isolated English manual headings, numbered Disc labels (1–9), Bonus DVD and an optional whole title line. It ignores case and normalises spacing. All words on a line must reach 85 OCR confidence. This threshold is a screening choice and has no calibrated accuracy. OCR can split an advert or negative phrase across lines. Even a clear label can be printed on a replacement or unrelated item. Numbers are distinct printed labels, never a disc count. No identifiers are attributed to mixed contents. A false flag only means the reader did not pick up that print.
+
+Five permitted photos of one PS2 copy yielded one subtitle hit on the booklet and no manual heading, numbered disc or isolated bonus DVD label. The title line was supplied in advance. The manual and completeness remained unconfirmed. A useful next test would compare a booklet in the clips, the same case without it, and a promotional insert, using owned photos and human judgements. This tests whether visual evidence beyond text can distinguish the objects.
+
+The [eBay API License Agreement](https://developer.ebay.com/develop/api-license-agreement) section 9 item 10 restricts using eBay content to train algorithms or conduct machine learning. No permission for marketplace analysis is assumed. Seek written clarification for transient OCR, object recognition, derived observations and permitted display before any such integration. Do not supply eBay images to this tool.
