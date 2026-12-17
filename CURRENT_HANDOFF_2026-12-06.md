@@ -4,6 +4,10 @@
 
 **Read this before the historical sections of NEXT_CHAT_HANDOFF.md, PROJECT_STATE.md and ROADMAP.md.** This snapshot records the 28 November–6 December independent-catalogue/eBay work and the current chat's search/artwork/monitoring progress. Older statements saying eBay access was rejected, only 100 titles are public, or IGDB execution is merely awaited are superseded by the status below. The repository is authoritative, but distinguish validated development code from deployed features.
 
+## Offline contents photo check
+
+[Local instructions and limits](OFFLINE_COPY_EVIDENCE.md#printed-clues-in-contents-photos). The new contents scope reports printed clues only. Across five owned PS2 photos it matched the supplied subtitle on the booklet once, without establishing manual presence or completeness. No marketplace photos, storage, live requests, classification or alert changes. Keep eBay analysis disabled pending permission. A paired test with and without the booklet would address the gap that OCR alone left open.
+
 ## Shenmue owner sample
 
 After #100 the owner completed a manual Dreamcast comparison. The intended setup was one standard search with the broad PAL CIB preset. The report crop confirms the following counts. It does not show the filter confirmation, exact timing, search phase or allowance before and after.

@@ -21,7 +21,7 @@ SERIAL = re.compile(
     r"|MK-[0-9]{5}-[0-9]{2}|T-[0-9]{4,5}D-[0-9]{2})"
 )
 SOURCES = ("own-photo-rights-confirmed", "original-test-fixture")
-SCOPES = ("packaging", "disc", "manual")
+SCOPES = ("packaging", "disc", "manual", "contents")
 MAX_BYTES = 12 * 1024 * 1024
 MAX_PIXELS = 16_000_000
 
@@ -120,7 +120,45 @@ def compare_pilot(observation, *, offline=False, research=None):
     ).stdout)
 
 
-def extract(path, source, scope, *, rotate=0, spine=False):
+def contents_clues(tsv, title_line=None):
+    """Report literal, isolated print only. OCR can split prose into headings."""
+    lines = {}
+    for row in csv.DictReader(io.StringIO(tsv), delimiter="\t", quoting=csv.QUOTE_NONE):
+        if row.get("level") != "5":
+            continue
+        key = tuple(row.get(k) for k in ("page_num", "block_num", "par_num", "line_num"))
+        if not all(key):
+            continue
+        words = lines.setdefault(key, [])
+        try:
+            confidence = float(row["conf"])
+        except (TypeError, ValueError, KeyError):
+            confidence = 0
+        # Keep a veto for weak words. Dropping a faint "NO" could turn
+        # "NO INSTRUCTION MANUAL" into an apparent booklet heading.
+        words.append(row.get("text") if 85 <= confidence <= 100 else None)
+    headings = {" ".join(words).casefold() for words in lines.values() if all(words)}
+    numbers = set()
+    for text in headings:
+        match = re.fullmatch(r"disc ([1-9])(?: of ([1-9]))?", text)
+        if match and (not match[2] or match[1] <= match[2]):
+            numbers.add(int(match[1]))
+    return {
+        "manualHeading": bool(headings & {"instruction manual", "instruction booklet",
+                                          "game manual", "user manual"}),
+        "discLabelNumbers": sorted(numbers),
+        "bonusDvdLabel": "bonus dvd" in headings,
+        **({"titleLineSeen": title_line.casefold() in headings} if title_line else {}),
+        "manualPresence": "UNCONFIRMED",
+        "completeness": "UNCONFIRMED",
+    }
+
+
+def extract(path, source, scope, *, rotate=0, spine=False, title_line=None):
+    if title_line is not None:
+        if scope != "contents" or not isinstance(title_line, str) or not 1 <= len(title_line) <= 120 or not title_line.strip():
+            raise ValueError("Expected a short title line for contents scope")
+        title_line = " ".join(title_line.split())
     if spine and scope != "packaging":
         raise ValueError("Spine layout requires packaging scope")
     if rotate not in (0, 90, 180, 270):
@@ -154,8 +192,10 @@ def extract(path, source, scope, *, rotate=0, spine=False):
         input=pixels.getvalue(), capture_output=True, check=True, timeout=25,
         env={**os.environ, "OMP_THREAD_LIMIT": "1"}
     ).stdout.decode("utf-8")
-    ids = serials(tsv)
+    # Mixed objects cannot safely supply scoped packaging or disc IDs.
+    ids = [] if scope == "contents" else serials(tsv)
     return {
+        **({"printedClues": contents_clues(tsv, title_line)} if scope == "contents" else {}),
         **({"spineSerialReviewNeeded": spine_review_needed(tsv)} if spine else {}),
         "scope": scope, "source": source, "status": "REVIEW_ONLY",
         "packagingBarcodeCandidates": sorted(gtins), "printedSerialCandidates": ids,
@@ -170,6 +210,7 @@ def main():
     parser.add_argument("--source", required=True, choices=SOURCES,
                         help="Use only your own photos with permission to process, or original test fixtures. No marketplace content.")
     parser.add_argument("--scope", required=True, choices=SCOPES)
+    parser.add_argument("--title-line", help="Optional exact title or subtitle line for contents photos only")
     parser.add_argument("--spine", action="store_true",
                         help="Flag standalone PlayStation prefixes for visual review on a packaging spine")
     parser.add_argument("--rotate", type=int, choices=(0, 90, 180, 270), default=0,
@@ -186,7 +227,7 @@ def main():
     if args.spine and args.scope != "packaging":
         parser.error("--spine requires --scope packaging")
     try:
-        result = extract(args.photo, args.source, args.scope, rotate=args.rotate, spine=args.spine)
+        result = extract(args.photo, args.source, args.scope, rotate=args.rotate, spine=args.spine, title_line=args.title_line)
         if args.rotate:
             result["clockwiseDegreesAfterExif"] = args.rotate
         if args.compare_psxpal:
