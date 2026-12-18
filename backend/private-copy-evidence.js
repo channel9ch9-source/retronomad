@@ -211,6 +211,13 @@ function editionEvidence(row,c,target,resolver){
  let disputed=false;
  function inspect(raw,source){
   const n=norm(raw).replace(/\bfrom my (?:personal )?collection\b/g,"").replace(/\bwith (?:a )?bonus demo(?: disc)?\b/g,"").trim();
+  // A full release label in a structured field or standalone seller
+  // statement. Never strip a component suffix or qualify "Standard".
+  if(source!=="TITLE"&&!raw.includes("?")&&/^(?:this (?:copy|game) is |this is |edition )?(?:the |a )?(?:budget (?:edition|release)|(?:reissue|re issue|re release|rerelease|greatest hits|essentials|white label) edition)$/.test(n)){
+   claims.push({value:"Budget / reissue",source});
+   return;
+  }
+  if(/\bbudget (?:edition|release)\b/.test(n))disputed=true;
   for(const [value,pattern] of editionPatterns){
    const hit=n.match(pattern);
    if(!hit)continue;

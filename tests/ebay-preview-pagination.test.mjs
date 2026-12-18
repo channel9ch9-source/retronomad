@@ -363,9 +363,15 @@ test("edition review narrows current results for free and clears after a fresh e
  const a={...row("v1|123456789001|0","Check me","NEEDS_REVIEW",5),editionOnlyReview:true};
  const b=row("v1|123456789002|0","Multiple issues","NEEDS_REVIEW",8);
  const c=row("v1|123456789003|0","Likely","LIKELY_MATCH",20);
+ a.itemPrice=8;b.itemPrice=5;c.itemPrice=20;
  const h=harness([{candidates:[a,b,c]},{candidate:{...a,tier:"EXCLUDED"}}],{owner:true});
  await h.api.init();await h.api.run(target,h.get("searchStatus"));
  const count=h.calls.length;
+ assert.deepEqual(h.titles(),["Likely","Check me","Multiple issues"]);
+ assert.ok(h.all(h.get("liveResults")).some(n=>n.textContent.includes("Check the cover and disc")));
+ h.get("sortResults").selectedIndex=1;h.get("sortResults").events.change();
+ assert.deepEqual(h.titles(),["Multiple issues","Check me","Likely"]);
+ h.get("sortResults").selectedIndex=0;h.get("sortResults").events.change();
  assert.ok(h.button("Needs review (2)"));assert.ok(h.button("Likely matches (1)"));
  await h.button("Check edition (1)").events.click();
  assert.deepEqual(h.titles(),["Check me"]);

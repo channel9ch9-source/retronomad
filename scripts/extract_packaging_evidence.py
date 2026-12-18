@@ -154,17 +154,9 @@ def contents_clues(tsv, title_line=None):
     }
 
 
-def extract(path, source, scope, *, rotate=0, spine=False, title_line=None):
-    if title_line is not None:
-        if scope != "contents" or not isinstance(title_line, str) or not 1 <= len(title_line) <= 120 or not title_line.strip():
-            raise ValueError("Expected a short title line for contents scope")
-        title_line = " ".join(title_line.split())
-    if spine and scope != "packaging":
-        raise ValueError("Spine layout requires packaging scope")
-    if rotate not in (0, 90, 180, 270):
-        raise ValueError("Expected clockwise quarter turns")
-    if source not in SOURCES or scope not in SCOPES:
-        raise ValueError("Explicit permission and photo scope required")
+def permitted_image(path, source):
+    if source not in SOURCES:
+        raise ValueError("Explicit permission required")
     if not isinstance(path, Path) or path.is_symlink() or not path.is_file():
         raise ValueError("Expected one local photo")
     if not 0 < path.stat().st_size <= MAX_BYTES:
@@ -177,6 +169,22 @@ def extract(path, source, scope, *, rotate=0, spine=False, title_line=None):
     # Send only pixel data to local Tesseract. Never pass an input filename
     # to OCR (Tesseract also accepts files containing lists of paths).
     image.thumbnail((3200, 3200))
+    image.info.clear()
+    return image
+
+
+def extract(path, source, scope, *, rotate=0, spine=False, title_line=None):
+    if title_line is not None:
+        if scope != "contents" or not isinstance(title_line, str) or not 1 <= len(title_line) <= 120 or not title_line.strip():
+            raise ValueError("Expected a short title line for contents scope")
+        title_line = " ".join(title_line.split())
+    if spine and scope != "packaging":
+        raise ValueError("Spine layout requires packaging scope")
+    if rotate not in (0, 90, 180, 270):
+        raise ValueError("Expected clockwise quarter turns")
+    if source not in SOURCES or scope not in SCOPES:
+        raise ValueError("Explicit permission and photo scope required")
+    image = permitted_image(path, source)
     if rotate:
         image = image.rotate(-rotate, expand=True)
     image.info.clear()
