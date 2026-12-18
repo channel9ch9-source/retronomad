@@ -365,8 +365,9 @@
   const view=views.some(([key])=>key===active.view)?active.view:"all";
   active.view=view;
   const visible=candidates.filter(views.find(([key])=>key===view)[2]);
+  const priority=r=>r.tier==="LIKELY_MATCH"?0:editionReview(r)?1:2;
   if($("sortResults").selectedIndex===1)visible.sort((a,b)=>(a.itemPrice??Infinity)-(b.itemPrice??Infinity));
-  else visible.sort((a,b)=>(a.tier==="LIKELY_MATCH"?0:1)-(b.tier==="LIKELY_MATCH"?0:1)||(b.rank||0)-(a.rank||0));
+  else visible.sort((a,b)=>priority(a)-priority(b)||(b.rank||0)-(a.rank||0));
   const output=$("liveResults");output.replaceChildren();hideExamples();
   $("resultsHeading").textContent=(view==="all"?visible.length:visible.length+" of "+candidates.length)+" "+(fixture()?"simulated":"eBay UK")+" candidates for “"+target.game+"”";
   const summary=append(output,"div","gr-ebay-summary");
@@ -435,7 +436,8 @@
    append(chips,"span",row.tier==="LIKELY_MATCH"?"v2-chip gr-ebay-likely":"v2-chip review",row.tier==="LIKELY_MATCH"?"Likely match — seller evidence":editionReview(row)?"Needs review — check edition":"Needs review");
    append(body,"h3","v2-title",row.title||"Untitled candidate");
    append(body,"p","v2-meta-line",[editionLabel(row),contentsLabels[row.completeness]||row.completeness,marketLabels[row.market]||row.market,row.condition].filter(Boolean).join(" · "));
-   if(row.tier==="NEEDS_REVIEW"&&Array.isArray(row.cautions)){
+   if(editionReview(row))append(body,"p","v2-meta-line","Seller claims a complete PAL copy. Check the cover and disc for the release edition.");
+   else if(row.tier==="NEEDS_REVIEW"&&Array.isArray(row.cautions)){
     const check=row.cautions.find(note=>note&&!["Physical copy and seller claims are not independently verified.","Delivered price is unconfirmed.","Catalogue title recognized; detailed physical-release reference coverage is limited."].includes(note));
     if(check)append(body,"p","v2-meta-line","Why review? "+check);
    }

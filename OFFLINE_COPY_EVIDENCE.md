@@ -91,3 +91,16 @@ The reader checks for isolated English manual headings, numbered Disc labels (1â
 Five permitted photos of one PS2 copy yielded one subtitle hit on the booklet and no manual heading, numbered disc or isolated bonus DVD label. The title line was supplied in advance. The manual and completeness remained unconfirmed. A useful next test would compare a booklet in the clips, the same case without it, and a promotional insert, using owned photos and human judgements. This tests whether visual evidence beyond text can distinguish the objects.
 
 The [eBay API License Agreement](https://developer.ebay.com/develop/api-license-agreement) section 9 item 10 restricts using eBay content to train algorithms or conduct machine learning. No permission for marketplace analysis is assumed. Seek written clarification for transient OCR, object recognition, derived observations and permitted display before any such integration. Do not supply eBay images to this tool.
+
+## Comparing artwork without reading text
+
+For two different permitted local photos only, use a tightly framed booklet reference and a separate open-case view. Both must qualify under the same declaration. Use the existing Linux x86-64 Python 3.12 environment.
+
+```sh
+/tmp/grailraven-photo/bin/pip install --no-deps --only-binary=:all: --require-hashes -r scripts/requirements-artwork.txt
+/tmp/grailraven-photo/bin/python -B scripts/compare_booklet_artwork.py --source own-photo-rights-confirmed /path/to/reference.jpg /path/to/open-case.jpg
+```
+
+The optional tool checks whether distinctive points on the printed artwork appear in a consistent arrangement across both photos. It uses ORB descriptors, mutual nearest-neighbour filtering and a geometric consistency check. It discards features after the comparison. No network, catalogue writes or integration with search. The thresholds are experimental. Artwork can be repeated on the sleeve, an advert or a reproduction. A negative result could reflect glare, angle or occlusion. Neither result determines manual presence.
+
+The original geometric fixture retained overlap after rotation, resizing and translation. Blank, unrelated and small shared-patch fixtures did not. The permitted booklet photo compared against four other views of the same PS2 copy produced no overlap flags. There is no independent second photograph of the booklet yet. These are checks of behaviour, with no estimate of real-world detection accuracy.

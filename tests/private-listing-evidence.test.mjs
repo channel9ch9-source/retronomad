@@ -324,3 +324,18 @@ test("edition alone can be singled out for review without upgrading or hiding ot
   assert.ok(!row.presentation.editionOnlyReview);
  }
 });
+
+test("explicit seller reissue labels resolve broad hunts while components and disputes stay out",async()=>{
+ const title="Shenmue Dreamcast UK PAL CIB";
+ const field=value=>({title,itemSpecifics:{edition:[value]}});
+ const detail=sellerDescriptionEvidence=>({title,sellerDescriptionEvidence});
+ const clear=[field("Budget Edition"),field("Re-release Edition"),detail("This copy is the reissue edition.")];
+ const rows=await evaluate(4,clear);
+ expectTier(rows,"LIKELY_MATCH");
+ assert.deepEqual(rows.map(r=>r.copyEvidence.editionSource),["ITEM_SPECIFIC","ITEM_SPECIFIC","DETAIL"]);
+ expectTier(await evaluate(4,clear,{editionPreference:"original"}),"EXCLUDED");
+ const uncertain=[field("Standard Edition"),{...field("Budget Edition"),sellerDescriptionEvidence:"Not the budget edition."},field("Budget Edition?"),detail("Budget edition manual."),
+  detail("Not a reissue edition."),detail("The budget edition is also available."),
+  {...field("Reissue Edition"),title:title+" Original release"}, {...field("Budget Edition"),title:"Shenmue Dreamcast UK PAL"}];
+ for(const r of await evaluate(4,uncertain))assert.notEqual(r.presentation.tier,"LIKELY_MATCH");
+});

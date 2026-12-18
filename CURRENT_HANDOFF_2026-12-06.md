@@ -1,8 +1,16 @@
 # GrailRaven — current handoff, 6 December 2026
 
-> **Latest update, 15 December 2026.** Start with the [Shenmue sample](#shenmue-owner-sample) and [current deployment](#owner-comparison-controls-through-100). Earlier records include the [stopped comparison](#15-december-2026--owner-manual-comparison-stopped-on-96), [owner release record](#15-december-2026--approved-owner-deployment-through-96) and [single-search audit proposal](PSXPAL_PRIVATE_PILOT_QA.md#15-december-reassessment-and-proposed-single-search-audit). The deployment record below supersedes older snapshots.
+> **Latest update, 15 December 2026.** Start with [current development](#after-the-shenmue-sample), the [Shenmue sample](#shenmue-owner-sample) and [current deployment](#owner-comparison-controls-through-100). Earlier records include the [stopped comparison](#15-december-2026--owner-manual-comparison-stopped-on-96), [owner release record](#15-december-2026--approved-owner-deployment-through-96) and [single-search audit proposal](PSXPAL_PRIVATE_PILOT_QA.md#15-december-reassessment-and-proposed-single-search-audit). The deployment record below supersedes older snapshots.
 
 **Read this before the historical sections of NEXT_CHAT_HANDOFF.md, PROJECT_STATE.md and ROADMAP.md.** This snapshot records the 28 November–6 December independent-catalogue/eBay work and the current chat's search/artwork/monitoring progress. Older statements saying eBay access was rejected, only 100 titles are public, or IGDB execution is merely awaited are superseded by the status below. The repository is authoritative, but distinguish validated development code from deployed features.
+
+## After the Shenmue sample
+
+Private development only. Best match now orders likely copies, edition-only reviews, then other reviews. Price sorting remains available. The private evidence parser accepts additional explicit seller labels such as Re-release Edition and Budget Edition. Unspecified and standard editions still need evidence. No change to monitor or alert eligibility. This cannot retrospectively reclassify the owner sample.
+
+[Offline artwork comparison](OFFLINE_COPY_EVIDENCE.md#comparing-artwork-without-reading-text) checks shared print. Real positive detection remains unmeasured. Owner requested that the [eBay licensing enquiry](EBAY_IMAGE_PERMISSION_REQUEST.md) remain an unsent draft. No automatic eBay image analysis, new live search or production deployment.
+
+Commercial test before public launch or added catalogue spend: compare time to a defensible shortlist, eligible copies found and false recommendations against collectors’ usual saved searches on the same hunts. Track repeat use after the first purchase and willingness to pay at the existing £3.99 hypothesis. Branding and redesign still precede public testing.
 
 ## Offline contents photo check
 
