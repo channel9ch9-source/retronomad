@@ -1,0 +1,20 @@
+name: Benchmark Wikidata catalogue coverage
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - scripts/benchmark-wikidata-coverage.mjs
+      - .github/workflows/benchmark-wikidata.yml
+permissions:
+  contents: read
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Query public Wikidata metadata counts
+        run: node scripts/benchmark-wikidata-coverage.mjs
