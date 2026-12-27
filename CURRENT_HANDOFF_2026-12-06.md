@@ -1,8 +1,14 @@
 # GrailRaven — current handoff, 6 December 2026
 
-> **Latest update, 15 December 2026.** Start with [current development](#after-the-shenmue-sample), the [Shenmue sample](#shenmue-owner-sample) and [current deployment](#owner-comparison-controls-through-100). Earlier records include the [stopped comparison](#15-december-2026--owner-manual-comparison-stopped-on-96), [owner release record](#15-december-2026--approved-owner-deployment-through-96) and [single-search audit proposal](PSXPAL_PRIVATE_PILOT_QA.md#15-december-reassessment-and-proposed-single-search-audit). The deployment record below supersedes older snapshots.
+> **Latest update, 27 December 2026.** Start with [the owned photo follow-up](#owned-photo-follow-up), [current development](#after-the-shenmue-sample), the [Shenmue sample](#shenmue-owner-sample) and [current deployment](#owner-comparison-controls-through-100). Earlier records include the [stopped comparison](#15-december-2026--owner-manual-comparison-stopped-on-96), [owner release record](#15-december-2026--approved-owner-deployment-through-96) and [single-search audit proposal](PSXPAL_PRIVATE_PILOT_QA.md#15-december-reassessment-and-proposed-single-search-audit). The deployment record below supersedes older snapshots.
 
 **Read this before the historical sections of NEXT_CHAT_HANDOFF.md, PROJECT_STATE.md and ROADMAP.md.** This snapshot records the 28 November–6 December independent-catalogue/eBay work and the current chat's search/artwork/monitoring progress. Older statements saying eBay access was rejected, only 100 titles are public, or IGDB execution is merely awaited are superseded by the status below. The repository is authoritative, but distinguish validated development code from deployed features.
+
+## Owned photo follow-up
+
+[Seven new views](OFFLINE_COPY_EVIDENCE.md#seven-additional-owned-photos-of-the-same-ps2-copy) supersede the earlier lack of positive comparisons. SIFT flagged booklet artwork in 4/4 visible scenes using the new standalone reference, with 0/2 flags where absent. A separate disc check missed both loose views. No general manual detector or completeness decision. No eBay images, live requests, deployment or external messages. The eBay enquiry remains a draft.
+
+Do not make a forum response a dependency for usability testing. Rehearse Search → Filter → Compare → Alert with fictional inventory and simulated alerts in the local preview, without accounts or outbound delivery. Check comprehension of uncertainty, time to shortlist and wrong-copy choices. Keep public access and automatic processing of eBay images disabled. Real inventory coverage and willingness to pay need separate validation. Respect the owner's rebrand and redesign requirement before public testing.
 
 ## After the Shenmue sample
 

@@ -101,6 +101,18 @@ For two different permitted local photos only, use a tightly framed booklet refe
 /tmp/grailraven-photo/bin/python -B scripts/compare_booklet_artwork.py --source own-photo-rights-confirmed /path/to/reference.jpg /path/to/open-case.jpg
 ```
 
-The optional tool checks whether distinctive points on the printed artwork appear in a consistent arrangement across both photos. It uses ORB descriptors, mutual nearest-neighbour filtering and a geometric consistency check. It discards features after the comparison. No network, catalogue writes or integration with search. The thresholds are experimental. Artwork can be repeated on the sleeve, an advert or a reproduction. A negative result could reflect glare, angle or occlusion. Neither result determines manual presence.
+The optional tool checks whether distinctive points on the printed artwork appear in a consistent arrangement across both photos. It uses SIFT descriptors, mutual nearest-neighbour filtering and a geometric consistency check. It discards features after the comparison. No network, catalogue writes or integration with search. The thresholds are experimental. Artwork can be repeated on the sleeve, an advert or a reproduction. A negative result could reflect glare, angle or occlusion. Neither result determines manual presence.
 
-The original geometric fixture retained overlap after rotation, resizing and translation. Blank, unrelated and small shared-patch fixtures did not. The permitted booklet photo compared against four other views of the same PS2 copy produced no overlap flags. There is no independent second photograph of the booklet yet. These are checks of behaviour, with no estimate of real-world detection accuracy.
+The original geometric fixture retained overlap after rotation, resizing and translation. Blank, unrelated and small shared-patch fixtures did not. The permitted booklet photo compared against four other views of the same PS2 copy produced no overlap flags. This first check preceded the follow-up below. These are checks of behaviour, with no estimate of real-world detection accuracy.
+
+### Seven additional owned photos of the same PS2 copy
+
+We inspected the photos visually before comparison. The scenes included two near-duplicate views with the components beside the case. Each row counts images, excluding a reference when it comes from this batch. No seller photos were used.
+
+| Reference | Visible | ORB hits | SIFT hits | Absent from view | SIFT flags when absent |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| New standalone booklet | 4 | 1 | 4 | 2 | 0 |
+| Earlier booklet | 5 | 2 | 5 | 2 | 0 |
+| Earlier disc label (exploratory) | 4 | 0 | 2 | 3 | 0 |
+
+The new 1600 px bound and SIFT descriptors with Euclidean distance replaced the 1400 px ORB/Hamming pass together. The mutual match, geometry and area thresholds stayed unchanged. These results are development checks on one game, with overlapping views and no independent validation set. Reference availability and processing cost remain open issues. The disc label matched in the two case views and was missed in both loose views. The tool has no way to establish whether a component comes with a sale. Keep all observations review-only.
