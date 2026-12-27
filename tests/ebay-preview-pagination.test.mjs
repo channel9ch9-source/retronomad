@@ -551,3 +551,42 @@ test("instant edition comparison is reversible and preserves conflicting photo e
  h.advance(300001);
  assert.equal(h.api.switchRelease("any"),false);
 });
+
+test("owner photos resolve only scoped gaps with same-frame print and visual support",async()=>{
+ const identity=["Requested title print","Requested platform print"];
+ const cover=[...identity,"AI: possible front cover","PAL print"];
+ const manual=[...identity,"Manual heading","AI: possible booklet"];
+ const art=["Booklet artwork","AI: possible booklet"];
+ const cases=[
+  ["manual",art],["pal",cover],["manual",manual],["platinum",[...cover,"PLATINUM print"]],
+  ["manual",["Booklet artwork"]],["manual",art],["pal",cover.slice(1)],["manual",manual.slice(0,-1)],["platinum",cover],
+  ["manual",[...manual,"AI: possible multi-game group"]],["pal",[...cover,"NTSC print"]],
+  [undefined,cover],["manual",manual.slice(0,2),manual.slice(2)],["pal",cover,["NTSC-J print"]]
+ ];
+ for(const [i,[photoGap,...frames]] of cases.entries()){
+  class Worker{
+   postMessage({game,platform}){
+    assert.equal(game,target.game);assert.equal(platform,target.platform);
+    this.onmessage({data:{checks:["vision","print","barcode",...(i===5?[]:["artwork"])],clues:frames.shift()}});
+   }
+   terminate(){}
+  }
+  const candidate={...row("x","Test","NEEDS_REVIEW",5),photoGap,unresolved:1,cautions:["Missing fact","Keep caution"],
+   photoGrants:frames.map(()=>({})),anyEdition:{tier:"NEEDS_REVIEW",rank:5,evidence:[],cautions:["Other issue"]}};
+  const h=harness([{candidates:[candidate]},...frames.map(()=>new Response("img"))],{owner:true,Worker});
+  h.get("ownerPhotoCheck").checked=true;
+  await h.api.init();
+  await h.api.run({...target,editionPreference:"budget-ok"},h.get("searchStatus"));
+  await new Promise(resolve=>setImmediate(resolve));
+  const count=i<4?1:0;
+  assert.ok(h.button("Likely matches ("+count+")"),"case "+i);
+  const texts=h.all(h.get("liveResults")).map(n=>n.textContent);
+  assert.equal(texts.includes("Likely match — seller + photo"),!!count);
+  assert.ok(texts.includes("Keep caution"));
+  assert.equal(texts.includes("Missing fact"),!count);
+  assert.equal(h.api.switchRelease("any"),true);
+  assert.ok(h.button("Likely matches (0)"));
+  assert.equal(h.api.switchRelease("budget-ok"),true);
+  assert.ok(h.button("Likely matches ("+count+")"));
+ }
+});

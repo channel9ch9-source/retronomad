@@ -20,7 +20,10 @@ async function canvas(blob){
   return c;
  }finally{bmp.close();}
 }
-function inspectText(tsv){
+function inspectText(tsv,game,platform){
+ const normalize=s=>String(s||"").toUpperCase().replace(/[^A-Z0-9]+/g," ").trim();
+ const title=normalize(game);
+ const consoleMark={PS1:"PLAYSTATION",PS2:"PLAYSTATION 2",Dreamcast:"DREAMCAST"}[platform];
  const lines=new Map(),clues=new Set();
  for(const row of tsv.split("\n")){
   const v=row.split("\t");
@@ -35,6 +38,8 @@ function inspectText(tsv){
  const words=new Set();
  for(const parts of lines.values()){
   const line=parts.join(" ");
+  if(title.length>=5&&!line.includes("?")&&normalize(line)===title)clues.add("Requested title print");
+  if(consoleMark&&line===consoleMark)clues.add("Requested platform print");
   if(/^(?:PAL|NTSC(?:-J|-U)?|PLATINUM|GREATEST HITS|ESSENTIALS)$/.test(line))clues.add(line+" print");
   if(/^(?:INSTRUCTION (?:MANUAL|BOOKLET)|GAME MANUAL|USER MANUAL)$/.test(line))clues.add("Manual heading");
   if(/^(?:DISC [1-9](?: OF [1-9])?|BONUS DVD)$/.test(line))clues.add(line+" wording");
@@ -125,7 +130,7 @@ function loadOpenCV(){
  });
 }
 const refs={};
-async function analyse(blob,fast){
+async function analyse(blob,fast,game,platform){
  const c=await canvas(blob),data=c.getContext("2d").getImageData(0,0,c.width,c.height);
  const clues=[],checks=[];
  try{
@@ -142,7 +147,7 @@ async function analyse(blob,fast){
  try{
   const engine=await reader;
   const out=await engine.recognize(await c.convertToBlob(),{},{tsv:true,text:false});
-  clues.push(...inspectText(out.data.tsv));checks.push("print");
+  clues.push(...inspectText(out.data.tsv,game,platform));checks.push("print");
  }catch{}
  if(Object.keys(refs).length)try{
   const f=features(data);
@@ -162,6 +167,6 @@ self.onmessage=async({data})=>{
     refs[kind]=features(c.getContext("2d").getImageData(0,0,c.width,c.height));
    }catch{}
   }catch{}
-  self.postMessage(await analyse(data.blob,data.fast));
+  self.postMessage(await analyse(data.blob,data.fast,data.game,data.platform));
  }catch{self.postMessage(null);}
 };

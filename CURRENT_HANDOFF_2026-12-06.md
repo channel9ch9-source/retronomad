@@ -4,13 +4,19 @@
 
 **Read this before the historical sections of NEXT_CHAT_HANDOFF.md, PROJECT_STATE.md and ROADMAP.md.** This snapshot records the 28 November–6 December independent-catalogue/eBay work and the current chat's search/artwork/monitoring progress. Older statements saying eBay access was rejected, only 100 titles are public, or IGDB execution is merely awaited are superseded by the status below. The repository is authoritative, but distinguish validated development code from deployed features.
 
+## Photo-assisted likely matches in development
+
+Production remains #109. Owner search can now resolve one outstanding question for CIB searches with broad PAL preferences and English-only off. The server identifies a single gap. The browser requires matching title and platform print plus a cover and PAL mark for region, also Platinum print for a PS1/PS2 budget edition. A manual requires an explicit seller claim of all discs and case, a booklet prediction and either matching owner booklet artwork or the title, console and manual heading together. Checks stay within one frame. These are unverified suggestions. No inference of original edition from absent markings, monitoring changes or extra Browse calls. Six full print checks on large batches prioritise resolvable rows.
+
+Offline Chromium, 27 December. A generated clear manual page passed the no-reference test at mobile and desktop widths. None of 12 real owner PS2 photos supplied sufficient print for this automatic route. In a separate test the real evaluator produced three fictional MGS2 all-discs-and-case reviews. With an independent owner booklet reference, the browser moved the standalone booklet view to likely. Disc-only and empty-case controls stayed in review. This does not establish live uplift. In particular, these rules cannot solve the eight Dreamcast edition-only reviews on #109. Next measure the incremental effect of photos separately from Any edition on the same candidates. No deployment or further live searches authorised.
+
 ## Explicit release requirement in owner search
 
 Development only. Production remains #109. The former visible controls mapped all three releases checked to budget-ok. The matcher correctly requires positive release evidence for that target. Any edition was reachable by clearing the release boxes. The owner selector now names both options and Original only. Previous defaults and comparison preset remain strict. On a standard initial owner page with unique identifiers, the server also evaluates the exact same inputs under Any edition. Try Any edition switches to that result and can be reversed before changing pages, expanding or inspecting details. Other choices require a fresh search. No automatic save or notification. Photo conflicts are reapplied. A previously excluded row may have no photo check.
 
 Controlled test only. Twelve fictional Shenmue rows produced one likely under Original or reissue and four under Any edition. Same classifications as a separate full evaluation, including disputed claims and exclusions. No live evidence of improved recall, no retrospective relabelling of the eight Check edition reviews. The next useful check is whether the broader option surfaces eligible and ineligible copies on the same manual sample. Never call broader preferences an improvement to exact-edition accuracy.
 
-The live model supplies tentative hints, ordering and conflict flags. It has no positive photo-to-likely path. Treat automated contents verification and photo-driven eligibility as unfinished. No further deployment or operator search authorised.
+The #109 live model supplies tentative hints, ordering and conflict flags. It has no positive photo-to-likely path. Treat automated contents verification and photo-driven eligibility as unfinished. No further deployment or operator search authorised.
 
 ## Automatic visual analysis on live owner searches
 

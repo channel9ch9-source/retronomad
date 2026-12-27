@@ -36,3 +36,9 @@ test("invalid, foreign and expired grants cannot fetch and valid images cannot r
  assert.equal((await readPhoto(grant,session,load)).status,404);
  assert.equal(calls,1);
 });
+
+test("one cover for release marks or one alternate view for booklet checks",async()=>{
+ const candidates=[{...row(1),photoGap:"platinum"},{...row(2),anyEdition:{photoGap:"pal"}},{...row(3),photoGap:"manual"}];
+ await grantPhotos({candidates},session);
+ assert.deepEqual(candidates.flatMap(r=>r.photoGrants.map(g=>g.url)),[url(1),url(2),url(13)]);
+});
