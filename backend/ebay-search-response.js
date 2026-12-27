@@ -30,6 +30,7 @@ function publicCandidate(row,{detail=false}={}){
   fetchedAt:new Date().toISOString(),itemId:row.externalId||null,title:row.title,url:row.canonicalUrl,imageUrl:row.imageUrl,itemPrice:row.itemPrice,postageEstimate:row.postageEstimate,
   rank:row.presentation.rank,currency:row.currency,condition:row.conditionText||"",tier:row.presentation.tier,evidence:row.presentation.evidence,cautions:row.presentation.cautions,
   edition:row.classification?.edition||"",completeness:row.classification?.completeness||"",market:row.classification?.marketBucket||"",
+  ...(row.presentation.photoGap?{photoGap:row.presentation.photoGap,unresolved:row.presentation.unresolved}:{}),
   ...(row.presentation.editionOnlyReview===true?{editionOnlyReview:true}:{}),
   ...(row.copyEvidence?{copyEvidence:row.copyEvidence}:{}),
   ...(row.regionEvidence?{regionEvidence:row.regionEvidence}:{}),
@@ -96,7 +97,7 @@ export async function handleEbaySearch(request,{enabled=false,identityResolver,c
    for(const c of candidates){
     const [alt]=any.rank([any.evaluate(byId.get(c.itemId))]);
     const {tier,rank,evidence,cautions}=alt.presentation;
-    c.anyEdition={tier,rank,evidence,cautions};
+    c.anyEdition={tier,rank,evidence,cautions,...(alt.presentation.photoGap?{photoGap:alt.presentation.photoGap,unresolved:alt.presentation.unresolved}:{})};
    }
   }
   return json({provider:"eBay",marketplace:"EBAY_GB",fetchedAt:new Date().toISOString(),nextOffset:result.hasMore&&offset+limit<5*limit?offset+limit:null,candidates});

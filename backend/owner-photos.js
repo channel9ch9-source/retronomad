@@ -19,7 +19,9 @@ export async function grantPhotos(data,session,summaries=new Map()){
  const queue=rows.map(row=>{
   const gallery=row.gallery||summaries.get(row.itemId)||[];
   const urls=[...new Set([row.imageUrl,...gallery].filter(allowed))];
-  if(!data.candidate&&urls.length>1)urls.push(urls.shift());
+  // Prefer a cover for print marks and an alternate view for contents.
+  const gap=row.photoGap||row.anyEdition?.photoGap;
+  if(!data.candidate&&urls.length>1&&gap!=="platinum"&&gap!=="pal")urls.push(urls.shift());
   return {row,urls};
  }).sort((a,b)=>Number(a.row.tier==="LIKELY_MATCH")-Number(b.row.tier==="LIKELY_MATCH")||
    Number(b.urls.length>1)-Number(a.urls.length>1)||order(a.row)-order(b.row));

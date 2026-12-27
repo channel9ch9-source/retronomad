@@ -116,6 +116,9 @@
   if(!photosEnabled()||!active)return;
   const snapshot=active;
   const jobs=rows.flatMap(row=>(row.photoGrants||[]).map(grant=>({row,grant})));
+  // Spend the existing print budget first on potentially decisive views.
+  const eligible=job=>Number(!!(job.row.photoGap||job.row.anyEdition?.photoGap));
+  jobs.sort((a,b)=>eligible(b)-eligible(a));
   if(!jobs.length){
    if(!batch)$("ownerPhotoProgress").textContent="No eligible photos in this response.";
    return;
@@ -130,7 +133,7 @@
   abort.done=(async()=>{
    if(previous)await previous.done;
    if(!valid())return;
-   const worker=new Worker("/owner-photo-worker.js?v=2");
+   const worker=new Worker("/owner-photo-worker.js?v=3");
    abort.signal.addEventListener("abort",()=>worker.terminate(),{once:true});
    const results=new Map();
    let vision=0,alternates=0,inspected=0,clues=0,finished=0,partial=false;
@@ -157,7 +160,7 @@
       worker.onmessage=e=>done(e.data);
       worker.onerror=()=>{clearTimeout(timer);reject(Error("Reader unavailable"));};
       abort.signal.addEventListener("abort",()=>done(null),{once:true});
-      worker.postMessage({blob,refs,fast});
+      worker.postMessage({blob,refs,fast,game:snapshot.target.game,platform:snapshot.target.platform});
       refs=null;
      });
      if(!observation?.checks?.length)continue;
@@ -197,7 +200,7 @@
   active.view="all";
   for(const row of active.data.candidates){
    const state=value==="any"?row.anyEdition:row.strictEdition;
-   Object.assign(row,{editionOnlyReview:false},state);
+   Object.assign(row,{editionOnlyReview:false,photoGap:null,unresolved:0},state);
    const frames=observations.get(row);
    if(frames)applyPhotoEvidence(row,frames,active.target);
   }
@@ -221,6 +224,27 @@
   });
   append(line,"span","",broad?" Any edition includes unstated releases. Other filters still apply.":" Accept unstated and other editions on these listings. No extra request.");
  }
+ function resolvePhotoGap(row,frames,found){
+  if(row.tier!=="NEEDS_REVIEW"||!row.photoGap||!row.unresolved||
+    frames.some(f=>!f?.checks.includes("vision")||!f.checks.includes("print"))||
+    found.has("AI: possible multi-game group")||found.has("GREATEST HITS print")||
+    found.has("ESSENTIALS print")||found.has("BONUS DVD wording"))return;
+  // Never assemble a title, platform and mark from unrelated frames.
+  for(const {clues,checks} of frames){
+   const has=c=>clues.includes(c);
+   if(row.photoGap==="manual"&&checks.includes("artwork")&&has("Booklet artwork")&&
+      has("AI: possible booklet")&&!found.has("PLATINUM print"))
+    return "Seller lists all discs and case. A possible booklet matches your reference artwork. Confirm inclusion.";
+   if(!has("Requested title print")||!has("Requested platform print"))continue;
+   const cover=has("AI: possible front cover")||has("AI: possible back cover");
+   if(row.photoGap==="platinum"&&cover&&has("PLATINUM print")&&has("PAL print"))
+    return "PAL Platinum cover indicated by photo. Check the disc edition.";
+   if(row.photoGap==="pal"&&cover&&has("PAL print")&&!found.has("PLATINUM print"))
+    return "PAL cover indicated by photo. Country and disc compatibility unverified.";
+   if(row.photoGap==="manual"&&has("AI: possible booklet")&&has("Manual heading")&&!found.has("PLATINUM print"))
+    return "Seller lists all discs and case. Photo suggests a matching manual. Confirm inclusion.";
+  }
+ }
  function applyPhotoEvidence(row,frames,target){
   observations.set(row,frames);
   const notes=[],found=new Set();
@@ -238,6 +262,13 @@
    row.tier="NEEDS_REVIEW";delete row.editionOnlyReview;
    row.cautions=["Check a possible photo conflict with the release or contents.",...(row.cautions||[])];
   }
+  const assisted=!conflict&&resolvePhotoGap(row,frames,found);
+  if(assisted){
+   row.tier="LIKELY_MATCH";
+   delete row.editionOnlyReview;
+   row.cautions=row.cautions.slice(row.unresolved);
+   row.evidence=[...row.evidence,assisted];
+  }
   const contents=row.completeness==="unknown"?Number(manual&&target.completeness==="cib")+Number(disc):0;
   const release=[...found].some(c=>/^(Barcode |Possible serial |PLATINUM print|ESSENTIALS print)/.test(c));
   // Model-only cues order reviews but never override seller claims or verify a copy.
@@ -246,7 +277,7 @@
    found.has("AI: possible disc") ? 0.6 :found.has("AI: possible back cover") ? 0.25 : 0;
   const priority=!conflict&&row.tier==="NEEDS_REVIEW"&&!found.has("AI: possible multi-game group")?
    Math.max(contents,release ? 0.5 : 0,visual):0;
-  row.photoReview={read:frames.filter(Boolean).length,total:frames.length,notes,priority,conflict};
+  row.photoReview={read:frames.filter(Boolean).length,total:frames.length,notes,priority,conflict,assisted};
  }
 
  function stop(){cancelPhotos();controller?.abort();controller=null;detailController?.abort();detailController=null;clearTimeout(expiry);expiry=null;active=null;if(enabled())$("liveResults")?.replaceChildren();}
@@ -326,7 +357,9 @@
  }
  const marketLabels={UK_EXACT:"UK reference match",UK_SHARED_PAL:"Shared UK/PAL",UK_VISUAL_REQUIRED:"UK claimed; check packaging",PAL_EUROPE:"European PAL",PAL_SHARED:"Shared PAL",UK_COMPATIBLE_EU_ENGLISH:"European English release",NON_UK_EXACT:"Non-UK release"};
  const contentsLabels={complete:"Complete (claimed)",no_manual:"No manual",disc_only:"Disc only",incomplete:"Incomplete",unknown:"Contents unconfirmed"};
- const editionLabel=row=>["Original / not flagged","Unknown"].includes(row.edition)?"Edition unconfirmed":row.edition;
+ const contentsLabel=row=>row.photoReview?.assisted&&row.photoGap==="manual"?"All discs and case claimed · possible manual in photo":contentsLabels[row.completeness]||row.completeness;
+ const likelyLabel=row=>row.photoReview?.assisted?"Likely match — seller + photo":"Likely match — seller evidence";
+ const editionLabel=row=>row.photoReview?.assisted&&row.photoGap==="platinum"?"Platinum (photo)":["Original / not flagged","Unknown"].includes(row.edition)?"Edition unconfirmed":row.edition;
  function photoText(r){
   const info=r.photoReview;
   if(!info)return "No photo check";
@@ -360,7 +393,7 @@
    append(head,"strong","","Compare copies");
    const close=append(head,"button","gr-compare-button","Close");close.type="button";
    close.addEventListener("click",()=>dialog.close());
-   append(dialog,"p","",fixture()?"Synthetic examples":"eBay UK · Seller claims only. Delivery and physical copies are unverified.");
+   append(dialog,"p","",fixture()?"Synthetic examples":"eBay UK · Seller claims and any photo clues. Delivery and physical copies are unverified.");
    const grid=append(dialog,"div","gr-compare-grid");
    function field(label,read){
     append(grid,"strong","",label);
@@ -372,11 +405,11 @@
     const title=append(cell,href?"a":"b","",row.title||"Untitled candidate");
     if(href){title.href=href;title.target="_blank";title.rel="noopener noreferrer";}
    }
-   field("Match",r=>r.tier==="LIKELY_MATCH"?"Likely match":"Needs review");
+   field("Match",r=>r.tier==="LIKELY_MATCH"?(r.photoReview?.assisted?likelyLabel(r):"Likely match"):"Needs review");
    field("Item price",r=>money(r.itemPrice));
    field("Estimated postage",r=>money(r.postageEstimate));
    field("Edition",editionLabel);
-   field("Contents",r=>contentsLabels[r.completeness]);
+   field("Contents",contentsLabel);
    if(pair.some(r=>r.photoReview))field("Photo clues",photoText);
    field("Release market",r=>marketLabels[r.market]||({PAL_CLAIM:"PAL claimed",NTSC_CLAIM:"NTSC claimed",CONFLICTING:"Conflicting claims"})[r.regionEvidence?.hardwareFamily]);
    field("Condition",r=>r.condition);
@@ -558,8 +591,12 @@
    if(focusView&&view===key)button.focus?.({preventScroll:true});
   }
   releaseComparison(output);
+  if(rows.some(r=>r.photoReview)){
+   const added=rows.filter(r=>r.photoReview?.assisted).length;
+   append(summary,"span","",added+" additional likely "+(added===1?"match":"matches")+" from photos");
+  }
   append(summary,"span","",""+rows.filter(r=>r.tier==="EXCLUDED").length+" excluded");
-  $("resultNote").textContent=(fixture()?"PRIVATE FIXTURE PREVIEW — no live listings. ":"Private eBay UK preview. ")+rows.filter(r=>r.tier==="EXCLUDED").length+" excluded by your filters. Seller evidence only; photos are not independently verified. Item price is not a confirmed delivered total. Results expire after 5 minutes.";
+  $("resultNote").textContent=(fixture()?"PRIVATE FIXTURE PREVIEW — no live listings. ":"Private eBay UK preview. ")+rows.filter(r=>r.tier==="EXCLUDED").length+" excluded by your filters. Seller claims and photo clues are unverified. Item price is not a confirmed delivered total. Results expire after 5 minutes.";
   if(view==="edition")append(output,"p","v2-preview-note","Sellers describe these copies as complete. The only filter still flagged is edition. Check the cover and disc photos before buying.");
   if(ownerEnabled){
    const controls=append(output,"div","gr-ebay-controls");
@@ -605,9 +642,9 @@
    if(photo){const link=append(cover,"a");link.href=photo;link.target="_blank";link.rel="noopener noreferrer";const img=append(link,"img");img.src=photo;img.alt="Seller listing photograph — open full size";img.loading="lazy";img.referrerPolicy="no-referrer";}
    else append(cover,"div","v2-cover-main",target.game.slice(0,24));
    const body=append(card,"div","v2-cardbody"),chips=append(body,"div","v2-chips");
-   append(chips,"span",row.tier==="LIKELY_MATCH"?"v2-chip gr-ebay-likely":"v2-chip review",row.tier==="LIKELY_MATCH"?"Likely match — seller evidence":editionReview(row)?"Needs review — check edition":"Needs review");
+   append(chips,"span",row.tier==="LIKELY_MATCH"?"v2-chip gr-ebay-likely":"v2-chip review",row.tier==="LIKELY_MATCH"?likelyLabel(row):editionReview(row)?"Needs review — check edition":"Needs review");
    append(body,"h3","v2-title",row.title||"Untitled candidate");
-   append(body,"p","v2-meta-line",[editionLabel(row),contentsLabels[row.completeness]||row.completeness,marketLabels[row.market]||row.market,row.condition].filter(Boolean).join(" · "));
+   append(body,"p","v2-meta-line",[editionLabel(row),contentsLabel(row),marketLabels[row.market]||row.market,row.condition].filter(Boolean).join(" · "));
    if(target.editionPreference==="any"&&row.tier==="LIKELY_MATCH"&&editionLabel(row)==="Edition unconfirmed")
     append(body,"p","v2-meta-line","Matches your other filters. The seller has not established the edition.");
    if(editionReview(row))append(body,"p","v2-meta-line","Seller claims a complete PAL copy. Check the cover and disc for the release edition.");
@@ -616,6 +653,7 @@
     if(row.photoReview?.priority===2)append(body,"p","v2-meta-line","Check that the seller includes the pictured items and all required discs.");
     else if(check)append(body,"p","v2-meta-line","Why review? "+check);
    }
+   if(row.photoReview?.assisted)append(body,"p","v2-meta-line",row.photoReview.assisted);
    if(row.photoReview){
     const info=row.photoReview;
     const ai=info.notes.flatMap(n=>n.split(" · ")).filter(n=>n.startsWith("AI: "));
@@ -775,8 +813,8 @@
    if(ownerEnabled&&!expanded&&["original","budget-ok"].includes(target.editionPreference)&&data.candidates.every(r=>r.anyEdition)){
     active.strictScope=target.editionPreference;
     for(const row of data.candidates){
-     const {tier,rank,evidence,cautions,editionOnlyReview}=row;
-     row.strictEdition={tier,rank,evidence,cautions,editionOnlyReview};
+     const {tier,rank,evidence,cautions,editionOnlyReview,photoGap,unresolved}=row;
+     row.strictEdition={tier,rank,evidence,cautions,editionOnlyReview,photoGap,unresolved};
     }
    }
    render();photoCheck(data.candidates);

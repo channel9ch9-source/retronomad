@@ -93,12 +93,30 @@ export function describeEbayCandidate(target,row){
   !row.releaseReference?.discrepancies?.length&&
   cautions.includes(missingEdition)&&cautions.includes(missingRelease)&&
   cautions.every(reason=>reason===missingEdition||reason===missingRelease);
+ // Offer a single conditional fact to the owner tab. All other checks must
+ // already pass. Unknown reasons fail closed, including new matcher rules.
+ let photoGap;
+ const seller=[row.title,row.description,row.sellerDescriptionEvidence,...Object.values(row.itemSpecifics||{}).flat()].join(" ");
+ if(row.copyEvidence&&identity?.status==="UNIQUE"&&m.state==="REVIEW"&&game&&platform&&!conflict&&
+    !row.releaseReference?.discrepancies?.length&&!target.englishRequired&&
+    ["uk-preferred","pal-compatible"].includes(pref)&&target.completeness==="cib"&&
+    !seller.includes("?")&&!/\b(?:stock|illustration|example|unsure|possibly|probably|maybe|might|may|could|if|unknown|unconfirmed|unverified|assume|believe|excluding|excluded|minus|except|replacement|repro\w*|replica|missing|without|only|no|not|incomplete|separately|damaged|import|ntsc|promo|demo|bundle|job lot)\b/i.test(seller)){
+  if(editionOnlyReview&&["PS1","PS2"].includes(target.platform))photoGap="platinum";
+  else if(c.completeness==="complete"&&!pal&&row.regionEvidence?.hardwareFamily==="UNKNOWN"&&
+    row.regionEvidence.claims.length===0&&cautions.includes("Required region or compatibility is not established.")&&
+    cautions.every(r=>PAL_REVIEW.has(r)||r==="Required region or compatibility is not established."))photoGap="pal";
+  else if(pal&&c.completeness==="unknown"&&/\ball (?:game )?discs (?:with|and|[+&]) (?:the )?(?:case|box)\b/i.test(row.title)&&
+    !/\b(?:manual|booklet|instructions|except|excludes?|minus|lost|lacks?)\b/i.test(seller)&&
+    cautions.includes("Contents are incomplete or unclear.")&&
+    cautions.every(r=>r==="Contents are incomplete or unclear."||r==="Completeness is not confirmed."))photoGap="manual";
+ }
+ const unresolved=photoGap?cautions.length:0;
  if(likely&&market==="UK_VISUAL_REQUIRED")cautions.push("Exact UK package still needs visual confirmation.");
  if(likely&&genericPal)cautions.push("Generic PAL wording is not independent proof of hardware compatibility.");
  if(limited&&row.copyEvidence)cautions.push("Catalogue title recognized; detailed physical-release reference coverage is limited.");
  cautions.push("Physical copy and seller claims are not independently verified.");
  if(row.deliveredGbp==null)cautions.push("Delivered price is unconfirmed.");
- return {...(editionOnlyReview?{editionOnlyReview:true}:{}),tier:likely?"LIKELY_MATCH":"NEEDS_REVIEW",label:likely?"Likely match — seller evidence":"Needs review",evidence,cautions:[...new Set(cautions)],rank};
+ return {...(photoGap?{photoGap,unresolved}:{}),...(editionOnlyReview?{editionOnlyReview:true}:{}),tier:likely?"LIKELY_MATCH":"NEEDS_REVIEW",label:likely?"Likely match — seller evidence":"Needs review",evidence,cautions:[...new Set(cautions)],rank};
 }
 export function rankEbayCandidates(target,rows){
  return rows.map(row=>({...row,presentation:describeEbayCandidate(target,row)})).sort((a,b)=>{

@@ -339,3 +339,12 @@ test("explicit seller reissue labels resolve broad hunts while components and di
   {...field("Reissue Edition"),title:title+" Original release"}, {...field("Budget Edition"),title:"Shenmue Dreamcast UK PAL"}];
  for(const r of await evaluate(4,uncertain))assert.notEqual(r.presentation.tier,"LIKELY_MATCH");
 });
+
+test("only a single unresolved private requirement can use corroborating photo evidence",async()=>{
+ const gaps=async(i,claims,options)=> (await evaluate(i,claims,options)).map(r=>r.presentation.photoGap||"-");
+ assert.deepEqual(await gaps(4,["original release complete","PAL original release all discs and case","PAL complete","PAL original release boxed","complete","PAL all discs and case"]),["pal","manual","-","-","-","-"]);
+ assert.deepEqual(await gaps(1,["PAL complete","PAL complete stock photo","PAL no manual","PAL complete replacement cover"]),["platinum","-","-","-"]);
+ assert.deepEqual(await gaps(4,["PAL all discs and case","PAL all discs and case except manual","PAL disc and case","complete","PAL maybe all discs and case","PAL all discs and case?"],{editionPreference:"any"}),["manual","-","-","pal","-","-"]);
+ for(const options of [{englishRequired:true},{releasePreference:"uk-only"},{maxDeliveredGbp:50}])
+  assert.deepEqual(await gaps(1,["PAL complete","original release complete"],options),["-","-"]);
+});
