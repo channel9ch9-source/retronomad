@@ -590,3 +590,20 @@ test("owner photos resolve only scoped gaps with same-frame print and visual sup
   assert.ok(h.button("Likely matches ("+count+")"));
  }
 });
+
+test("starting with any edition can require release evidence on the same page",async()=>{
+ const candidate={...row("a","Complete PAL","LIKELY_MATCH",50),
+  strictEdition:{tier:"NEEDS_REVIEW",rank:40,evidence:[],cautions:["Edition remains unclear."],editionOnlyReview:true}};
+ const h=harness([{candidates:[candidate],summaryCount:1}],{owner:true});
+ await h.api.init();
+ await h.api.run({...target,editionPreference:"any"},h.get("searchStatus"));
+ assert.ok(h.button("Likely matches (1)"));
+ assert.ok(h.button("Require original or reissue"));
+ assert.ok(h.all(h.get("liveResults")).some(n=>n.textContent.includes("0 likely with release evidence required")));
+ assert.equal(h.api.switchRelease("budget-ok"),true);
+ assert.ok(h.button("Likely matches (0)"));
+ assert.ok(h.button("Check edition (1)"));
+ assert.equal(h.api.switchRelease("any"),true);
+ assert.ok(h.button("Likely matches (1)"));
+ assert.equal(h.calls.length,2);
+});

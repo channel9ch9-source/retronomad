@@ -4,6 +4,14 @@
 
 **Read this before the historical sections of NEXT_CHAT_HANDOFF.md, PROJECT_STATE.md and ROADMAP.md.** This snapshot records the 28 November–6 December independent-catalogue/eBay work and the current chat's search/artwork/monitoring progress. Older statements saying eBay access was rejected, only 100 titles are public, or IGDB execution is merely awaited are superseded by the status below. The repository is authoritative, but distinguish validated development code from deployed features.
 
+## First-page listing discovery and edition comparison
+
+Owner-only development after #112. A fresh owner search starts at PAL compatible, Any edition, CIB, any packaging language, bundles and promos excluded. Saved hunts and user edits are preserved. Set comparison filters still selects Original or reissue. Both scopes are evaluated against the same standard first page. Selecting a different scope changes the question and must be reported separately from improvements under fixed filters. No automatic save or alert.
+
+The original query now requests 100 summaries and the optional EXTENDED fieldgroup. Alternative queries remain capped at 50 each. The standard search still reserves one Browse request and grants at most 50 photos. Expanded search remains limited to four queries and four details. Truncated extended text is withheld and flagged for review. Short summary text can supply seller evidence and contradictions. No raw summary text is added to the first-page response.
+
+Offline controls only. In the 12-row Shenmue fixture the two scopes produce four and one likely respectively. In a different 100-row regression with original or reissue required, summary text supplies the missing evidence on one row and another match occurs beyond the former first 50. No claim of live improvements from fixtures. Record the next owner test separately with aggregate counts, supplier summary availability, the two release scopes and the effect of photos.
+
 ## Photo-assisted likely matches in development
 
 Production remains #109. Owner search can now resolve one outstanding question for CIB searches with broad PAL preferences and English-only off. The server identifies a single gap. The browser requires matching title and platform print plus a cover and PAL mark for region, also Platinum print for a PS1/PS2 budget edition. A manual requires an explicit seller claim of all discs and case, a booklet prediction and either matching owner booklet artwork or the title, console and manual heading together. Checks stay within one frame. These are unverified suggestions. No inference of original edition from absent markings, monitoring changes or extra Browse calls. Six full print checks on large batches prioritise resolvable rows.

@@ -84,23 +84,26 @@ export async function handleEbaySearch(request,{enabled=false,identityResolver,c
   }
   // Standard owner searches can compare scopes on the same first page. Re-run
   // the real matcher on the normalized inputs without a second provider request.
-  const compare=allowExpanded&&offset===0&&target.editionPreference!=="any";
+  const compare=allowExpanded&&offset===0;
   let page;
   const source=compare?{search:async(...args)=>(page=await client.search(...args))}:client;
   const result=await searchEbayCandidates(target,{client:source,identityResolver,limit,offset,privateEvidence:allowExpanded,releaseReferenceIndex:privateIndex});
   const candidates=result.rows.map(row=>publicCandidate(row));
   if(compare&&page.rows.every(r=>r.externalId)&&new Set(page.rows.map(r=>r.externalId)).size===page.rows.length){
    const game=identityResolver.resolveTarget(target);
-   const any=createEbayRowEvaluator({...target,game:game.title,catalogueId:game.id,editionPreference:"any"},
+   const broad=target.editionPreference==="any";
+   const alternate=createEbayRowEvaluator({...target,game:game.title,catalogueId:game.id,editionPreference:broad?"budget-ok":"any"},
     {identityResolver,privateEvidence:true,releaseReferenceIndex:privateIndex});
    const byId=new Map(page.rows.map(row=>[row.externalId,row]));
    for(const c of candidates){
-    const [alt]=any.rank([any.evaluate(byId.get(c.itemId))]);
+    const [alt]=alternate.rank([alternate.evaluate(byId.get(c.itemId))]);
     const {tier,rank,evidence,cautions}=alt.presentation;
-    c.anyEdition={tier,rank,evidence,cautions,...(alt.presentation.photoGap?{photoGap:alt.presentation.photoGap,unresolved:alt.presentation.unresolved}:{})};
+    c[broad?"strictEdition":"anyEdition"]={tier,rank,evidence,cautions,
+     ...(alt.presentation.editionOnlyReview?{editionOnlyReview:true}:{}),
+     ...(alt.presentation.photoGap?{photoGap:alt.presentation.photoGap,unresolved:alt.presentation.unresolved}:{})};
    }
   }
-  return json({provider:"eBay",marketplace:"EBAY_GB",fetchedAt:new Date().toISOString(),nextOffset:result.hasMore&&offset+limit<5*limit?offset+limit:null,candidates});
+  return json({provider:"eBay",marketplace:"EBAY_GB",fetchedAt:new Date().toISOString(),...(compare?{summaryCount:page.rows.filter(r=>r.description).length}:{}),nextOffset:result.hasMore&&offset+limit<5*limit?offset+limit:null,candidates});
  }catch(error){
   if(detail&&[404,410].includes(error?.status))return json({error:"listing_unavailable"},404);
   return json({error:"marketplace_temporarily_unavailable"},503);

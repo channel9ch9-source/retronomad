@@ -113,6 +113,7 @@
         <div id="searchStatus" class="v2-inline-status" role="status" aria-live="polite"></div>
         <div id="privateSearchAccess" class="v2-inline-status" role="status" aria-live="polite" hidden></div>
         <div id="privateSampleSetup" style="grid-column:1/-1" hidden>
+          <p id="ownerScopeSummary" class="v2-preview-note"></p>
           <button type="button" id="applySampleFilters" class="gr-compare-button">Set comparison filters</button>
           <span class="v2-inline-status">Manual comparison available after search. Setting filters uses no requests.</span>
         </div>
@@ -307,7 +308,7 @@
 <script src="runtime-config.js"></script>
 <script src="listing-handoff.js"></script>
 <script src="marketplace-us-public.js"></script>
-<script src="marketplace-ebay-preview.js?v=photo-evidence-1"></script>
+<script src="marketplace-ebay-preview.js?v=discovery-1"></script>
 <script src="saved-hunts.js"></script>
 <script src="account-sync.js"></script>
 <script>
@@ -461,6 +462,13 @@ function syncLegacyFields(){
   const cib=document.querySelector("#completeCib").checked,boxDisc=document.querySelector("#completeBoxDisc").checked,disc=document.querySelector("#completeDisc").checked;
   document.querySelector("#complete").value=cib&&!boxDisc&&!disc?"cib":boxDisc&&!disc?"manual-optional":disc?"loose-ok":"any";
   document.querySelector("#excludePromo").checked=!document.querySelector("#editionPromo").checked;
+  const summary=document.querySelector("#ownerScopeSummary");
+  if(summary)summary.textContent=[
+   uk&&!eu?scope.selectedOptions[0].text:eu&&!uk?"Other Europe":"PAL compatible",
+   scopeField.selectedOptions[0].text,
+   {cib:"Complete in box","manual-optional":"Manual optional","loose-ok":"Loose disc or better",any:"Any contents"}[document.querySelector("#complete").value],
+   document.querySelector("#english").checked?"English packaging required":"Any packaging language"
+  ].join(" · ");
 }
 function applyTargetToVisibleFilters(t={}){
  const release=String(t.releasePreference||"pal-compatible");
@@ -799,6 +807,19 @@ function markResultsNeedRefresh(){
  window.currentTarget=null;
 }
 const filterIds=["ukScope","regionUk","regionUs","regionJp","regionEu","releaseOriginal","releaseBudget","releaseReissue","releaseLimited","editionStandard","editionCollector","editionPromo","completeCib","completeBoxDisc","completeDisc","excludeBundles","condition","maxPrice"];
+// Preserve saved hunts and changes made while authentication is in flight.
+let ownerSearchReady=false,filtersEdited=false;
+const filterPanel=document.querySelector("#searchFilters");
+for(const event of ["input","change","click"])filterPanel.addEventListener(event,e=>{
+ if(e.target.matches("input,select,button,button *"))filtersEdited=true;
+});
+function ownerDefaults(){
+ applyTargetToVisibleFilters({releasePreference:"pal-compatible",editionPreference:"any",completeness:"cib",englishRequired:false});
+}
+document.addEventListener("ownerSearchReady",()=>{
+ ownerSearchReady=true;
+ if(!filtersEdited&&!new URLSearchParams(location.search).get("hunt")&&!document.querySelector("#maxPrice").value)ownerDefaults();
+});
 function changeReleaseScope(value){
  const prior=document.querySelector("#edition").value;
  document.querySelector("#releaseOriginal").checked=value!=="any";
@@ -816,7 +837,7 @@ filterIds.forEach(id=>{const el=document.querySelector("#"+id);const changed=()=
 document.querySelector("#englishToggle").addEventListener("click",()=>{
  const input=document.querySelector("#english"),sw=document.querySelector("#englishSwitch");
  document.querySelector("#englishToggle").setAttribute("aria-pressed",String(!input.checked));
- input.checked=!input.checked;sw.classList.toggle("on",input.checked);resetSaveButtonLabel();markResultsNeedRefresh();
+ input.checked=!input.checked;sw.classList.toggle("on",input.checked);syncLegacyFields();resetSaveButtonLabel();markResultsNeedRefresh();
 });
 document.querySelector("#applySampleFilters").addEventListener("click",()=>{
  if(document.querySelector("#privateSampleSetup").hidden)return;
@@ -832,6 +853,7 @@ document.querySelector("#resetFilters").addEventListener("click",()=>{
  document.querySelector("#excludeBundles").checked=true;
  document.querySelector("#ukScope").value="uk-preferred";
  document.querySelector("#english").checked=true;document.querySelector("#englishSwitch").classList.add("on");
+ if(ownerSearchReady)ownerDefaults();
  syncLegacyFields();resetSaveButtonLabel();markResultsNeedRefresh();
 });
 document.querySelector("#mobileFilterButton").addEventListener("click",()=>{

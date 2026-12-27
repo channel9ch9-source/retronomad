@@ -71,7 +71,7 @@ function targetInput(target){
   if(!game||game.length>120||!Object.hasOwn(PLATFORM,platform))throw fail("invalid_target");
   return {game,platform};
 }
-export function createEbayBrowseClient({clientId,clientSecret,fetcher=fetch,now=Date.now}={}){
+export function createEbayBrowseClient({clientId,clientSecret,ownerSearch=false,fetcher=fetch,now=Date.now}={}){
   if(typeof clientId!=="string"||!clientId.trim()||typeof clientSecret!=="string"||!clientSecret.trim())throw fail("credentials_unavailable");
   let cached=null,inflight=null;
   async function json(url,init,stage){
@@ -100,12 +100,15 @@ export function createEbayBrowseClient({clientId,clientSecret,fetcher=fetch,now=
   return {
     async search(target,{limit=20,offset=0,newlyListed=false,queryVariant=null}={}){
       const {game,platform}=targetInput(target);
-      if(!Number.isInteger(limit)||limit<1||limit>50)throw fail("invalid_limit");
+      if(!Number.isInteger(limit)||limit<1||limit>(ownerSearch&&!newlyListed&&queryVariant===null?100:50))throw fail("invalid_limit");
       if(!Number.isInteger(offset)||offset<0||offset%limit!==0||offset+limit>10000)throw fail("invalid_offset");
       // Only server-generated plain-token queries may use the variant path.
       if(queryVariant!==null&&(typeof queryVariant!=="string"||[...queryVariant].length>100||!/^[\p{L}\p{N}]+(?: [\p{L}\p{N}]+)*$/u.test(queryVariant)||newlyListed||offset!==0))throw fail("invalid_query_variant");
       const params=new URLSearchParams({q:queryVariant??(game+" "+PLATFORM[platform]),category_ids:"139973",limit:String(limit)});
       if(typeof newlyListed!=="boolean")throw fail("invalid_sort");
+      // Browse omits shortDescription by default. EXTENDED supplies
+      // additional condition/aspect text where available on the same call.
+      if(ownerSearch&&!newlyListed)params.set("fieldgroups","EXTENDED");
       if(newlyListed)params.set("sort","newlyListed");
       if(offset)params.set("offset",String(offset));
       const data=await browse("item_summary/search?"+params);
@@ -113,6 +116,12 @@ export function createEbayBrowseClient({clientId,clientSecret,fetcher=fetch,now=
       const seen=new Set(),rows=[];
       for(const item of (data.itemSummaries||[]).slice(0,limit)){
         const row=normalizeEbayItem(item);
+        // Do not treat the first part of a clipped summary as a complete claim.
+        if(row&&ownerSearch&&typeof item.shortDescription==="string"&&
+          (item.shortDescription.length>500||/(?:…|\.\.\.)\s*$/.test(item.shortDescription))){
+          row.description="";
+          row.partialSummary=true;
+        }
         if(row&&!seen.has(row.externalId)){seen.add(row.externalId);rows.push(row);}
       }
       return {total:Number.isSafeInteger(data.total)&&data.total>=0?data.total:null,rows,hasMore:typeof data.next==="string"&&data.next.length>0&&offset+2*limit<=10000};
