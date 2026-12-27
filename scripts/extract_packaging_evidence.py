@@ -161,6 +161,10 @@ def permitted_image(path, source):
         raise ValueError("Expected one local photo")
     if not 0 < path.stat().st_size <= MAX_BYTES:
         raise ValueError("Photo exceeds limits")
+    return decode_pixels(path)
+
+
+def decode_pixels(path):
     with Image.open(path, formats=["JPEG", "PNG"]) as original:
         # Pillow may omit n_frames for single-frame JPEGs.
         if original.width * original.height > MAX_PIXELS or getattr(original, "n_frames", 1) != 1:
@@ -171,6 +175,16 @@ def permitted_image(path, source):
     image.thumbnail((3200, 3200))
     image.info.clear()
     return image
+
+
+def read_print(image):
+    pixels = io.BytesIO()
+    image.save(pixels, format="PNG")
+    return subprocess.run(
+        ["tesseract", "stdin", "stdout", "-l", "eng", "--psm", "11", "tsv"],
+        input=pixels.getvalue(), capture_output=True, check=True, timeout=25,
+        env={**os.environ, "OMP_THREAD_LIMIT": "1"}
+    ).stdout.decode("utf-8")
 
 
 def extract(path, source, scope, *, rotate=0, spine=False, title_line=None):
@@ -188,18 +202,12 @@ def extract(path, source, scope, *, rotate=0, spine=False, title_line=None):
     if rotate:
         image = image.rotate(-rotate, expand=True)
     image.info.clear()
-    pixels = io.BytesIO()
-    image.save(pixels, format="PNG")
     gtins = set()
     if scope == "packaging":
         for code in zxingcpp.read_barcodes(image, formats=zxingcpp.EAN13 | zxingcpp.UPCA | zxingcpp.EAN8):
             if code.valid and valid_gtin(code.text):
                 gtins.add(code.text)
-    tsv = subprocess.run(
-        ["tesseract", "stdin", "stdout", "-l", "eng", "--psm", "11", "tsv"],
-        input=pixels.getvalue(), capture_output=True, check=True, timeout=25,
-        env={**os.environ, "OMP_THREAD_LIMIT": "1"}
-    ).stdout.decode("utf-8")
+    tsv = read_print(image)
     # Mixed objects cannot safely supply scoped packaging or disc IDs.
     ids = [] if scope == "contents" else serials(tsv)
     return {

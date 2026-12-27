@@ -116,3 +116,46 @@ We inspected the photos visually before comparison. The scenes included two near
 | Earlier disc label (exploratory) | 4 | 0 | 2 | 3 | 0 |
 
 The new 1600 px bound and SIFT descriptors with Euclidean distance replaced the 1400 px ORB/Hamming pass together. The mutual match, geometry and area thresholds stayed unchanged. These results are development checks on one game, with overlapping views and no independent validation set. Reference availability and processing cost remain open issues. The disc label matched in the two case views and was missed in both loose views. The tool has no way to establish whether a component comes with a sale. Keep all observations review-only.
+
+## Photo evidence in the local search preview
+
+The private Node preview can run the photo reader before returning candidates to the existing search page. The hosted Worker has no Python runtime or photo processing binding. A deployment of the static page alone will not enable this feature. Keep photos and manifests outside the checkout and public assets.
+
+With the photo and artwork dependencies installed as above, put the virtual environment first on PATH. Create a local JSON file for permitted images. Use real local paths and the exact game and platform in the sample catalogue. The following listing is fictional.
+
+```json
+{
+  "source": "own-photo-rights-confirmed",
+  "game": "Metal Gear Solid 2: Sons of Liberty",
+  "platform": "PS2",
+  "references": {
+    "booklet": "/private/reference-booklet.jpg",
+    "disc": "/private/reference-disc.jpg"
+  },
+  "offers": [
+    {
+      "title": "Metal Gear Solid 2: Sons of Liberty PS2 UK PAL Original Release",
+      "itemPrice": 30,
+      "photos": ["/private/open-case.jpg"]
+    }
+  ]
+}
+```
+
+```sh
+PATH="/tmp/grailraven-photo/bin:$PATH" node scripts/preview-ebay-search.mjs --sample --photos /private/manifest.json
+```
+
+Open http://127.0.0.1:8790/search?game=sample:ps2:mgs2 after processing. Choose Complete in Box and search once. Compare **Use text order** and **Use photo clues** without reloading. The switch changes review order only. Possible conflicts remain flagged in both orders. **Booklet + disc clues** selects reviews with both reference artworks and unknown seller contents. Open the photo note or compare two copies to inspect individual clues. Prices, titles and grouping come from the fictional offers. No images are served by the sample endpoint.
+
+The sample accepts up to 20 offers and 24 images in total. The process holds the observations for the local preview session. Stop it when done. Use a different shot for the reference and the scene. Only use original test fixtures or photos you own and have permission to analyse.
+
+The reader combines local Tesseract OCR, language detection, checksum-validated barcode decoding and SIFT artwork comparison. Disc checks can retry within up to two circular regions using the same artwork thresholds. Circles alone never qualify. Unscoped print and artwork are review clues. Identifiers can belong to other items in the picture. One observed package is weaker evidence than a reviewed release reference. No automatic upgrade to likely, verified, complete or alert eligible. Absence of a clue never proves a component is missing.
+
+The separate licensed-source adapter in the local Node preview requires confirmed image analysis rights. That declaration cannot establish permission. It uses only normalised image URLs on approved hosts from the search or detail response. It has a four-image limit per response, a 4 MiB limit per image, no redirects, a bounded local process and a text fallback. It does not request extra item details. No seller data or pixels are sent to a third-party model. Do not use seller photos without applicable rights. The adapter has been tested with simulated responses only. This is one configured title per process, with no general reference-art catalogue. Processing latency and incomplete gallery coverage preclude a readiness claim.
+
+### Development check on one PS2 game
+
+Seven new owner views were attached individually to fictional offers with the same title. A further offer grouped the earlier package views. Prior booklet and disc photos supplied the references. In the seven views, booklet artwork was flagged in the five visible cases and neither other view. Disc artwork was flagged in all four visible views, including the two loose views missed previously, and none of the other three. These checks reused development photos and included two very similar loose layouts. The older packaging group yielded the printed barcode and English language clue. A reliable serial was not recovered.
+
+In the deliberately arranged text tie the first three initially showed an empty case, disc only and booklet only. Photo ordering put the three views showing both first. All eight reviews stayed reviews. This tests the ordering mechanic only. It cannot measure marketplace precision, additional inventory, authenticity, or complete contents including the bonus DVD.
