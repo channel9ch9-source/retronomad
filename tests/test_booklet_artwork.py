@@ -40,6 +40,15 @@ class BookletArtwork(unittest.TestCase):
             "artworkOverlap": True, "status": "REVIEW_ONLY", "manualPresence": "UNCONFIRMED",
             "completeness": "UNCONFIRMED", "copyVerified": False, "notificationEligible": False})
 
+    def test_small_upside_down_print_in_wider_view(self):
+        scene = Image.new("L", (1050, 860), 40)
+        scene.paste(self.art.resize((240, 320)).rotate(180), (620, 130))
+        scene.save(self.scene)
+        result = compare(self.ref, self.scene, FIXTURE)
+        self.assertTrue(result["artworkOverlap"])
+        self.assertEqual(result["manualPresence"], "UNCONFIRMED")
+        self.assertFalse(result["notificationEligible"])
+
     def test_blank_unrelated_and_local_patch(self):
         patch_only = pattern(55)
         patch_only.paste(self.art.crop((100, 100, 245, 255)), (110, 110))

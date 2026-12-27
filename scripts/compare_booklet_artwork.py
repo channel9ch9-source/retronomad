@@ -13,16 +13,16 @@ from extract_packaging_evidence import permitted_image, SOURCES
 def artwork_overlap(reference, scene):
     # Match distinct features in both directions. Repeated logos, lettering
     # and a shared background can otherwise overwhelm a small booklet.
-    detector = cv2.ORB_create(nfeatures=2000)
+    detector = cv2.SIFT_create(nfeatures=5000)
     points, descriptors = [], []
     for image in (reference, scene):
-        image.thumbnail((1400, 1400))
+        image.thumbnail((1600, 1600))
         keys, data = detector.detectAndCompute(np.asarray(image), None)
         if data is None or len(keys) < 20:
             return False
         points.append(np.float32([k.pt for k in keys]))
         descriptors.append(data)
-    matcher = cv2.BFMatcher(cv2.NORM_HAMMING)
+    matcher = cv2.BFMatcher(cv2.NORM_L2)
 
     def distinct(a, b):
         return {x.queryIdx: x.trainIdx for x, y in matcher.knnMatch(a, b, k=2)
