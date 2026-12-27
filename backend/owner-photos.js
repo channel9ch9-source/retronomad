@@ -9,15 +9,20 @@ const allowed=value=>{
 };
 const keyFor=hash=>crypto.subtle.importKey("raw",encode("owner-photo-v1:"+hash),{name:"HMAC",hash:"SHA-256"},false,["sign","verify"]);
 const message=({expires,url})=>encode(JSON.stringify([expires,url]));
-export async function grantPhotos(data,session){
+export async function grantPhotos(data,session,summaries=new Map()){
  if(!session.tokenHash)return data;
  const key=await keyFor(session.tokenHash),expires=Date.now()+300000;
  const rows=(data.candidates||[data.candidate]).filter(r=>r?.tier==="NEEDS_REVIEW"||r?.tier==="LIKELY_MATCH");
- // Check the first photo of distinct unresolved copies before gallery views.
- const order=r=>r.tier==="NEEDS_REVIEW"?r.completeness==="unknown"?0:1:2;
- const queue=rows.slice().sort((a,b)=>order(a)-order(b)).map(row=>({
-  row,urls:[...new Set([row.imageUrl,...(row.gallery||[])].filter(allowed))]
- }));
+ // Search summaries can already include alternate views. Prefer one per copy.
+ // Keep explicit detail galleries in provider order. No extra Browse lookup.
+ const order=r=>r.tier==="NEEDS_REVIEW"?r.editionOnlyReview?0:r.completeness==="unknown"?1:2:3;
+ const queue=rows.map(row=>{
+  const gallery=row.gallery||summaries.get(row.itemId)||[];
+  const urls=[...new Set([row.imageUrl,...gallery].filter(allowed))];
+  if(!data.candidate&&urls.length>1)urls.push(urls.shift());
+  return {row,urls};
+ }).sort((a,b)=>Number(a.row.tier==="LIKELY_MATCH")-Number(b.row.tier==="LIKELY_MATCH")||
+   Number(b.urls.length>1)-Number(a.urls.length>1)||order(a.row)-order(b.row));
  let remaining=data.candidate?8:6;
  for(let i=0;i<12&&remaining;i++)for(const {row,urls} of queue){
   if(!urls[i]||!remaining)continue;

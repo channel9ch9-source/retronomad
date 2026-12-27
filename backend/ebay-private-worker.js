@@ -130,8 +130,17 @@ export async function handlePrivateEbaySearch(request,env,{loadSession,loadCatal
    stage="PROCESSING";
    return allowed;
   };
+  const wantsPhotos=request.headers.get("x-grailraven-photos")==="1";
+  const summaries=new Map();
   const tracked=method=>async(...args)=>{
-   try{return await provider[method](...args);}
+   try{
+    const page=await provider[method](...args);
+    if(wantsPhotos&&method==="search"&&Array.isArray(page?.rows)){
+     for(const row of page.rows)if(row?.externalId&&Array.isArray(row.images)&&row.images.length>1)
+      summaries.set(row.externalId,row.images);
+    }
+    return page;
+   }
    catch(error){stage=providerFailure(error);throw error;}
   };
   const client={search:tracked("search")};
@@ -144,9 +153,9 @@ export async function handlePrivateEbaySearch(request,env,{loadSession,loadCatal
   headers.set("cache-control","private, no-store");
   headers.set("x-frame-options","DENY");
   headers.set("content-security-policy","default-src 'none'; frame-ancestors 'none'");
-  if(result.ok&&request.headers.get("x-grailraven-photos")==="1"){
+  if(result.ok&&wantsPhotos){
    const data=await result.json();
-   try{await grantPhotos(data,session);}catch{/* Preserve text search even when images are unavailable. */}
+   try{await grantPhotos(data,session,summaries);}catch{/* Preserve text search even when images are unavailable. */}
    return Response.json(data,{headers});
   }
   return new Response(result.body,{status:result.status,headers});
