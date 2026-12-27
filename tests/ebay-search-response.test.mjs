@@ -330,3 +330,35 @@ test("private search exposes only server-assessed edition-only reviews",async()=
  assert.equal(candidates.length,3);
  assert.deepEqual(candidates.filter(c=>c.editionOnlyReview).map(c=>[c.tier,c.title]),[["NEEDS_REVIEW",rows[0].title]]);
 });
+
+test("changing edition on the private first page matches a fresh search with all other requirements intact",async()=>{
+ const targetGame={id:"dreamcast:shenmue",title:"Shenmue",platform:"Dreamcast",coverage:"PALSCOUT_DEEP",aliases:[]};
+ const resolver=createCatalogueIdentityResolver([targetGame]);
+ const rows=["UK PAL CIB","PAL complete with case and manual","UK PAL","UK PAL no manual",
+  "UK PAL original release complete","NTSC-J complete","PAL CIB reproduction","UK PAL CIB demo",
+  "UK PAL CIB original release platinum","UK PAL CIB bundle of 3 games","PAL CIB not original",
+  "PAL CIB standard edition"].map((suffix,i)=>({externalId:"v1|"+(123456789000+i)+"|0",source:"ebay",title:"Shenmue Dreamcast "+suffix}));
+ let calls=0,reserved=0;
+ async function run(editionPreference,owner=true){
+  const query=new URLSearchParams({...Object.fromEntries(params),catalogueId:targetGame.id,game:targetGame.title,
+   platform:targetGame.platform,releasePreference:"pal-compatible",editionPreference});
+  const res=await handleEbaySearch(new Request("https://preview.invalid"+EBAY_SEARCH_PATH+"?"+query),{
+   enabled:true,allowExpanded:owner,identityResolver:resolver,
+   client:{search:async()=>{calls++;return {total:rows.length,rows};}},reserve:()=>{reserved++;return true;}
+  });
+  assert.equal(res.status,200);
+  return (await res.json()).candidates.sort((a,b)=>a.itemId.localeCompare(b.itemId));
+ }
+ const strict=await run("budget-ok");
+ assert.equal(calls,1);assert.equal(reserved,1);
+ const broad=await run("any");
+ assert.equal(strict.filter(c=>c.tier==="LIKELY_MATCH").length,1);
+ assert.deepEqual(broad.flatMap((r,i)=>r.tier==="LIKELY_MATCH"?[i]:[]),[0,1,4,11]);
+ for(const [i,{tier,rank,evidence,cautions}] of broad.entries()){
+  assert.deepEqual(strict[i].anyEdition,{tier,rank,evidence,cautions});
+ }
+ for(const i of [3,5,7,9])assert.equal(broad[i].tier,"EXCLUDED");
+ for(const i of [2,6,8,10])assert.equal(broad[i].tier,"NEEDS_REVIEW");
+ assert.ok(broad.every(r=>!r.anyEdition));
+ assert.ok((await run("original",false)).every(r=>!r.anyEdition));
+});
