@@ -4,6 +4,12 @@
 
 **Read this before the historical sections of NEXT_CHAT_HANDOFF.md, PROJECT_STATE.md and ROADMAP.md.** This snapshot records the 28 November–6 December independent-catalogue/eBay work and the current chat's search/artwork/monitoring progress. Older statements saying eBay access was rejected, only 100 titles are public, or IGDB execution is merely awaited are superseded by the status below. The repository is authoritative, but distinguish validated development code from deployed features.
 
+## Automatic visual analysis on live owner searches
+
+27 December. This supersedes the #108 deployment restriction below. The owner approved deploying #108 plus the new browser model after validation, with one standard Shenmue owner search. Automatic analysis applies to every eligible private search, page, expansion and inspection. The test approval limits the operator, not the feature. Check deployment and test records before taking any further action. Public eBay, scheduled monitoring and alert email stay off.
+
+[Model, tests and scope](OFFLINE_COPY_EVIDENCE.md#live-owner-vision). The reader uses self-hosted OpenCLIP without references plus existing checks. It can filter and reorder reviews. It cannot establish a complete copy by itself. No eBay content is used for training. No third-party inference, saved images or additional Browse calls. The owner accepts the unresolved eBay terms question for this private test.
+
 ## Owner browser photo checks
 
 27 December. The owner approved deployment after validation under the existing owner-search-test-psxpal profile and one standard private search if already authenticated. No expansion, manual detail requests, sign-in email or public access. The forum draft stays unsent. Permission to process eBay images remains unresolved. See [operation and limits](OFFLINE_COPY_EVIDENCE.md#owner-browser-reader). [Deployment of #107 at 6f2312b](https://github.com/channel9ch9-source/retronomad/actions/runs/52136591871) succeeded after 540 tests and five PR checks. Initial stale static responses cleared. The signed-in owner browser displayed automatic checks and the pilot.

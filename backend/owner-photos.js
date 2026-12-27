@@ -23,8 +23,8 @@ export async function grantPhotos(data,session,summaries=new Map()){
   return {row,urls};
  }).sort((a,b)=>Number(a.row.tier==="LIKELY_MATCH")-Number(b.row.tier==="LIKELY_MATCH")||
    Number(b.urls.length>1)-Number(a.urls.length>1)||order(a.row)-order(b.row));
- let remaining=data.candidate?8:6;
- for(let i=0;i<12&&remaining;i++)for(const {row,urls} of queue){
+ let remaining=data.candidate?8:50;
+ for(let i=0;i<(data.candidate?8:1)&&remaining;i++)for(const {row,urls} of queue){
   if(!urls[i]||!remaining)continue;
   const grant={expires,url:urls[i]};
   grant.signature=btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.sign("HMAC",key,message(grant)))));

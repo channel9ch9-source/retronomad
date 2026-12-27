@@ -130,17 +130,18 @@
   abort.done=(async()=>{
    if(previous)await previous.done;
    if(!valid())return;
-   const worker=new Worker("/owner-photo-worker.js?v=1");
+   const worker=new Worker("/owner-photo-worker.js?v=2");
    abort.signal.addEventListener("abort",()=>worker.terminate(),{once:true});
    const results=new Map();
-   let alternates=0,inspected=0,clues=0,finished=0,partial=false;
+   let vision=0,alternates=0,inspected=0,clues=0,finished=0,partial=false;
    let refs={Booklet:$("ownerBooklet").files?.[0],Disc:$("ownerDisc").files?.[0]};
    const artwork=!!(refs.Booklet||refs.Disc);
    try{
     for(const {row,grant} of jobs){
      if(!valid())return;
      if(!snapshot.data.candidates.includes(row))continue;
-     status.textContent="Checking photo "+(++finished)+" of "+jobs.length+" in this browser…";
+     const fast=jobs.length>8&&finished>=6;
+     status.textContent="Checking photo "+(++finished)+" of "+jobs.length+" · "+vision+" AI checks complete…";
      if(!results.has(row))results.set(row,[]);
      const frames=results.get(row);
      const index=frames.length;
@@ -151,17 +152,19 @@
      const blob=await response.blob();
      if(!valid())return;
      const observation=await new Promise((resolve,reject)=>{
-      const timer=setTimeout(()=>reject(Error("Photo timed out")),35000);
+      const timer=setTimeout(()=>reject(Error("Photo timed out")),finished===1?90000:35000);
       const done=val=>{clearTimeout(timer);resolve(val);};
       worker.onmessage=e=>done(e.data);
       worker.onerror=()=>{clearTimeout(timer);reject(Error("Reader unavailable"));};
       abort.signal.addEventListener("abort",()=>done(null),{once:true});
-      worker.postMessage({blob,refs});
+      worker.postMessage({blob,refs,fast});
       refs=null;
      });
      if(!observation?.checks?.length)continue;
-     if(!observation.checks.includes("print")||!observation.checks.includes("barcode")||
-       (artwork&&!observation.checks.includes("artwork")))partial=true;
+     if(observation.checks.includes("vision"))vision++;
+     else partial=true;
+     if(!fast&&(!observation.checks.includes("print")||!observation.checks.includes("barcode")||
+       (artwork&&!observation.checks.includes("artwork"))))partial=true;
      observation.alternate=!!(grant.url&&row.imageUrl&&grant.url!==row.imageUrl);
      frames[index]=observation;
      inspected++;
@@ -172,7 +175,7 @@
     worker.terminate();
     if(valid()){
      for(const [row,frames] of results)if(snapshot.data.candidates.includes(row))applyPhotoEvidence(row,frames,snapshot.target);
-     status.textContent=inspected+" of "+jobs.length+" photos analysed · "+alternates+" alternate view"+(alternates===1?"":"s")+" · "+clues+" with clues. "+(partial||inspected<jobs.length?"Some checks unavailable. ":"")+"No additional Browse requests.";
+     status.textContent=inspected+" of "+jobs.length+" photos analysed · "+vision+" AI check"+(vision===1?"":"s")+" · "+alternates+" alternate view"+(alternates===1?"":"s")+" · "+clues+" with clues. "+(partial||inspected<jobs.length?"Some checks unavailable. ":"")+"No additional Browse requests.";
      if(!$("liveResults").querySelector?.("dialog[open]"))render();
      else $("liveResults").querySelector("dialog[open]").addEventListener("close",()=>{if(valid())render();},{once:true});
     }
@@ -198,7 +201,12 @@
   }
   const contents=row.completeness==="unknown"?Number(manual&&target.completeness==="cib")+Number(disc):0;
   const release=[...found].some(c=>/^(Barcode |Possible serial |PLATINUM print|ESSENTIALS print)/.test(c));
-  const priority=!conflict&&row.tier==="NEEDS_REVIEW"?contents||(release?0.5:0):0;
+  // Model-only cues order reviews but never override seller claims or verify a copy.
+  const visual=found.has("AI: possible booklet and disc") ? 0.85 :
+   found.has("AI: possible booklet")&&target.completeness==="cib" ? 0.75 :
+   found.has("AI: possible disc") ? 0.6 :found.has("AI: possible back cover") ? 0.25 : 0;
+  const priority=!conflict&&row.tier==="NEEDS_REVIEW"&&!found.has("AI: possible multi-game group")?
+   Math.max(contents,release ? 0.5 : 0,visual):0;
   row.photoReview={read:frames.filter(Boolean).length,total:frames.length,notes,priority,conflict};
  }
 
@@ -471,6 +479,8 @@
   const editionReview=r=>r.tier==="NEEDS_REVIEW"&&r.editionOnlyReview===true;
   const bothClues=r=>r.tier==="NEEDS_REVIEW"&&r.photoReview?.priority===2&&!r.photoReview.conflict;
   const withClues=r=>r.photoReview?.notes?.length>0;
+  const contentsClue=r=>r.photoReview?.notes?.some(note=>/AI: possible (?:booklet|disc)/.test(note));
+  if(candidates.some(contentsClue))views.push(["ai","Possible contents",contentsClue]);
   if(candidates.some(withClues))views.push(["clues","Photo clues",withClues]);
   if(candidates.some(bothClues))views.push(["photos","Booklet + disc clues",bothClues]);
   if(candidates.some(editionReview))views.push(["edition","Check edition",editionReview]);
@@ -566,11 +576,22 @@
    }
    if(row.photoReview){
     const info=row.photoReview;
+    const ai=info.notes.flatMap(n=>n.split(" · ")).filter(n=>n.startsWith("AI: "));
+    if(ai.length)append(body,"p","v2-meta-line",[...new Set(ai)].join(" · ")+" — check the photo");
     const panel=append(body,"details","gr-ebay-evidence");
     const label=info.conflict?"Check photo conflict":!info.read?"Photo check unavailable":
      info.priority===2?"Possible booklet and disc":info.notes.length?"Review photo clues":"No clear photo clues";
     append(panel,"summary","",label);
     append(panel,"p","",photoText(row));
+    if(info.notes.some(note=>note.startsWith("Alternate view"))&&row.photoGrants?.length===1){
+     const src=safeUrl(row.photoGrants[0].url,true);
+     if(src){
+      const img=append(panel,"img");
+      img.alt="Alternate seller photo checked by the reader";img.loading="lazy";
+      img.style.cssText="max-width:100%;max-height:360px";img.referrerPolicy="no-referrer";
+      img.src=src;
+     }
+    }
    }
    const evidenceBox=append(body,"details","gr-ebay-evidence");
    evidenceBox.open=row.detailLoaded===true;
