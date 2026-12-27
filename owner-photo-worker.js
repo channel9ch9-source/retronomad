@@ -89,7 +89,7 @@ function overlap(a,b){
  }finally{keep.reverse().forEach(m=>m.delete());}
 }
 // A circular tray is not evidence. Recheck artwork within at most two crops.
-function discOverlap(c,ref){
+function* discCrops(c){
  const scale=Math.min(1,840/Math.max(c.width,c.height));
  const small=new OffscreenCanvas(Math.round(c.width*scale),Math.round(c.height*scale));
  const ctx=small.getContext("2d");
@@ -105,16 +105,35 @@ function discOverlap(c,ref){
    if(x<r||y<r||x+r>small.width||y+r>small.height)continue;
    const crop=new OffscreenCanvas(1200,1200),context=crop.getContext("2d");
    context.drawImage(c,(x-r)/scale,(y-r)/scale,2*r/scale,2*r/scale,0,0,1200,1200);
-   const f=features(context.getImageData(0,0,1200,1200));
-   try{if(overlap(ref,f))return true;}finally{dispose(f);}
+   yield crop;
   }
   return false;
  }finally{rgba.delete();gray.delete();circles.delete();}
 }
+function discOverlap(c,ref){
+ for(const crop of discCrops(c)){
+  const f=features(crop.getContext("2d").getImageData(0,0,1200,1200));
+  try{if(overlap(ref,f))return true;}finally{dispose(f);}
+ }
+ return false;
+}
+let cvReady;
+function loadOpenCV(){
+ return cvReady??=new Promise((resolve,reject)=>{
+  importScripts(base+"vision.js");
+  cv.then(module=>{self.cv=module;resolve();});
+ });
+}
 const refs={};
-async function analyse(blob){
+async function analyse(blob,fast){
  const c=await canvas(blob),data=c.getContext("2d").getImageData(0,0,c.width,c.height);
  const clues=[],checks=[];
+ try{
+  if(typeof inspectScene==="undefined")importScripts("/owner-vision.js?v=1");
+  clues.push(...await inspectScene(c));
+  checks.push("vision");
+ }catch{/* Older browsers may still support barcode and print checks. */}
+ if(fast)return {clues,checks};
  try{
   const codes=await ZXingWASM.readBarcodes(data,{formats:["EAN-13","EAN-8","UPC-A"],maxNumberOfSymbols:4});
   for(const code of codes)if(/^\d{8}$|^\d{12,13}$/.test(code.text)&&code.isValid!==false)clues.push("Barcode "+code.text);
@@ -137,13 +156,12 @@ async function analyse(blob){
 self.onmessage=async({data})=>{
  try{
   if(data.refs&&(data.refs.Booklet||data.refs.Disc))try{
-   importScripts(base+"vision.js");
-   await new Promise(resolve=>cv.then(module=>{self.cv=module;resolve();}));
+   await loadOpenCV();
    for(const kind of ["Booklet","Disc"])if(data.refs[kind])try{
     const c=await canvas(data.refs[kind]);
     refs[kind]=features(c.getContext("2d").getImageData(0,0,c.width,c.height));
    }catch{}
   }catch{}
-  self.postMessage(await analyse(data.blob));
+  self.postMessage(await analyse(data.blob,data.fast));
  }catch{self.postMessage(null);}
 };

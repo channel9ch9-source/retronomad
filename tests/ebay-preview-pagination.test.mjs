@@ -505,3 +505,24 @@ test("automatic owner clues reorder reviews, demote conflicting print and spend 
  h.button("Use text order").events.click();
  assert.deepEqual(h.titles(),["Text first","Contents clues","Conflict"]);
 });
+test("each new live owner search runs visual checks without references or automatic tier upgrades",async()=>{
+ const modes=[];
+ class Worker{
+  postMessage({fast}){modes.push(fast);this.onmessage({data:{checks:["vision","print","barcode"],clues:["AI: possible booklet"]}});}
+  terminate(){}
+ }
+ const candidates=Array.from({length:9},(_,i)=>({...row("id"+i,"Candidate "+i,"NEEDS_REVIEW",10),photoGrants:[{}]}));
+ const batch=()=>[{candidates},...candidates.map(()=>new Response("image"))];
+ const h=harness([...batch(),...batch()],{owner:true,Worker});
+ h.get("ownerPhotoCheck").checked=true;
+ await h.api.init();
+ for(let i=1;i<=2;i++){
+  await h.api.run({...target,completeness:"cib"},h.get("searchStatus"));
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.ok(h.button("Likely matches (0)"));
+  assert.ok(h.button("Possible contents (9)"));
+  assert.match(h.get("ownerPhotoProgress").textContent,/9 AI checks/);
+  assert.equal(h.calls.filter(u=>u.endsWith("/search")).length,i);
+  assert.equal(modes.filter(Boolean).length,3*i);
+ }
+});

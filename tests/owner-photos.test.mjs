@@ -5,9 +5,9 @@ const session={tokenHash:"fixture-session"};
 const url=i=>"https://i.ebayimg.com/images/"+i+".jpg";
 const row=i=>({tier:"NEEDS_REVIEW",imageUrl:url(i),gallery:[url(i),url(i+10)]});
 test("bounded photo grants skip excluded and untrusted images and distribute across copies",async()=>{
- const candidates=[{...row(0),tier:"EXCLUDED"},{tier:"NEEDS_REVIEW",imageUrl:"https://i.ebayimg.com.invalid/a"},...Array.from({length:8},(_,i)=>row(i+1))];
+ const candidates=[{...row(0),tier:"EXCLUDED"},{tier:"NEEDS_REVIEW",imageUrl:"https://i.ebayimg.com.invalid/a"},...Array.from({length:55},(_,i)=>row(i+1))];
  await grantPhotos({candidates},session);
- assert.deepEqual(candidates.flatMap(r=>r.photoGrants||[]).map(g=>g.url),[11,12,13,14,15,16].map(url));
+ assert.deepEqual(candidates.flatMap(r=>r.photoGrants||[]).map(g=>g.url),Array.from({length:50},(_,i)=>url(i+11)));
  const candidate={...row(1),gallery:Array.from({length:12},(_,i)=>url(i+1))};
  await grantPhotos({candidate},session);
  assert.equal(candidate.photoGrants.length,8);
