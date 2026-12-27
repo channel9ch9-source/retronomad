@@ -526,3 +526,28 @@ test("each new live owner search runs visual checks without references or automa
   assert.equal(modes.filter(Boolean).length,3*i);
  }
 });
+
+test("instant edition comparison is reversible and preserves conflicting photo evidence",async()=>{
+ class Worker{
+  postMessage(){this.onmessage({data:{checks:["vision","barcode","print"],clues:["NTSC print"]}});}
+  terminate(){}
+ }
+ const rows=["a","b"].map(id=>({...row(id,id,"NEEDS_REVIEW",5),editionOnlyReview:true,
+  photoGrants:id==="b"?[{}]:[],anyEdition:{tier:"LIKELY_MATCH",rank:10,evidence:[],cautions:[]}}));
+ const h=harness([{candidates:rows},new Response("img")],{owner:true,Worker});
+ h.get("ownerPhotoCheck").checked=true;
+ await h.api.init();
+ await h.api.run({...target,editionPreference:"budget-ok"},h.get("searchStatus"));
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.ok(h.button("Likely matches (0)"));
+ assert.equal(h.api.switchRelease("any"),true);
+ assert.ok(h.button("Likely matches (1)"));
+ assert.ok(h.button("Needs review (1)"));
+ assert.equal(h.api.switchRelease("budget-ok"),true);
+ assert.ok(h.button("Likely matches (0)"));
+ assert.ok(h.button("Check edition (1)"));
+ assert.equal(h.api.switchRelease("original"),false);
+ assert.equal(h.calls.length,3);
+ h.advance(300001);
+ assert.equal(h.api.switchRelease("any"),false);
+});

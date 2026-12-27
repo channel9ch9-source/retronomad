@@ -149,15 +149,23 @@
       </div>
       <div class="v2-filtergroup">
         <h3>Release</h3>
+        <div id="ownerReleaseScope" hidden>
+          <select class="v2-select" aria-label="Release requirement" id="releaseScope">
+            <option value="original">Original only</option>
+            <option value="budget-ok">Original or reissue</option>
+            <option value="any">Any edition</option>
+          </select>
+          <p class="v2-preview-note" id="releaseScopeHint"></p>
+        </div>
+        <div id="legacyReleaseScope">
         <label class="v2-check"><input id="releaseOriginal" type="checkbox" checked> Original release</label>
         <label class="v2-check"><input id="releaseBudget" type="checkbox"> Platinum / budget</label>
         <label class="v2-check"><input id="releaseReissue" type="checkbox"> Re-release</label>
         <label class="v2-check"><input id="releaseLimited" type="checkbox" disabled> Limited edition <span class="v2-planned">Planned</span></label>
-      </div>
-      <div class="v2-filtergroup">
         <h3>Edition</h3>
         <label class="v2-check"><input id="editionStandard" type="checkbox" checked> Standard</label>
         <label class="v2-check"><input id="editionCollector" type="checkbox" disabled> Collector's edition <span class="v2-planned">Planned</span></label>
+        </div>
         <label class="v2-check"><input id="editionPromo" type="checkbox"> Demo / promo</label>
       </div>
       <div class="v2-filtergroup">
@@ -299,7 +307,7 @@
 <script src="runtime-config.js"></script>
 <script src="listing-handoff.js"></script>
 <script src="marketplace-us-public.js"></script>
-<script src="marketplace-ebay-preview.js?v=owner-vision-1"></script>
+<script src="marketplace-ebay-preview.js?v=release-scope-1"></script>
 <script src="saved-hunts.js"></script>
 <script src="account-sync.js"></script>
 <script>
@@ -445,6 +453,11 @@ function syncLegacyFields(){
   const budget=document.querySelector("#releaseBudget").checked||document.querySelector("#releaseReissue").checked;
   const onlyOriginal=document.querySelector("#releaseOriginal").checked&&!budget&&!document.querySelector("#releaseLimited").checked;
   document.querySelector("#edition").value=onlyOriginal?"original":budget?"budget-ok":"any";
+  const scopeField=document.querySelector("#releaseScope");
+  scopeField.value=document.querySelector("#edition").value;
+  document.querySelector("#releaseScopeHint").textContent=scopeField.value==="any"
+   ?"Offers can qualify even if the edition is unstated. All other requirements still apply."
+   :"The seller must identify the release. Select Any edition if the print does not matter.";
   const cib=document.querySelector("#completeCib").checked,boxDisc=document.querySelector("#completeBoxDisc").checked,disc=document.querySelector("#completeDisc").checked;
   document.querySelector("#complete").value=cib&&!boxDisc&&!disc?"cib":boxDisc&&!disc?"manual-optional":disc?"loose-ok":"any";
   document.querySelector("#excludePromo").checked=!document.querySelector("#editionPromo").checked;
@@ -786,6 +799,19 @@ function markResultsNeedRefresh(){
  window.currentTarget=null;
 }
 const filterIds=["ukScope","regionUk","regionUs","regionJp","regionEu","releaseOriginal","releaseBudget","releaseReissue","releaseLimited","editionStandard","editionCollector","editionPromo","completeCib","completeBoxDisc","completeDisc","excludeBundles","condition","maxPrice"];
+function changeReleaseScope(value){
+ const prior=document.querySelector("#edition").value;
+ document.querySelector("#releaseOriginal").checked=value!=="any";
+ document.querySelector("#releaseBudget").checked=value==="budget-ok";
+ document.querySelector("#releaseReissue").checked=value==="budget-ok";
+ syncLegacyFields();
+ resetSaveButtonLabel();
+ if(prior===value)return;
+ if(window.GrailRavenEbayPreview?.switchRelease?.(value)){
+  if(window.currentTarget)window.currentTarget={...window.currentTarget,editionPreference:value};
+ }else markResultsNeedRefresh();
+}
+document.querySelector("#releaseScope").addEventListener("change",event=>changeReleaseScope(event.target.value));
 filterIds.forEach(id=>{const el=document.querySelector("#"+id);const changed=()=>{syncLegacyFields();resetSaveButtonLabel();markResultsNeedRefresh();};el?.addEventListener("change",changed);el?.addEventListener("input",changed);});
 document.querySelector("#englishToggle").addEventListener("click",()=>{
  const input=document.querySelector("#english"),sw=document.querySelector("#englishSwitch");

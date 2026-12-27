@@ -4,6 +4,14 @@
 
 **Read this before the historical sections of NEXT_CHAT_HANDOFF.md, PROJECT_STATE.md and ROADMAP.md.** This snapshot records the 28 November–6 December independent-catalogue/eBay work and the current chat's search/artwork/monitoring progress. Older statements saying eBay access was rejected, only 100 titles are public, or IGDB execution is merely awaited are superseded by the status below. The repository is authoritative, but distinguish validated development code from deployed features.
 
+## Explicit release requirement in owner search
+
+Development only. Production remains #109. The former visible controls mapped all three releases checked to budget-ok. The matcher correctly requires positive release evidence for that target. Any edition was reachable by clearing the release boxes. The owner selector now names both options and Original only. Previous defaults and comparison preset remain strict. On a standard initial owner page with unique identifiers, the server also evaluates the exact same inputs under Any edition. Try Any edition switches to that result and can be reversed before changing pages, expanding or inspecting details. Other choices require a fresh search. No automatic save or notification. Photo conflicts are reapplied. A previously excluded row may have no photo check.
+
+Controlled test only. Twelve fictional Shenmue rows produced one likely under Original or reissue and four under Any edition. Same classifications as a separate full evaluation, including disputed claims and exclusions. No live evidence of improved recall, no retrospective relabelling of the eight Check edition reviews. The next useful check is whether the broader option surfaces eligible and ineligible copies on the same manual sample. Never call broader preferences an improvement to exact-edition accuracy.
+
+The live model supplies tentative hints, ordering and conflict flags. It has no positive photo-to-likely path. Treat automated contents verification and photo-driven eligibility as unfinished. No further deployment or operator search authorised.
+
 ## Automatic visual analysis on live owner searches
 
 27 December. This supersedes the #108 deployment restriction below. The owner approved deploying #108 plus the new browser model after validation, with one standard Shenmue owner search. Automatic analysis applies to every eligible private search, page, expansion and inspection. The test approval limits the operator, not the feature. The [deployment through #109](https://github.com/channel9ch9-source/retronomad/actions/runs/52177628131) at 28acc89 passed on owner-search-test-psxpal. All 543 tests and both PR checks passed. Live client, worker, runtime, prompts and all five model chunks matched the build. The authorised live test has been used. Do not repeat. Public eBay, scheduled monitoring and alert email stay off.

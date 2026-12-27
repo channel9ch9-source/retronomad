@@ -183,7 +183,46 @@
   })().catch(()=>{if(valid())status.textContent="Photo checks incomplete. Seller results are still available.";})
    .finally(()=>{if(batch===abort)batch=null;});
  }
+ // The owner can change just the edition requirement on the untouched first
+ // page. Never mix a newer detail or another page with the initial assessments.
+ const observations=new WeakMap();
+ function comparable(){
+  return ownerEnabled&&active?.strictScope&&active.additionalPages===0&&
+   active.data.candidates.length>0&&active.data.candidates.every(row=>!row.detailLoaded&&row.anyEdition);
+ }
+ function switchRelease(value){
+  if(!current()||!comparable()||controller||detailController||
+    (value!=="any"&&value!==active.strictScope))return false;
+  active.target={...active.target,editionPreference:value};
+  active.view="all";
+  for(const row of active.data.candidates){
+   const state=value==="any"?row.anyEdition:row.strictEdition;
+   Object.assign(row,{editionOnlyReview:false},state);
+   const frames=observations.get(row);
+   if(frames)applyPhotoEvidence(row,frames,active.target);
+  }
+  render();
+  $("searchStatus").textContent="Release filter updated on the same listings. No extra request.";
+  return true;
+ }
+ function releaseComparison(output){
+  if(!comparable())return;
+  const broad=active.target.editionPreference==="any";
+  const next=broad?active.strictScope:"any";
+  const label=broad?(next==="original"?"Restore Original only":"Restore Original or reissue"):"Try Any edition";
+  const line=append(output,"div","v2-preview-note");
+  const button=append(line,"button","gr-compare-button",label);
+  button.type="button";
+  button.addEventListener("click",()=>{
+   if(!current()||!output.contains(button)||!comparable()||controller||detailController)return;
+   const select=$("releaseScope");
+   select.value=next;
+   select.dispatchEvent(new Event("change"));
+  });
+  append(line,"span","",broad?" Any edition includes unstated releases. Other filters still apply.":" Accept unstated and other editions on these listings. No extra request.");
+ }
  function applyPhotoEvidence(row,frames,target){
+  observations.set(row,frames);
   const notes=[],found=new Set();
   frames.forEach(frame=>{
    if(!frame?.clues.length)return;
@@ -518,6 +557,7 @@
    });
    if(focusView&&view===key)button.focus?.({preventScroll:true});
   }
+  releaseComparison(output);
   append(summary,"span","",""+rows.filter(r=>r.tier==="EXCLUDED").length+" excluded");
   $("resultNote").textContent=(fixture()?"PRIVATE FIXTURE PREVIEW — no live listings. ":"Private eBay UK preview. ")+rows.filter(r=>r.tier==="EXCLUDED").length+" excluded by your filters. Seller evidence only; photos are not independently verified. Item price is not a confirmed delivered total. Results expire after 5 minutes.";
   if(view==="edition")append(output,"p","v2-preview-note","Sellers describe these copies as complete. The only filter still flagged is edition. Check the cover and disc photos before buying.");
@@ -568,6 +608,8 @@
    append(chips,"span",row.tier==="LIKELY_MATCH"?"v2-chip gr-ebay-likely":"v2-chip review",row.tier==="LIKELY_MATCH"?"Likely match — seller evidence":editionReview(row)?"Needs review — check edition":"Needs review");
    append(body,"h3","v2-title",row.title||"Untitled candidate");
    append(body,"p","v2-meta-line",[editionLabel(row),contentsLabels[row.completeness]||row.completeness,marketLabels[row.market]||row.market,row.condition].filter(Boolean).join(" · "));
+   if(target.editionPreference==="any"&&row.tier==="LIKELY_MATCH"&&editionLabel(row)==="Edition unconfirmed")
+    append(body,"p","v2-meta-line","Matches your other filters. The seller has not established the edition.");
    if(editionReview(row))append(body,"p","v2-meta-line","Seller claims a complete PAL copy. Check the cover and disc for the release edition.");
    else if(row.tier==="NEEDS_REVIEW"&&Array.isArray(row.cautions)){
     const check=row.cautions.find(note=>note&&!["Physical copy and seller claims are not independently verified.","Delivered price is unconfirmed.","Catalogue title recognized; detailed physical-release reference coverage is limited."].includes(note));
@@ -729,7 +771,15 @@
    if(!response.ok||!Array.isArray(data.candidates))throw Object.assign(new Error("unavailable"),{status:response.status,stage:response.headers.get("x-grailraven-search-failure")});
    clearTimeout(expiry);
    cancelPhotos();
-   active={data,target,additionalPages:0,unavailable:new Set(data.unavailableIds||[]),expiresAt:Date.now()+300000};render();photoCheck(data.candidates);
+   active={data,target,additionalPages:0,unavailable:new Set(data.unavailableIds||[]),expiresAt:Date.now()+300000};
+   if(ownerEnabled&&!expanded&&["original","budget-ok"].includes(target.editionPreference)&&data.candidates.every(r=>r.anyEdition)){
+    active.strictScope=target.editionPreference;
+    for(const row of data.candidates){
+     const {tier,rank,evidence,cautions,editionOnlyReview}=row;
+     row.strictEdition={tier,rank,evidence,cautions,editionOnlyReview};
+    }
+   }
+   render();photoCheck(data.candidates);
    status.textContent=fixture()?"Synthetic fixture preview.":data.discovery?.partial?"Expanded search returned partial results.":data.discovery?"Expanded eBay UK search completed.":"Live eBay UK search completed.";
    expiry=setTimeout(expire,300000);
   }catch(e){
@@ -754,6 +804,10 @@
   }
   if(!enabled()||initialized)return;
   initialized=true;
+  if(ownerEnabled&&$("ownerReleaseScope")){
+   $("legacyReleaseScope").hidden=true;
+   $("ownerReleaseScope").hidden=false;
+  }
   if(ownerEnabled&&$("ownerPhotoCheck")){
    $("ownerPhotoTools").hidden=false;
    $("ownerPhotoCheck").addEventListener("change",()=>{
@@ -781,5 +835,5 @@
   window.addEventListener("pageshow",event=>{if(event.persisted&&ownerRequested()){stop();window.location.reload();}});
   document.addEventListener("visibilitychange",()=>{if(active)current();});
  }
- window.GrailRavenEbayPreview={enabled,init,stop,run};
+ window.GrailRavenEbayPreview={enabled,init,stop,run,switchRelease};
 })();
