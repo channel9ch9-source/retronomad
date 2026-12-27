@@ -290,7 +290,7 @@
 <script src="runtime-config.js"></script>
 <script src="listing-handoff.js"></script>
 <script src="marketplace-us-public.js"></script>
-<script src="marketplace-ebay-preview.js?v=edition-order-1"></script>
+<script src="marketplace-ebay-preview.js?v=photo-review-1"></script>
 <script src="saved-hunts.js"></script>
 <script src="account-sync.js"></script>
 <script>
@@ -388,7 +388,7 @@ function renderCatalogueSelection(game,resolution,row,providers=[]){
  market.innerHTML="";
  const strong=document.createElement("strong");
  if(providers.length){
-   strong.textContent=window.GrailRavenUSMarketplace?.current()?"US Marketplace via PriceCharting":"Live marketplace connected";
+   strong.textContent=window.GrailRavenUSMarketplace?.current()?"US Marketplace via PriceCharting":window.APP_CONFIG?.ebayPreviewFixture?"Simulated listings only":"Live marketplace connected";
    market.append(strong,document.createTextNode(" Check the results below for evidence and availability."));
  }else{
    strong.textContent="Live listings not connected yet";

@@ -11,6 +11,7 @@ import {createEbayBrowseClient} from "../backend/ebay-browse-provider.js";
 import {handleEbaySearch,EBAY_SEARCH_PATH,EBAY_DETAIL_PATH} from "../backend/ebay-search-response.js";
 import {independentIndex,searchAssets,sampleGames} from "./independent-preview.mjs";
 const args=process.argv.slice(2);
+const photos=args.length===3&&["--sample","--live"].includes(args[0])&&args[1]==="--photos"&&args[2]&&!args[2].startsWith("-")?args.splice(1,2)[1]:null;
 const sample=args.includes("--sample");
 const independent=sample||args.includes("--wikidata");
 const validSample=sample&&args.length===1;
@@ -21,6 +22,7 @@ if(!validSample&&!validCandidate&&!standard)
 const root=fileURLToPath(new URL("../",import.meta.url));
 const directory=independent?resolve(root):resolve(root,"dist/public");
 const live=!independent&&args.includes("--live");
+const photoMode=photos?await (await import("./search-photos.mjs")).photoPreview(JSON.parse(await readFile(photos,"utf8")),live):null;
 const artworkDemo=!independent&&args.includes("--artwork-demo");
 const approvedArtwork=!independent&&process.env.CATALOGUE_ARTWORK_ENABLED==="true";
 const port=independent?8790:8789,origin="http://127.0.0.1:"+port;
@@ -49,6 +51,8 @@ function sampleSvg(color){
 }
 const runtime="window.APP_CONFIG=Object.freeze({accountSyncEnabled:false,catalogueArtworkEnabled:"+(artworkDemo||approvedArtwork)+",artworkFixture:"+artworkDemo+",apiBase:'',ebayPreviewEnabled:true,ebayPreviewFixture:"+(!live)+"});window.RETRONOMAD_CONFIG=window.APP_CONFIG;";
 const fixtureClient={async search(t,{offset=0}={}){
+ const configured=photoMode&&!live?photoMode.rows(t):null;
+ if(configured)return {rows:offset?[]:configured,total:configured.length,hasMore:false};
  const rows=[
   {title:t.game+" "+t.platform+" PAL UK black label CIB",itemPrice:24.99,postageEstimate:3},
   {title:t.game+" "+t.platform+" PAL Platinum CIB",itemPrice:19.99,postageEstimate:0},
@@ -90,6 +94,11 @@ const server=createServer(async(req,res)=>{
    inflight=true;
    try{
     const result=await handleEbaySearch(new Request(url),{enabled:true,identityResolver,client,reserve,limit:20,allowExpanded:independent});
+    if(photoMode&&result.ok){
+     const data=await result.json();
+     await photoMode.annotate(data,Object.fromEntries(url.searchParams));
+     return send(res,result.status,JSON.stringify(data),"application/json; charset=utf-8");
+    }
     return send(res,result.status,await result.text(),"application/json; charset=utf-8");
    }finally{inflight=false;}
   }

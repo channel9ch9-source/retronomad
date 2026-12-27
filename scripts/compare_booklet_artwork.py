@@ -10,18 +10,22 @@ from PIL import Image
 from extract_packaging_evidence import permitted_image, SOURCES
 
 
+def features(image):
+    image.thumbnail((1600, 1600))
+    keys, data = cv2.SIFT_create(nfeatures=5000).detectAndCompute(np.asarray(image), None)
+    return np.float32([k.pt for k in keys]), data, image.width * image.height
+
+
 def artwork_overlap(reference, scene):
+    return aligned(features(reference), features(scene))
+
+
+def aligned(reference, scene):
     # Match distinct features in both directions. Repeated logos, lettering
     # and a shared background can otherwise overwhelm a small booklet.
-    detector = cv2.SIFT_create(nfeatures=5000)
-    points, descriptors = [], []
-    for image in (reference, scene):
-        image.thumbnail((1600, 1600))
-        keys, data = detector.detectAndCompute(np.asarray(image), None)
-        if data is None or len(keys) < 20:
-            return False
-        points.append(np.float32([k.pt for k in keys]))
-        descriptors.append(data)
+    points, descriptors, areas = zip(reference, scene)
+    if any(data is None or len(data) < 20 for data in descriptors):
+        return False
     matcher = cv2.BFMatcher(cv2.NORM_L2)
 
     def distinct(a, b):
@@ -41,8 +45,8 @@ def artwork_overlap(reference, scene):
     if keep.sum() < 20 or keep.mean() < 0.65:
         return False
     # A small patch (the same title, logo or case clip) is insufficient.
-    for pts, image, fraction in [(src, reference, 0.20), (dst, scene, 0.03)]:
-        if cv2.contourArea(cv2.convexHull(pts[keep])) < fraction * image.width * image.height:
+    for pts, area, fraction in [(src, areas[0], 0.20), (dst, areas[1], 0.03)]:
+        if cv2.contourArea(cv2.convexHull(pts[keep])) < fraction * area:
             return False
     return True
 

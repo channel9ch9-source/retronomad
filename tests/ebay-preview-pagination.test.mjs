@@ -463,3 +463,22 @@ test("manual comparison is not nested in the mobile two-line description",async(
   assert.ok(controls.some(n=>n.contains(h.button(label))),label);
  }
 });
+
+test("photo sorting compares the same snapshot without requests and preserves price order",async()=>{
+ const photo={read:1,total:1,notes:["Possible booklet"],priority:2};
+ const a={...row("a","Text","NEEDS_REVIEW",90),itemPrice:4};
+ const b={...row("b","Artwork","NEEDS_REVIEW",80),photoReview:photo};
+ const c=row("c","Likely","LIKELY_MATCH",60);
+ const h=harness([{candidates:[a,b,c]}]);
+ await h.api.init();await h.api.run(target,h.get("searchStatus"));
+ assert.deepEqual(h.titles(),["Likely","Artwork","Text"]);
+ h.button("Booklet + disc clues (1)").events.click();
+ assert.deepEqual(h.titles(),["Artwork"]);
+ h.button("All copies (3)").events.click();
+ h.button("Use text order").events.click();
+ assert.deepEqual(h.titles(),["Likely","Text","Artwork"]);
+ h.button("Use photo clues").events.click();
+ h.get("sortResults").selectedIndex=1;h.get("sortResults").events.change();
+ assert.equal(h.titles()[0],"Text");
+ assert.equal(h.calls.length,1);
+});

@@ -1,8 +1,14 @@
 # GrailRaven — current handoff, 6 December 2026
 
-> **Latest update, 27 December 2026.** Start with [the owned photo follow-up](#owned-photo-follow-up), [current development](#after-the-shenmue-sample), the [Shenmue sample](#shenmue-owner-sample) and [current deployment](#owner-comparison-controls-through-100). Earlier records include the [stopped comparison](#15-december-2026--owner-manual-comparison-stopped-on-96), [owner release record](#15-december-2026--approved-owner-deployment-through-96) and [single-search audit proposal](PSXPAL_PRIVATE_PILOT_QA.md#15-december-reassessment-and-proposed-single-search-audit). The deployment record below supersedes older snapshots.
+> **Latest update, 27 December 2026.** Start with [photo-assisted search](#photo-assisted-search), [the owned photo follow-up](#owned-photo-follow-up), [current development](#after-the-shenmue-sample), the [Shenmue sample](#shenmue-owner-sample) and [current deployment](#owner-comparison-controls-through-100). Earlier records include the [stopped comparison](#15-december-2026--owner-manual-comparison-stopped-on-96), [owner release record](#15-december-2026--approved-owner-deployment-through-96) and [single-search audit proposal](PSXPAL_PRIVATE_PILOT_QA.md#15-december-reassessment-and-proposed-single-search-audit). The deployment record below supersedes older snapshots.
 
 **Read this before the historical sections of NEXT_CHAT_HANDOFF.md, PROJECT_STATE.md and ROADMAP.md.** This snapshot records the 28 November–6 December independent-catalogue/eBay work and the current chat's search/artwork/monitoring progress. Older statements saying eBay access was rejected, only 100 titles are public, or IGDB execution is merely awaited are superseded by the status below. The repository is authoritative, but distinguish validated development code from deployed features.
+
+## Photo-assisted search
+
+[Runbook and development results](OFFLINE_COPY_EVIDENCE.md#photo-evidence-in-the-local-search-preview). Opt-in local Node preview connects permitted photos to review order, filtering and comparison. The circular region fallback recovered both loose disc views on this copy. Three views with both reference artworks ranked first in a deliberately controlled eight-offer tie. No new likely or verified copies. The test used fictional listings and real owner photos. No eBay image processing or additional marketplace requests were run. The hosted Worker remains unchanged. The enquiry stays unsent.
+
+Do not infer that eBay permission is established from the existence of an adapter. The licence could not be refreshed (HTTP 403). Independent held-out evidence, reference coverage, permitted processing and latency are still open. The next useful measure is time and accuracy of shortlisting different copies on independent imagery, including shared cover artwork and incomplete contents.
 
 ## Owned photo follow-up
 
