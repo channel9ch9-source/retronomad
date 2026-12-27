@@ -489,7 +489,7 @@ test("automatic owner clues reorder reviews, demote conflicting print and spend 
   terminate(){}
  }
  const a=row("a","Text first","NEEDS_REVIEW",100);
- const b={...row("b","Contents clues","NEEDS_REVIEW",1),completeness:"unknown",photoGrants:[{}]};
+ const b={...row("b","Contents clues","NEEDS_REVIEW",1),completeness:"unknown",imageUrl:"https://i.ebayimg.com/front.jpg",photoGrants:[{url:"https://i.ebayimg.com/back.jpg"}]};
  const c={...row("c","Conflict","LIKELY_MATCH",120),photoGrants:[{}]};
  const h=harness([{candidates:[a,b,c]},new Response("img"),new Response("img")],{owner:true,Worker});
  h.get("ownerPhotoCheck").checked=true;
@@ -499,6 +499,7 @@ test("automatic owner clues reorder reviews, demote conflicting print and spend 
  assert.deepEqual(h.titles(),["Contents clues","Text first","Conflict"]);
  assert.ok(h.button("Likely matches (0)"));
  assert.ok(h.button("Photo clues (2)"));
+ assert.match(h.get("ownerPhotoProgress").textContent,/1 alternate view/);
  assert.equal(h.requests[1].init.headers["x-grailraven-photos"],"1");
  assert.deepEqual(h.calls.map(u=>u.split("/").pop()),["capability","search","photo","photo"]);
  h.button("Use text order").events.click();

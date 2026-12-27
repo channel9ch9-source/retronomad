@@ -8,7 +8,7 @@ import {build} from "esbuild";
 import {EBAY_BUDGET_SCHEMA} from "../backend/ebay-call-budget.js";
 const origin="https://grailraven.com",path="/api/private/ebay/search",detailPath="/api/private/ebay/item";
 const target={catalogueId:"ps1:fixture",game:"Example Game",platform:"PS1",releasePreference:"uk-preferred",editionPreference:"any",completeness:"any",condition:"any",englishRequired:false,excludeBundles:true,excludePromo:true};
-const item={itemId:"v1|123456789012|0",itemWebUrl:"https://www.ebay.co.uk/itm/123456789012",title:"Example Game PS1 PAL",price:{currency:"GBP",value:"20.00"},buyingOptions:["FIXED_PRICE"],itemOriginDate:new Date(Date.now()-60000).toISOString(),seller:{username:"PRIVATE_SELLER"},image:{imageUrl:"https://i.ebayimg.com/images/test.jpg"}};
+const item={itemId:"v1|123456789012|0",itemWebUrl:"https://www.ebay.co.uk/itm/123456789012",title:"Example Game PS1 PAL",price:{currency:"GBP",value:"20.00"},buyingOptions:["FIXED_PRICE"],itemOriginDate:new Date(Date.now()-60000).toISOString(),seller:{username:"PRIVATE_SELLER"},image:{imageUrl:"https://i.ebayimg.com/images/test.jpg"},additionalImages:[{imageUrl:"https://i.ebayimg.com/images/another.jpg"}]};
 const calls=[],emailCalls=[];
 const outboundService=async request=>{
  const u=new URL(request.url);
@@ -20,7 +20,7 @@ const outboundService=async request=>{
   assert.ok(!JSON.stringify(body).includes(item.itemId));assert.ok(!JSON.stringify(body).includes("PRIVATE_SELLER"));
   emailCalls.push(body.subject);return Response.json({id:"fixture-email"});
  }
- if(u.href===item.image.imageUrl)return new Response("fixture",{headers:{"content-type":"image/jpeg"}});
+ if(u.href===item.additionalImages[0].imageUrl)return new Response("fixture",{headers:{"content-type":"image/jpeg"}});
  calls.push(u.origin+u.pathname);
  assert.equal(u.origin,"https://api.ebay.com");
  if(u.pathname==="/identity/v1/oauth2/token")return Response.json({access_token:"fixture-token",expires_in:7200});
@@ -172,6 +172,8 @@ try{
  const search=await post("owner-token",{extra:{"x-grailraven-photos":"1"}});assert.equal(search.status,200,"search status: "+await search.clone().text());assert.equal(search.headers.get("cache-control"),"private, no-store");
  const data=await search.json();assert.equal(data.candidates.length,1);assert.equal(data.candidates[0].tier,"LIKELY_MATCH");assert.equal(data.candidates[0].copyEvidence.englishMaterials,"UNKNOWN");assert.ok(data.candidates[0].cautions.includes("Catalogue title recognized; detailed physical-release reference coverage is limited."));assert.ok(!JSON.stringify(data).includes("PRIVATE_SELLER"));
  const photo={route:"/api/private/ebay/photo",body:data.candidates[0].photoGrants[0]};
+ assert.equal(photo.body.url,item.additionalImages[0].imageUrl);
+ assert.equal(data.candidates[0].gallery,undefined);
  assert.equal((await post("other-token",photo)).status,404);
  assert.equal((await post("owner-token",{...photo,extra:{"x-fixture-origin":"https://other.invalid"}})).status,404);
  assert.equal(await (await post("owner-token",photo)).text(),"fixture");

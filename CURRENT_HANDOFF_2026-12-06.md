@@ -6,9 +6,13 @@
 
 ## Owner browser photo checks
 
-27 December. The owner approved deployment after validation under the existing owner-search-test-psxpal profile and one standard private search if already authenticated. No expansion, manual detail requests, sign-in email or public access. The forum draft stays unsent. Permission to process eBay images remains unresolved. See [operation and limits](OFFLINE_COPY_EVIDENCE.md#owner-browser-reader). Check the deployment run before assuming this is live.
+27 December. The owner approved deployment after validation under the existing owner-search-test-psxpal profile and one standard private search if already authenticated. No expansion, manual detail requests, sign-in email or public access. The forum draft stays unsent. Permission to process eBay images remains unresolved. See [operation and limits](OFFLINE_COPY_EVIDENCE.md#owner-browser-reader). [Deployment of #107 at 6f2312b](https://github.com/channel9ch9-source/retronomad/actions/runs/52136591871) succeeded after 540 tests and five PR checks. Initial stale static responses cleared. The signed-in owner browser displayed automatic checks and the pilot.
 
-The browser read the owner back-cover EAN and matched both artworks in an open case and one loose layout. It found the disc alone in the other loose layout and no clues in the empty case. These are views of one copy with owner-selected references. The effect on live matches and time to shortlist is unmeasured. Retain only aggregates.
+**Approved live test completed. Do not repeat.** Shenmue Dreamcast, Set comparison filters, one standard search. 30/30 to 29/30. 31 candidates, 19 excluded, 1 likely and 30 review, including 8 Check edition before processing. Six primary photos analysed, zero clues, no change in match totals. No references selected, expansions or detail requests. No manual eBay comparison. This does not demonstrate improved shortlisting.
+
+Follow-up development only. #107 dropped any additional summary views when formatting standard search. Pass these through session grants only when present, prefer alternate views for reviews and report how many were read. Same six-photo limit. Actual alternate availability is unknown. No further deployment or test authorised.
+
+The browser read the owner back-cover EAN and matched both artworks in an open case and one loose layout. It found the disc alone in the other loose layout and no clues in the empty case. These are views of one copy with owner-selected references. Time to shortlist remains unmeasured. Retain only aggregates.
 
 ## Photo-assisted search
 

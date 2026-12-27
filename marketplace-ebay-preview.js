@@ -133,7 +133,7 @@
    const worker=new Worker("/owner-photo-worker.js?v=1");
    abort.signal.addEventListener("abort",()=>worker.terminate(),{once:true});
    const results=new Map();
-   let inspected=0,clues=0,finished=0,partial=false;
+   let alternates=0,inspected=0,clues=0,finished=0,partial=false;
    let refs={Booklet:$("ownerBooklet").files?.[0],Disc:$("ownerDisc").files?.[0]};
    const artwork=!!(refs.Booklet||refs.Disc);
    try{
@@ -162,15 +162,17 @@
      if(!observation?.checks?.length)continue;
      if(!observation.checks.includes("print")||!observation.checks.includes("barcode")||
        (artwork&&!observation.checks.includes("artwork")))partial=true;
+     observation.alternate=!!(grant.url&&row.imageUrl&&grant.url!==row.imageUrl);
      frames[index]=observation;
      inspected++;
+     if(observation.alternate)alternates++;
      if(observation.clues.length)clues++;
     }
    }finally{
     worker.terminate();
     if(valid()){
      for(const [row,frames] of results)if(snapshot.data.candidates.includes(row))applyPhotoEvidence(row,frames,snapshot.target);
-     status.textContent=inspected+" of "+jobs.length+" photos analysed · "+clues+" with clues. "+(partial||inspected<jobs.length?"Some checks unavailable. ":"")+"No additional Browse requests.";
+     status.textContent=inspected+" of "+jobs.length+" photos analysed · "+alternates+" alternate view"+(alternates===1?"":"s")+" · "+clues+" with clues. "+(partial||inspected<jobs.length?"Some checks unavailable. ":"")+"No additional Browse requests.";
      if(!$("liveResults").querySelector?.("dialog[open]"))render();
      else $("liveResults").querySelector("dialog[open]").addEventListener("close",()=>{if(valid())render();},{once:true});
     }
@@ -180,10 +182,10 @@
  }
  function applyPhotoEvidence(row,frames,target){
   const notes=[],found=new Set();
-  frames.forEach((frame,i)=>{
+  frames.forEach(frame=>{
    if(!frame?.clues.length)return;
    frame.clues.forEach(c=>found.add(c));
-   notes.push("Photo "+(i+1)+" · "+frame.clues.join(" · "));
+   notes.push((frame.alternate?"Alternate view":"Main photo")+" · "+frame.clues.join(" · "));
   });
   const original=target.editionPreference==="original"||["Original","Original / black label"].includes(row.edition);
   const manual=found.has("Booklet artwork")||found.has("Manual heading");
