@@ -1,8 +1,14 @@
 # GrailRaven — current handoff, 6 December 2026
 
-> **Latest update, 27 December 2026.** Start with [photo-assisted search](#photo-assisted-search), [the owned photo follow-up](#owned-photo-follow-up), [current development](#after-the-shenmue-sample), the [Shenmue sample](#shenmue-owner-sample) and [current deployment](#owner-comparison-controls-through-100). Earlier records include the [stopped comparison](#15-december-2026--owner-manual-comparison-stopped-on-96), [owner release record](#15-december-2026--approved-owner-deployment-through-96) and [single-search audit proposal](PSXPAL_PRIVATE_PILOT_QA.md#15-december-reassessment-and-proposed-single-search-audit). The deployment record below supersedes older snapshots.
+> **Latest update, 27 December 2026.** Start with [owner browser photo checks](#owner-browser-photo-checks), [photo-assisted search](#photo-assisted-search), [the owned photo follow-up](#owned-photo-follow-up), [current development](#after-the-shenmue-sample), the [Shenmue sample](#shenmue-owner-sample) and [current deployment](#owner-comparison-controls-through-100). Earlier records include the [stopped comparison](#15-december-2026--owner-manual-comparison-stopped-on-96), [owner release record](#15-december-2026--approved-owner-deployment-through-96) and [single-search audit proposal](PSXPAL_PRIVATE_PILOT_QA.md#15-december-reassessment-and-proposed-single-search-audit). The deployment record below supersedes older snapshots.
 
 **Read this before the historical sections of NEXT_CHAT_HANDOFF.md, PROJECT_STATE.md and ROADMAP.md.** This snapshot records the 28 November–6 December independent-catalogue/eBay work and the current chat's search/artwork/monitoring progress. Older statements saying eBay access was rejected, only 100 titles are public, or IGDB execution is merely awaited are superseded by the status below. The repository is authoritative, but distinguish validated development code from deployed features.
+
+## Owner browser photo checks
+
+27 December. The owner approved deployment after validation under the existing owner-search-test-psxpal profile and one standard private search if already authenticated. No expansion, manual detail requests, sign-in email or public access. The forum draft stays unsent. Permission to process eBay images remains unresolved. See [operation and limits](OFFLINE_COPY_EVIDENCE.md#owner-browser-reader). Check the deployment run before assuming this is live.
+
+The browser read the owner back-cover EAN and matched both artworks in an open case and one loose layout. It found the disc alone in the other loose layout and no clues in the empty case. These are views of one copy with owner-selected references. The effect on live matches and time to shortlist is unmeasured. Retain only aggregates.
 
 ## Photo-assisted search
 

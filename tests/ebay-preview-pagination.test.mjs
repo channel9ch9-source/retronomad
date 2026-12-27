@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 import vm from "node:vm";
 const source=await readFile(new URL("../marketplace-ebay-preview.js",import.meta.url),"utf8");
-function harness(responses,{owner=false,requested=true,denied=false,ownerHeaders={},capabilities=[]}={}){
+function harness(responses,{owner=false,requested=true,denied=false,ownerHeaders={},capabilities=[],Worker}={}){
  const nodes=new Map();
  class Node {
   constructor(tag="div"){this.tag=tag;this.children=[];this.events={};this.style={};this.textContent="";this.options=[{}, {}, {}];this.selectedIndex=0;}
@@ -19,7 +19,7 @@ function harness(responses,{owner=false,requested=true,denied=false,ownerHeaders
  const doc={getElementById:get,createElement:t=>new Node(t),addEventListener(){}};
  const calls=[],requests=[];let time=1000;
  const window={APP_CONFIG:owner?{accountSyncEnabled:true}:{ebayPreviewEnabled:true,ebayPreviewFixture:true},location:owner?new URL("https://grailraven.com/search"+(requested?"?privatePreview=1":"")):new URL("http://127.0.0.1:8789/search"),addEventListener(){}};
- const context={window,document:doc,URL,URLSearchParams,AbortController,AbortSignal,Date:class extends Date{static now(){return time;}},setTimeout:()=>1,clearTimeout(){},fetch:async (url,init)=>{calls.push(url);requests.push({url,init});if(url.endsWith("/capability"))return new Response(null,{status:capabilities.shift()??(denied?404:204),headers:ownerHeaders});assert.ok(responses.length);const response=responses.shift();return response instanceof Response?response:Response.json(response);}};
+ const context={Worker,window,document:doc,URL,URLSearchParams,AbortController,AbortSignal,Date:class extends Date{static now(){return time;}},setTimeout:()=>1,clearTimeout(){},fetch:async (url,init)=>{calls.push(url);requests.push({url,init});if(url.endsWith("/capability"))return new Response(null,{status:capabilities.shift()??(denied?404:204),headers:ownerHeaders});assert.ok(responses.length);const response=responses.shift();return response instanceof Response?response:Response.json(response);}};
  vm.runInNewContext(source,context);
  function all(n){return [n,...n.children.flatMap(all)];}
  const button=text=>all(get("liveResults")).find(n=>n.tag==="button"&&n.textContent===text);
@@ -481,4 +481,26 @@ test("photo sorting compares the same snapshot without requests and preserves pr
  h.get("sortResults").selectedIndex=1;h.get("sortResults").events.change();
  assert.equal(h.titles()[0],"Text");
  assert.equal(h.calls.length,1);
+});
+test("automatic owner clues reorder reviews, demote conflicting print and spend no additional Browse calls",async()=>{
+ const observations=[["Booklet artwork","Disc artwork"],["NTSC print"]];
+ class Worker{
+  postMessage(){this.onmessage({data:{checks:["barcode","print"],clues:observations.shift()}});}
+  terminate(){}
+ }
+ const a=row("a","Text first","NEEDS_REVIEW",100);
+ const b={...row("b","Contents clues","NEEDS_REVIEW",1),completeness:"unknown",photoGrants:[{}]};
+ const c={...row("c","Conflict","LIKELY_MATCH",120),photoGrants:[{}]};
+ const h=harness([{candidates:[a,b,c]},new Response("img"),new Response("img")],{owner:true,Worker});
+ h.get("ownerPhotoCheck").checked=true;
+ await h.api.init();
+ await h.api.run({...target,completeness:"cib"},h.get("searchStatus"));
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.deepEqual(h.titles(),["Contents clues","Text first","Conflict"]);
+ assert.ok(h.button("Likely matches (0)"));
+ assert.ok(h.button("Photo clues (2)"));
+ assert.equal(h.requests[1].init.headers["x-grailraven-photos"],"1");
+ assert.deepEqual(h.calls.map(u=>u.split("/").pop()),["capability","search","photo","photo"]);
+ h.button("Use text order").events.click();
+ assert.deepEqual(h.titles(),["Text first","Contents clues","Conflict"]);
 });

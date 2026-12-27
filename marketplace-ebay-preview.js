@@ -35,6 +35,7 @@
  async function requestPreview(action,params,signal){
   const headers={accept:"application/json","x-grailraven-preview":"1"};
   if(ownerEnabled){
+   if(photosEnabled())headers["x-grailraven-photos"]="1";
    // A request can spend reservations even when interrupted. Don't show
    // an earlier balance as current if this response never arrives.
    showAllowance(null);
@@ -105,12 +106,107 @@
   }catch{return "";}
  }
  function money(value){return typeof value==="number"&&Number.isFinite(value)&&value>=0?"£"+value.toFixed(2):"Unavailable";}
- function stop(){controller?.abort();controller=null;detailController?.abort();detailController=null;clearTimeout(expiry);expiry=null;active=null;if(enabled())$("liveResults")?.replaceChildren();}
+ let batch=null;
+ const photosEnabled=()=>ownerEnabled&&$("ownerPhotoCheck")?.checked===true;
+ function cancelPhotos(){
+  batch?.abort();batch=null;
+  if($("ownerPhotoProgress"))$("ownerPhotoProgress").textContent="";
+ }
+ function photoCheck(rows){
+  if(!photosEnabled()||!active)return;
+  const snapshot=active;
+  const jobs=rows.flatMap(row=>(row.photoGrants||[]).map(grant=>({row,grant})));
+  if(!jobs.length){
+   if(!batch)$("ownerPhotoProgress").textContent="No eligible photos in this response.";
+   return;
+  }
+  // Finish a previous page first. Only use observations in their original snapshot.
+  const previous=batch;
+  const abort=new AbortController();
+  batch=abort;
+  const valid=()=>!abort.signal.aborted&&active===snapshot&&Date.now()<snapshot.expiresAt&&photosEnabled();
+  const status=$("ownerPhotoProgress");
+  abort.signal.addEventListener("abort",()=>previous?.abort());
+  abort.done=(async()=>{
+   if(previous)await previous.done;
+   if(!valid())return;
+   const worker=new Worker("/owner-photo-worker.js?v=1");
+   abort.signal.addEventListener("abort",()=>worker.terminate(),{once:true});
+   const results=new Map();
+   let inspected=0,clues=0,finished=0,partial=false;
+   let refs={Booklet:$("ownerBooklet").files?.[0],Disc:$("ownerDisc").files?.[0]};
+   const artwork=!!(refs.Booklet||refs.Disc);
+   try{
+    for(const {row,grant} of jobs){
+     if(!valid())return;
+     if(!snapshot.data.candidates.includes(row))continue;
+     status.textContent="Checking photo "+(++finished)+" of "+jobs.length+" in this browser…";
+     if(!results.has(row))results.set(row,[]);
+     const frames=results.get(row);
+     const index=frames.length;
+     frames.push(null);
+     const response=await fetch(privateRoute+"photo",{method:"POST",credentials:"same-origin",cache:"no-store",
+      headers:{"content-type":"application/json","x-grailraven-preview":"1"},body:JSON.stringify(grant),signal:abort.signal}).catch(()=>null);
+     if(!response?.ok)continue;
+     const blob=await response.blob();
+     if(!valid())return;
+     const observation=await new Promise((resolve,reject)=>{
+      const timer=setTimeout(()=>reject(Error("Photo timed out")),35000);
+      const done=val=>{clearTimeout(timer);resolve(val);};
+      worker.onmessage=e=>done(e.data);
+      worker.onerror=()=>{clearTimeout(timer);reject(Error("Reader unavailable"));};
+      abort.signal.addEventListener("abort",()=>done(null),{once:true});
+      worker.postMessage({blob,refs});
+      refs=null;
+     });
+     if(!observation?.checks?.length)continue;
+     if(!observation.checks.includes("print")||!observation.checks.includes("barcode")||
+       (artwork&&!observation.checks.includes("artwork")))partial=true;
+     frames[index]=observation;
+     inspected++;
+     if(observation.clues.length)clues++;
+    }
+   }finally{
+    worker.terminate();
+    if(valid()){
+     for(const [row,frames] of results)if(snapshot.data.candidates.includes(row))applyPhotoEvidence(row,frames,snapshot.target);
+     status.textContent=inspected+" of "+jobs.length+" photos analysed · "+clues+" with clues. "+(partial||inspected<jobs.length?"Some checks unavailable. ":"")+"No additional Browse requests.";
+     if(!$("liveResults").querySelector?.("dialog[open]"))render();
+     else $("liveResults").querySelector("dialog[open]").addEventListener("close",()=>{if(valid())render();},{once:true});
+    }
+   }
+  })().catch(()=>{if(valid())status.textContent="Photo checks incomplete. Seller results are still available.";})
+   .finally(()=>{if(batch===abort)batch=null;});
+ }
+ function applyPhotoEvidence(row,frames,target){
+  const notes=[],found=new Set();
+  frames.forEach((frame,i)=>{
+   if(!frame?.clues.length)return;
+   frame.clues.forEach(c=>found.add(c));
+   notes.push("Photo "+(i+1)+" · "+frame.clues.join(" · "));
+  });
+  const original=target.editionPreference==="original"||["Original","Original / black label"].includes(row.edition);
+  const manual=found.has("Booklet artwork")||found.has("Manual heading");
+  const disc=found.has("Disc artwork")||[...found].some(c=>/^DISC [1-9]/.test(c));
+  const conflict=[...found].some(c=>/^NTSC/.test(c)||original&&/^(PLATINUM|GREATEST HITS|ESSENTIALS) print$/.test(c))||
+   manual&&["no_manual","disc_only"].includes(row.completeness)||[...found].filter(c=>c.startsWith("Barcode ")).length>1;
+  if(conflict){
+   row.tier="NEEDS_REVIEW";delete row.editionOnlyReview;
+   row.cautions=["Check a possible photo conflict with the release or contents.",...(row.cautions||[])];
+  }
+  const contents=row.completeness==="unknown"?Number(manual&&target.completeness==="cib")+Number(disc):0;
+  const release=[...found].some(c=>/^(Barcode |Possible serial |PLATINUM print|ESSENTIALS print)/.test(c));
+  const priority=!conflict&&row.tier==="NEEDS_REVIEW"?contents||(release?0.5:0):0;
+  row.photoReview={read:frames.filter(Boolean).length,total:frames.length,notes,priority,conflict};
+ }
+
+ function stop(){cancelPhotos();controller?.abort();controller=null;detailController?.abort();detailController=null;clearTimeout(expiry);expiry=null;active=null;if(enabled())$("liveResults")?.replaceChildren();}
  function expire(){stop();$("resultsHeading").textContent="Results expired";$("resultNote").textContent="Search again for current listings.";$("searchStatus").textContent="Refresh required.";}
  function accessLost(response){
   if(!ownerEnabled||![401,403,404].includes(response.status))return false;
   stop();
   ownerEnabled=false;
+  if($("ownerPhotoTools"))$("ownerPhotoTools").hidden=true;
   if($("privateSampleSetup"))$("privateSampleSetup").hidden=true;
   showAllowance(null);
   accessMessage("Private search access was lost. Check your account in this browser.",true);
@@ -146,9 +242,9 @@
    if(!response.ok||!data.candidate||data.candidate.itemId!==row.itemId){
     notice.textContent=response.status===429?"Preview request limit reached. Try again shortly.":"Current details unavailable. Check the original listing before buying.";return;
    }
-   const fresh=data.candidate;
-   snapshot.data.candidates=snapshot.data.candidates.map(r=>r.itemId===row.itemId?{...fresh,detailLoaded:true}:r);
-   render();
+   const fresh={...data.candidate,detailLoaded:true};
+   snapshot.data.candidates=snapshot.data.candidates.map(r=>r.itemId===row.itemId?fresh:r);
+   render();photoCheck([fresh]);
    $("searchStatus").textContent=fresh.tier==="EXCLUDED"?"Fresh listing details no longer meet your filters.":"Fresh details retrieved. Inspect the photographs and confirm the physical copy yourself.";
   }catch{
    if(!ctrl.signal.aborted&&active===snapshot)notice.textContent="Could not retrieve current details. Check the original listing.";
@@ -171,6 +267,7 @@
    if(!response.ok||!Array.isArray(data.candidates)){notice.textContent=response.status===429?"Preview request limit reached.":"More listings unavailable.";return;}
    const seen=new Set(snapshot.data.candidates.map(r=>r.itemId).filter(Boolean));
    for(const row of data.candidates){if(!row.itemId||seen.has(row.itemId)||snapshot.unavailable.has(row.itemId))continue;seen.add(row.itemId);snapshot.data.candidates.push(row);}
+   photoCheck(data.candidates.filter(r=>snapshot.data.candidates.includes(r)));
    snapshot.additionalPages++;
    snapshot.data.nextOffset=Number.isInteger(data.nextOffset)&&data.nextOffset>snapshot.data.nextOffset?data.nextOffset:null;
    render();
@@ -371,6 +468,8 @@
   ];
   const editionReview=r=>r.tier==="NEEDS_REVIEW"&&r.editionOnlyReview===true;
   const bothClues=r=>r.tier==="NEEDS_REVIEW"&&r.photoReview?.priority===2&&!r.photoReview.conflict;
+  const withClues=r=>r.photoReview?.notes?.length>0;
+  if(candidates.some(withClues))views.push(["clues","Photo clues",withClues]);
   if(candidates.some(bothClues))views.push(["photos","Booklet + disc clues",bothClues]);
   if(candidates.some(editionReview))views.push(["edition","Check edition",editionReview]);
   // A fresh inspection can resolve the last outstanding edition check.
@@ -467,7 +566,7 @@
     const info=row.photoReview;
     const panel=append(body,"details","gr-ebay-evidence");
     const label=info.conflict?"Check photo conflict":!info.read?"Photo check unavailable":
-     info.priority===2?"Possible booklet and disc artwork":info.notes.length?"Review photo clues":"No clear photo clues";
+     info.priority===2?"Possible booklet and disc":info.notes.length?"Review photo clues":"No clear photo clues";
     append(panel,"summary","",label);
     append(panel,"p","",photoText(row));
    }
@@ -606,7 +705,8 @@
    if(accessLost(response))return;
    if(!response.ok||!Array.isArray(data.candidates))throw Object.assign(new Error("unavailable"),{status:response.status,stage:response.headers.get("x-grailraven-search-failure")});
    clearTimeout(expiry);
-   active={data,target,additionalPages:0,unavailable:new Set(data.unavailableIds||[]),expiresAt:Date.now()+300000};render();
+   cancelPhotos();
+   active={data,target,additionalPages:0,unavailable:new Set(data.unavailableIds||[]),expiresAt:Date.now()+300000};render();photoCheck(data.candidates);
    status.textContent=fixture()?"Synthetic fixture preview.":data.discovery?.partial?"Expanded search returned partial results.":data.discovery?"Expanded eBay UK search completed.":"Live eBay UK search completed.";
    expiry=setTimeout(expire,300000);
   }catch(e){
@@ -631,6 +731,19 @@
   }
   if(!enabled()||initialized)return;
   initialized=true;
+  if(ownerEnabled&&$("ownerPhotoCheck")){
+   $("ownerPhotoTools").hidden=false;
+   $("ownerPhotoCheck").addEventListener("change",()=>{
+    cancelPhotos();
+    $("ownerPhotoProgress").textContent=photosEnabled()?"Automatic checks enabled for the next search.":"Automatic checks off.";
+   });
+   function clearReferences(){
+    $("ownerBooklet").value="";$("ownerDisc").value="";
+   }
+   $("game")?.addEventListener("input",clearReferences);
+   document.querySelectorAll?.(".v2-platform").forEach(button=>button.addEventListener("click",clearReferences));
+   window.addEventListener("pagehide",clearReferences);
+  }
   $("regionUs").checked=false;$("regionUs").disabled=true;
   // A delayed capability check must never erase an entered or restored limit.
   $("privatePriceHelp").hidden=false;

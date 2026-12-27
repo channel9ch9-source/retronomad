@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "test": "node --test",
-    "build:cloudflare": "node scripts/build-cloudflare.mjs",
+    "build:cloudflare": "node scripts/build-cloudflare.mjs && node scripts/build-owner-readers.mjs",
     "prepare:cloudflare": "node scripts/prepare-cloudflare.mjs",
     "db:migrate": "wrangler d1 migrations apply DB --remote --config .wrangler.deploy.jsonc",
     "deploy:cloudflare": "wrangler deploy --config .wrangler.deploy.jsonc",
@@ -21,6 +21,11 @@
     "retailer:benchmark:private": "node scripts/retailer-feed-benchmark.mjs"
   },
   "devDependencies": {
-    "wrangler": "^4.0.0"
+    "@techstark/opencv-js": "4.11.0-release.1",
+    "@tesseract.js-data/eng": "1.0.0",
+    "tesseract.js": "6.0.1",
+    "tesseract.js-core": "6.0.0",
+    "wrangler": "^4.0.0",
+    "zxing-wasm": "2.2.1"
   }
 }

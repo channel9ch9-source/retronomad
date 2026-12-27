@@ -25,7 +25,7 @@ import { PUBLIC_PC_PATH, handlePublicPriceChartingSearch } from "./pricecharting
 import { EBAY_DELETION_PATH, handleEbayDeletion } from "./ebay-account-deletion.js";
 import { PRIVATE_HUNT_CONSENT_PATH, handlePrivateHuntConsent } from "./private-hunt-consent.js";
 import { ownerTrialDiagnostics,runOwnerTrialCron } from "./ebay-owner-trial-worker.js";
-import { PRIVATE_EBAY_SEARCH_PATH, PRIVATE_EBAY_DETAIL_PATH, PRIVATE_EBAY_CAPABILITY_PATH, handlePrivateEbaySearch } from "./ebay-private-worker.js";
+import { PRIVATE_EBAY_SEARCH_PATH, PRIVATE_EBAY_DETAIL_PATH, PRIVATE_EBAY_PHOTO_PATH, PRIVATE_EBAY_CAPABILITY_PATH, handlePrivateEbaySearch } from "./ebay-private-worker.js";
 import {
   normalizeEmail, validEmail, randomToken, sha256Hex, isoAfterMinutes,
   isoAfterDays, sessionTokenFromRequest, sessionCookie, clearSessionCookie,
@@ -680,7 +680,7 @@ export default {
 
     if (u.pathname === PRIVATE_HUNT_CONSENT_PATH) return handlePrivateHuntConsent(request, env, {loadSession:sessionFromRequest});
     if (u.pathname === EBAY_DELETION_PATH) return handleEbayDeletion(request, env);
-    if ([PRIVATE_EBAY_SEARCH_PATH, PRIVATE_EBAY_DETAIL_PATH, PRIVATE_EBAY_CAPABILITY_PATH].includes(u.pathname)) {
+    if ([PRIVATE_EBAY_SEARCH_PATH, PRIVATE_EBAY_DETAIL_PATH, PRIVATE_EBAY_PHOTO_PATH, PRIVATE_EBAY_CAPABILITY_PATH].includes(u.pathname)) {
       return handlePrivateEbaySearch(request, env, {loadSession:sessionFromRequest});
     }
 

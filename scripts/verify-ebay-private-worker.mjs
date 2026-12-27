@@ -20,6 +20,7 @@ const outboundService=async request=>{
   assert.ok(!JSON.stringify(body).includes(item.itemId));assert.ok(!JSON.stringify(body).includes("PRIVATE_SELLER"));
   emailCalls.push(body.subject);return Response.json({id:"fixture-email"});
  }
+ if(u.href===item.image.imageUrl)return new Response("fixture",{headers:{"content-type":"image/jpeg"}});
  calls.push(u.origin+u.pathname);
  assert.equal(u.origin,"https://api.ebay.com");
  if(u.pathname==="/identity/v1/oauth2/token")return Response.json({access_token:"fixture-token",expires_in:7200});
@@ -168,8 +169,12 @@ try{
   assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM "+table).first()).n,0);
  }
  console.log("Actual isolated Worker/D1 manual monitoring dry-run: shared lookup, individual filters, quota, owner isolation and no persistence or delivery passed.");
- const search=await post("owner-token");assert.equal(search.status,200,"search status: "+await search.clone().text());assert.equal(search.headers.get("cache-control"),"private, no-store");
+ const search=await post("owner-token",{extra:{"x-grailraven-photos":"1"}});assert.equal(search.status,200,"search status: "+await search.clone().text());assert.equal(search.headers.get("cache-control"),"private, no-store");
  const data=await search.json();assert.equal(data.candidates.length,1);assert.equal(data.candidates[0].tier,"LIKELY_MATCH");assert.equal(data.candidates[0].copyEvidence.englishMaterials,"UNKNOWN");assert.ok(data.candidates[0].cautions.includes("Catalogue title recognized; detailed physical-release reference coverage is limited."));assert.ok(!JSON.stringify(data).includes("PRIVATE_SELLER"));
+ const photo={route:"/api/private/ebay/photo",body:data.candidates[0].photoGrants[0]};
+ assert.equal((await post("other-token",photo)).status,404);
+ assert.equal((await post("owner-token",{...photo,extra:{"x-fixture-origin":"https://other.invalid"}})).status,404);
+ assert.equal(await (await post("owner-token",photo)).text(),"fixture");
  const detail=await post("owner-token",{route:detailPath,body:{...target,itemId:item.itemId}});
  assert.equal(search.headers.get("x-grailraven-search-remaining"),"29");
  assert.equal(detail.headers.get("x-grailraven-search-remaining"),"28");
