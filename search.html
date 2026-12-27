@@ -116,6 +116,15 @@
           <button type="button" id="applySampleFilters" class="gr-compare-button">Set comparison filters</button>
           <span class="v2-inline-status">Manual comparison available after search. Setting filters uses no requests.</span>
         </div>
+        <div id="ownerPhotoTools" hidden style="grid-column:1/-1;font-size:14px;line-height:1.6">
+          <label><input id="ownerPhotoCheck" type="checkbox" checked> Automatically check eBay photos</label>
+          <span id="ownerPhotoProgress" role="status">Up to six photos per search. Checks run in your browser.</span>
+          <details><summary>Optional artwork references for this game</summary>
+            <p>Choose your own close-up photos after selecting the game. They stay in this tab. Without references, printed clues and barcodes are still checked.</p>
+            <label>Booklet <input type="file" id="ownerBooklet" accept="image/jpeg,image/png,image/webp"></label>
+            <label>Disc <input type="file" id="ownerDisc" accept="image/jpeg,image/png,image/webp"></label>
+          </details>
+        </div>
         <div id="privateSearchAllowance" class="v2-inline-status" role="status" aria-live="polite" hidden></div>
       </div>
     </div>
@@ -290,7 +299,7 @@
 <script src="runtime-config.js"></script>
 <script src="listing-handoff.js"></script>
 <script src="marketplace-us-public.js"></script>
-<script src="marketplace-ebay-preview.js?v=photo-review-1"></script>
+<script src="marketplace-ebay-preview.js?v=owner-auto-1"></script>
 <script src="saved-hunts.js"></script>
 <script src="account-sync.js"></script>
 <script>

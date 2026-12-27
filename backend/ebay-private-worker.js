@@ -8,6 +8,8 @@ import {createEbayBrowseClient} from "./ebay-browse-provider.js";
 import {createEbayCallBudget} from "./ebay-call-budget.js";
 import {handleEbaySearch,EBAY_SEARCH_PATH,EBAY_DETAIL_PATH} from "./ebay-search-response.js";
 
+import {grantPhotos,readPhoto} from "./owner-photos.js";
+export const PRIVATE_EBAY_PHOTO_PATH="/api/private/ebay/photo";
 export const PRIVATE_EBAY_SEARCH_PATH="/api/private/ebay/search";
 export const PRIVATE_EBAY_DETAIL_PATH="/api/private/ebay/item";
 export const PRIVATE_EBAY_CAPABILITY_PATH="/api/private/ebay/capability";
@@ -92,12 +94,16 @@ export async function handlePrivateEbaySearch(request,env,{loadSession,loadCatal
  const origin="https://"+domain;
  if(url.origin!==origin||request.headers.get("origin")!==origin||request.headers.get("x-grailraven-preview")!=="1"||
    (request.headers.get("sec-fetch-site")&&request.headers.get("sec-fetch-site")!=="same-origin"))return deny("ORIGIN_OR_PREVIEW_REJECTED");
- if(![PRIVATE_EBAY_SEARCH_PATH,PRIVATE_EBAY_DETAIL_PATH,PRIVATE_EBAY_CAPABILITY_PATH].includes(url.pathname)||url.search||request.method!=="POST")return reply("not_found",404);
+ if(![PRIVATE_EBAY_SEARCH_PATH,PRIVATE_EBAY_DETAIL_PATH,PRIVATE_EBAY_CAPABILITY_PATH,PRIVATE_EBAY_PHOTO_PATH].includes(url.pathname)||url.search||request.method!=="POST")return reply("not_found",404);
  if(!/^application\/json(?:\s*;.*)?$/i.test(request.headers.get("content-type")||""))return reply("invalid_request",400);
  try{
   const session=await loadSession(request,env);
   if(!session)return deny("SESSION_MISSING_OR_EXPIRED");
   if(normalizeEmail(session.emailNorm)!==owner)return deny("OWNER_SESSION_MISMATCH");
+  if(url.pathname===PRIVATE_EBAY_PHOTO_PATH){
+   try{return await readPhoto(JSON.parse(await boundedText(request,MAX_INPUT)),session);}
+   catch{return reply("not_found",404);}
+  }
   if(url.pathname===PRIVATE_EBAY_CAPABILITY_PATH){
    if(!env.EBAY_PRODUCTION_CLIENT_ID||!env.EBAY_PRODUCTION_CLIENT_SECRET)return deny("EBAY_CREDENTIALS_NOT_CONFIGURED");
    if(!env.ASSETS)return deny("ASSETS_NOT_CONFIGURED");
@@ -138,6 +144,11 @@ export async function handlePrivateEbaySearch(request,env,{loadSession,loadCatal
   headers.set("cache-control","private, no-store");
   headers.set("x-frame-options","DENY");
   headers.set("content-security-policy","default-src 'none'; frame-ancestors 'none'");
+  if(result.ok&&request.headers.get("x-grailraven-photos")==="1"){
+   const data=await result.json();
+   try{await grantPhotos(data,session);}catch{/* Preserve text search even when images are unavailable. */}
+   return Response.json(data,{headers});
+  }
   return new Response(result.body,{status:result.status,headers});
  }catch{note("PRIVATE_SEARCH_UNAVAILABLE");return reply("marketplace_temporarily_unavailable",503);}
 }

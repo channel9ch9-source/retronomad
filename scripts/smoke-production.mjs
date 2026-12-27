@@ -64,6 +64,9 @@ async function verify(){
   assert(searchPage.body.includes('id="privateSearchAccess"'),"Private access recovery UI missing");
   assert(searchPage.body.includes('id="applySampleFilters"'),"Manual comparison setup missing");
   const preview=await fetchText("/"+previewPath);
+  assert(searchPage.body.includes('id="ownerPhotoCheck"')&&preview.body.includes("x-grailraven-photos"),"Owner photo client missing");
+  const reader=await fetchText("/owner-photo-worker.js?v=1");
+  assert(reader.response.status===200&&reader.body.includes("ZXingWASM"),"Browser photo reader missing");
   assert(preview.body.includes("Compare a manual eBay sample")&&preview.body.includes("privateSampleSetup"),"Manual comparison client missing");
   assert(preview.body.includes("Retry access"),"Private access retry missing");
   assert(preview.response.status===200&&preview.body.includes("x-grailraven-search-remaining"),"Search preview client version mismatch");
