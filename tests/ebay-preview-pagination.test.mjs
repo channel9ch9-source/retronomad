@@ -751,3 +751,56 @@ test("a possible group is a caution within a tier and never excludes a multi-dis
   assert.equal(h.calls.length,3);
  }
 });
+
+test("Dreamcast codes identify possible mix-ups across views without proving a release",async()=>{
+ const clues=[
+  ["Requested title print","Requested platform print","PAL print","AI: possible front cover"],["Possible serial MK-51184-50"],
+  ["Possible serial MK-51059-50","DISC 2 OF 3 wording"],["Barcode 5060004761302"],
+  ["Possible serial MK-51059-51"],["Barcode 5060004761289"],["Possible serial MK-55555-50"]
+ ];
+ class Worker{
+  postMessage(){this.onmessage({data:{checks:["vision","barcode","print"],clues:clues.shift()}});}
+  terminate(){}
+ }
+ const candidates=Array.from({length:6},(_,i)=>({...row("x"+i,"Copy "+i,i<=1?"NEEDS_REVIEW":"LIKELY_MATCH",1),
+  ...(i===0?{photoGap:"pal",unresolved:1}:{}),photoGrants:i===0?[{},{}]:[{}]}));
+ const h=harness([{candidates},...clues.map(()=>new Response("img"))],{owner:true,Worker});
+ vm.runInNewContext(await readFile(new URL("../release-evidence.js",import.meta.url),"utf8"),{window:h.window});
+ for(const name of ["Shenmue","Shenmue II"])h.window.RELEASE_EVIDENCE.push([name,"Dreamcast","original","serial","MK-55555-50","PAL_EUROPE","high"]);
+ h.get("ownerPhotoCheck").checked=true;
+ await h.api.init();await h.api.run({game:"Shenmue",platform:"Dreamcast",completeness:"cib"},h.get("searchStatus"));
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.ok(h.button("Likely matches (3)"));
+ const lines=h.all(h.get("liveResults")).map(n=>n.textContent).join("\n");
+ assert.match(lines,/MK-51059-50 fits the Shenmue reference/);
+ assert.match(lines,/MK-51184-50 points to Shenmue II/);
+ assert.match(lines,/5060004761302 points to Shenmue II/);
+ assert.doesNotMatch(lines,/Photo code (MK-51059-51|5060004761289|MK-55555-50)/);
+ assert.doesNotMatch(lines,/Likely match — seller \+ photo/);
+ assert.deepEqual(h.titles().slice(0,3),["Copy 3","Copy 4","Copy 5"]);
+});
+
+test("Check contents isolates reviews, survives edition changes and never promotes AI hints",async()=>{
+ const clues=[["AI: possible booklet"],["AI: possible multi-game group"],["NTSC print"]];
+ class Worker{
+  postMessage(){this.onmessage({data:{checks:["vision","barcode","print"],clues:clues.shift()}});}
+  terminate(){}
+ }
+ const candidates=Array.from({length:4},(_,i)=>({...row("x"+i,"Copy "+i,"NEEDS_REVIEW",10+i),
+   contentsOnlyReview:i<3,completeness:"unknown",photoGrants:i<3?[{}]:[],
+   strictEdition:{tier:"NEEDS_REVIEW",cautions:["Edition","Contents"],evidence:[],rank:5}}));
+ const h=harness([{candidates},...clues.map(()=>new Response("img"))],{owner:true,Worker});
+ h.get("ownerPhotoCheck").checked=true;
+ await h.api.init();await h.api.run({game:"Shenmue",platform:"Dreamcast",completeness:"cib",excludeBundles:true,editionPreference:"any"},h.get("searchStatus"));
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.ok(h.button("Likely matches (0)"));
+ assert.equal(h.titles()[0],"Copy 0");
+ h.button("Check contents (1)").events.click();
+ assert.deepEqual(h.titles(),["Copy 0"]);
+ assert.ok(h.all(h.get("liveResults")).some(n=>n.textContent.includes("separate Passport disc")));
+ assert.equal(h.api.switchRelease("budget-ok"),true);
+ assert.ok(!h.button("Check contents (1)"));
+ assert.equal(h.api.switchRelease("any"),true);
+ assert.ok(h.button("Check contents (1)"));
+ assert.equal(h.calls.length,5);
+});

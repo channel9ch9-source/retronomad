@@ -31,6 +31,7 @@ function publicCandidate(row,{detail=false}={}){
   rank:row.presentation.rank,currency:row.currency,condition:row.conditionText||"",tier:row.presentation.tier,evidence:row.presentation.evidence,cautions:row.presentation.cautions,
   edition:row.classification?.edition||"",completeness:row.classification?.completeness||"",market:row.classification?.marketBucket||"",
   ...(row.presentation.photoGap?{photoGap:row.presentation.photoGap,unresolved:row.presentation.unresolved}:{}),
+  ...(row.presentation.contentsOnlyReview===true?{contentsOnlyReview:true}:{}),
   ...(row.presentation.editionOnlyReview===true?{editionOnlyReview:true}:{}),
   ...(row.copyEvidence?{copyEvidence:row.copyEvidence}:{}),
   ...(row.regionEvidence?{regionEvidence:row.regionEvidence}:{}),
@@ -99,6 +100,7 @@ export async function handleEbaySearch(request,{enabled=false,identityResolver,c
     const [alt]=alternate.rank([alternate.evaluate(byId.get(c.itemId))]);
     const {tier,rank,evidence,cautions}=alt.presentation;
     c[broad?"strictEdition":"anyEdition"]={tier,rank,evidence,cautions,
+     ...(alt.presentation.contentsOnlyReview?{contentsOnlyReview:true}:{}),
      ...(alt.presentation.editionOnlyReview?{editionOnlyReview:true}:{}),
      ...(alt.presentation.photoGap?{photoGap:alt.presentation.photoGap,unresolved:alt.presentation.unresolved}:{})};
    }

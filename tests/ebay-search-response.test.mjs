@@ -354,8 +354,10 @@ test("changing edition on the private first page matches a fresh search with all
  const broad=await run("any");
  assert.equal(strict.filter(c=>c.tier==="LIKELY_MATCH").length,1);
  assert.deepEqual(broad.flatMap((r,i)=>r.tier==="LIKELY_MATCH"?[i]:[]),[0,1,4,11]);
- for(const [i,{tier,rank,evidence,cautions}] of broad.entries()){
-  assert.deepEqual(strict[i].anyEdition,{tier,rank,evidence,cautions});
+ assert.deepEqual(broad.flatMap((r,i)=>r.contentsOnlyReview?[i]:[]),[2]);
+ assert.ok(!broad[2].photoGap);
+ for(const [i,{tier,rank,evidence,cautions,contentsOnlyReview}] of broad.entries()){
+  assert.deepEqual(strict[i].anyEdition,{tier,rank,evidence,cautions,...(contentsOnlyReview?{contentsOnlyReview}:{} )});
  }
  for(const i of [3,5,7,9])assert.equal(broad[i].tier,"EXCLUDED");
  for(const i of [2,6,8,10])assert.equal(broad[i].tier,"NEEDS_REVIEW");

@@ -40,3 +40,21 @@ test("the fast photo path still reads a barcode even if scene classification fai
  assert.equal(scans,1);
  assert.equal(ocr,0);
 });
+
+test("Dreamcast print keeps complete serials on one confident line, including separated suffixes",async()=>{
+ const worker=await readFile(new URL("../owner-photo-worker.js",import.meta.url),"utf8");
+ const {inspectText}=vm.runInNewContext(worker+'\n;({inspectText})',{
+  self:{location:{origin:"https://fixture.invalid"}},importScripts(){},
+  Tesseract:{createWorker:async()=>({setParameters(){}})},ZXingWASM:{prepareZXingModule(){}}
+ });
+ const read=(line,platform="Dreamcast")=>{
+  const tsv=line.split("/").flatMap((s,i)=>s.split(" ").map((w,j)=>
+   [5,1,1,1,i,j,0,0,20,10,w==="51058"?84:90,w].join("\t"))).join("\n");
+  return [...inspectText(tsv,"Shenmue",platform)];
+ };
+ assert.deepEqual(read("MK 51059 50/T - 7022D - 50/SHENMUE PASSPORT/DISC 2 OF 3"),
+  ["Possible serial MK-51059-50","Possible serial T-7022D-50","Shenmue Passport wording","DISC 2 OF 3 wording"]);
+ for(const line of ["MK 51058 50","MK 51059/50","MK 51O59 50","MK 51059","MK 510590 50","T 7022 50","MK 51059 50 2"])
+  assert.deepEqual(read(line),[]);
+ assert.deepEqual(read("MK 51059 50","PS2"),[]);
+});
