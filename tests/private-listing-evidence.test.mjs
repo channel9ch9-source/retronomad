@@ -348,3 +348,16 @@ test("only a single unresolved private requirement can use corroborating photo e
  for(const options of [{englishRequired:true},{releasePreference:"uk-only"},{maxDeliveredGbp:50}])
   assert.deepEqual(await gaps(1,["PAL complete","original release complete"],options),["-","-"]);
 });
+
+test("unnumbered originals paired with a catalogued sequel are sets, while disc and case counts stay single",async()=>{
+ const listing=title=>({title:"Neon Rally "+title+" Dreamcast PAL CIB"});
+ const pairs=["1 and 2","1 & II","1+2","I and II"].map(listing);
+ expectTier(await evaluate(6,pairs,{editionPreference:"any"}),"EXCLUDED");
+ const controls=["1/2","1 and 2 discs","1 and 2 cases","1 and 2 bonus discs","1 and 2 days","1 and 2 sold separately","1 and 2 demo","1 and 2?","1 and 4","4 discs 2 cases"].map(listing);
+ const singles=await evaluate(6,controls,{editionPreference:"any"});
+ assert.ok(singles.every(r=>!r.classification.isBundle));
+ assert.equal(singles.at(-1).presentation.tier,"LIKELY_MATCH");
+ const [allowed]=await evaluate(6,[pairs[0]],{editionPreference:"any",excludeBundles:false});
+ assert.equal(allowed.classification.isBundle,true);
+ assert.notEqual(allowed.presentation.tier,"LIKELY_MATCH");
+});
