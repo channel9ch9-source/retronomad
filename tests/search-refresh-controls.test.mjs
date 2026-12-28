@@ -21,7 +21,7 @@ test("Search invalidates an existing selection when platform and relevant filter
  assert.match(page,/platformButtons\.forEach\(button=>button\.addEventListener\("click",[\s\S]*?setSelectedPlatform\(button\.dataset\.platform\);\s*markResultsNeedRefresh\(\);/);
  assert.match(page,/const changed=\(\)=>\{syncLegacyFields\(\);resetSaveButtonLabel\(\);markResultsNeedRefresh\(\);\}/);
  assert.match(page,/id="regionUs" type="checkbox"/);
- assert.match(page,/input\.checked=!input\.checked;sw\.classList\.toggle\("on",input\.checked\);resetSaveButtonLabel\(\);markResultsNeedRefresh\(\);/);
+ assert.match(page,/input\.checked=!input\.checked;sw\.classList\.toggle\("on",input\.checked\);syncLegacyFields\(\);resetSaveButtonLabel\(\);markResultsNeedRefresh\(\);/);
  assert.match(page,/syncLegacyFields\(\);resetSaveButtonLabel\(\);markResultsNeedRefresh\(\);\s*\}\);\s*document\.querySelector\("#mobileFilterButton"\)/);
  assert.match(page,/gameInput\.addEventListener\("input",e=>\{\s*window\.GrailRavenUSMarketplace\?\.stop\(\);/);
 });
@@ -81,7 +81,7 @@ test("saving and reopening a hunt keeps a blank price blank and restores bundle 
  const server=await readFile(new URL("../backend/alerts-worker.js",import.meta.url),"utf8");
  const fields=new Map();
  const document={querySelector(id){
-  if(!fields.has(id))fields.set(id,{classList:{toggle(){}},setAttribute(key,value){this[key]=value;}});
+  if(!fields.has(id))fields.set(id,{selectedOptions:[{text:"Test option"}],classList:{toggle(){}},setAttribute(key,value){this[key]=value;}});
   return fields.get(id);
  }};
  const window={};
@@ -199,5 +199,19 @@ test("saved hunts never fall back from a missing ID or ambiguous title to the fi
   const expected=games.some(g=>g.id===catalogueId)?catalogueId:null;
   assert.equal(selected,expected);
   assert.equal(ctx.window.currentHuntId,expected?"saved":null);
+ }
+});
+
+test("fresh owner defaults preserve restored hunts, edits and delayed price entry",()=>{
+ const code=page.slice(page.indexOf("// Preserve saved hunts"),page.indexOf("function changeReleaseScope"));
+ for(const [search,edited,value] of [["",false,""],["?hunt=saved",false,""],["",true,""],["",false,"25"]]){
+  const events={},targets=[];
+  const panel={addEventListener:(name,fn)=>events[name]=fn};
+  const document={querySelector:id=>id==="#searchFilters"?panel:{value},addEventListener:panel.addEventListener};
+  vm.runInNewContext(code,{document,location:{search},URLSearchParams,applyTargetToVisibleFilters:t=>targets.push({...t})});
+  assert.equal(targets.length,0);
+  if(edited)events.change({target:{matches:()=>true}});
+  events.ownerSearchReady();
+  assert.deepEqual(targets,search||edited||value?[]:[{releasePreference:"pal-compatible",editionPreference:"any",completeness:"cib",englishRequired:false}]);
  }
 });

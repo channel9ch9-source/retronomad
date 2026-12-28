@@ -259,6 +259,9 @@ export function applyPrivateCopyEvidence(row,target,identityResolver){
  const copyEvidence=collectPrivateCopyEvidence(row),c={...row.classification};
  c.englishFriendly=copyEvidence.englishMaterials==="SUPPORTED"?true:copyEvidence.englishMaterials==="CONTRADICTED"?false:null;
  if(!c.isBundle&&target&&hasPrivateGameSet(row,target,identityResolver))c.isBundle=true;
+ if(row.partialSummary)c.conflicts=[...new Set([...c.conflicts,"Marketplace summary is truncated. Check the listing details."])];
+ if(target?.completeness==="cib"&&[row.title,row.description,row.sellerDescriptionEvidence].some(t=>/\b(?:game|disc|disk|case|box|manual) only\b/i.test(t||"")))
+  c.conflicts=[...new Set([...c.conflicts,"Check which components are included."])];
  const prior=c.completeness;
  contentsWarnings(row,c);
  c.completeness=refinePrivateCompleteness(row,c);

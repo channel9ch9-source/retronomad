@@ -201,3 +201,10 @@ test("seller fields preserve only bounded labelled blocks and keep prose qualifi
  assert.equal(extract("Edition: first print?<br>Region: UK PAL"),"Edition: first print? Region: UK PAL");
  assert.equal(extract("Region: UK PAL<br>Edition: First print<script>hidden</script>"),"");
 });
+
+test("general search keeps the previous size bound and does not opt into extra summary data",async()=>{
+ const {client,calls}=mock();
+ await assert.rejects(client.search(target,{limit:100}),{code:"invalid_limit"});
+ await client.search(target,{limit:50});
+ assert.equal(new URL(calls.at(-1).url).searchParams.has("fieldgroups"),false);
+});

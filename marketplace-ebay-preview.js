@@ -212,7 +212,7 @@
   if(!comparable())return;
   const broad=active.target.editionPreference==="any";
   const next=broad?active.strictScope:"any";
-  const label=broad?(next==="original"?"Restore Original only":"Restore Original or reissue"):"Try Any edition";
+  const label=broad?(active.startedBroad?"Require original or reissue":next==="original"?"Restore Original only":"Restore Original or reissue"):"Try Any edition";
   const line=append(output,"div","v2-preview-note");
   const button=append(line,"button","gr-compare-button",label);
   button.type="button";
@@ -222,7 +222,16 @@
    select.value=next;
    select.dispatchEvent(new Event("change"));
   });
-  append(line,"span","",broad?" Any edition includes unstated releases. Other filters still apply.":" Accept unstated and other editions on these listings. No extra request.");
+  // Run the exact same photo checks on a disposable copy for the alternative count.
+  const altTarget={...active.target,editionPreference:next};
+  let count=0;
+  for(const row of active.data.candidates){
+   const alt={...row,editionOnlyReview:false,photoGap:null,unresolved:0,...(broad?row.strictEdition:row.anyEdition)};
+   const frames=observations.get(row);
+   if(frames)applyPhotoEvidence(alt,frames,altTarget);
+   if(alt.tier==="LIKELY_MATCH")count++;
+  }
+  append(line,"span",""," "+count+" likely with "+(broad?"release evidence required":"Any edition, including unstated releases")+". Same listings, no extra request.");
  }
  function resolvePhotoGap(row,frames,found){
   if(row.tier!=="NEEDS_REVIEW"||!row.photoGap||!row.unresolved||
@@ -591,6 +600,8 @@
    if(focusView&&view===key)button.focus?.({preventScroll:true});
   }
   releaseComparison(output);
+  if(ownerEnabled&&Number.isInteger(data.summaryCount)&&!active.additionalPages)
+   append(summary,"span","",data.summaryCount+" of "+rows.length+" listings had extra summary text");
   if(rows.some(r=>r.photoReview)){
    const added=rows.filter(r=>r.photoReview?.assisted).length;
    append(summary,"span","",added+" additional likely "+(added===1?"match":"matches")+" from photos");
@@ -810,11 +821,14 @@
    clearTimeout(expiry);
    cancelPhotos();
    active={data,target,additionalPages:0,unavailable:new Set(data.unavailableIds||[]),expiresAt:Date.now()+300000};
-   if(ownerEnabled&&!expanded&&["original","budget-ok"].includes(target.editionPreference)&&data.candidates.every(r=>r.anyEdition)){
-    active.strictScope=target.editionPreference;
+   const startedBroad=target.editionPreference==="any";
+   if(ownerEnabled&&!expanded&&["any","original","budget-ok"].includes(target.editionPreference)&&
+     data.candidates.every(r=>startedBroad?r.strictEdition:r.anyEdition)){
+    active.startedBroad=startedBroad;
+    active.strictScope=startedBroad?"budget-ok":target.editionPreference;
     for(const row of data.candidates){
      const {tier,rank,evidence,cautions,editionOnlyReview,photoGap,unresolved}=row;
-     row.strictEdition={tier,rank,evidence,cautions,editionOnlyReview,photoGap,unresolved};
+     row[startedBroad?"anyEdition":"strictEdition"]={tier,rank,evidence,cautions,editionOnlyReview,photoGap,unresolved};
     }
    }
    render();photoCheck(data.candidates);
@@ -845,6 +859,7 @@
   if(ownerEnabled&&$("ownerReleaseScope")){
    $("legacyReleaseScope").hidden=true;
    $("ownerReleaseScope").hidden=false;
+   document.dispatchEvent?.(new Event("ownerSearchReady"));
   }
   if(ownerEnabled&&$("ownerPhotoCheck")){
    $("ownerPhotoTools").hidden=false;

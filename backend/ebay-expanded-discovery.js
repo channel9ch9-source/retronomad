@@ -52,7 +52,7 @@ function queryCoverage(pages,rows,partial){
 }
 export async function expandedPrivateDiscovery(target,{identityResolver,client,reserve,limit=20,detailLimit=2,releaseReferenceIndex}={}){
  const game=identityResolver?.resolveDiscoveryRecord?.(target);
- if(!game||!Number.isInteger(limit)||limit<1||limit>50||!Number.isInteger(detailLimit)||detailLimit<0||detailLimit>4)throw Error("invalid_discovery_target");
+ if(!game||!Number.isInteger(limit)||limit<1||limit>100||!Number.isInteger(detailLimit)||detailLimit<0||detailLimit>4)throw Error("invalid_discovery_target");
  const evaluator=createEbayRowEvaluator({...target,game:game.title,catalogueId:game.id},{identityResolver,privateEvidence:true,releaseReferenceIndex});
  const variants=planPrivateExpandedQueries(game,{identityResolver});
  if(!variants.length)return {error:"no_safe_query",status:400};
@@ -66,8 +66,9 @@ export async function expandedPrivateDiscovery(target,{identityResolver,client,r
   if(!allowed){stats.stopReason="BUDGET";break;}
   stats.attempted++;
   let page;
-  try{page=await client.search({...target,game:game.title},{limit,offset:0,...(variant===null?{}:{queryVariant:variant})});
-   if(!Array.isArray(page?.rows)||page.rows.length>limit||page.rows.some(row=>!validId(row?.externalId)))throw Error("invalid_provider_page");
+  const pageSize=variant===null?limit:Math.min(50,limit);
+  try{page=await client.search({...target,game:game.title},{limit:pageSize,offset:0,...(variant===null?{}:{queryVariant:variant})});
+   if(!Array.isArray(page?.rows)||page.rows.length>pageSize||page.rows.some(row=>!validId(row?.externalId)))throw Error("invalid_provider_page");
   }catch{stats.stopReason="PROVIDER";break;}
   stats.completed++;
   pages.push(new Set(page.rows.map(row=>row.externalId)));

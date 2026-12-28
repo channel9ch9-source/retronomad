@@ -360,5 +360,25 @@ test("changing edition on the private first page matches a fresh search with all
  for(const i of [3,5,7,9])assert.equal(broad[i].tier,"EXCLUDED");
  for(const i of [2,6,8,10])assert.equal(broad[i].tier,"NEEDS_REVIEW");
  assert.ok(broad.every(r=>!r.anyEdition));
+ for(const [i,{tier,rank,evidence,cautions,editionOnlyReview}] of strict.entries()){
+  assert.deepEqual(broad[i].strictEdition,{tier,rank,evidence,cautions,...(editionOnlyReview?{editionOnlyReview}:{} )});
+ }
  assert.ok((await run("original",false)).every(r=>!r.anyEdition));
+});
+
+test("expansion preserves the larger first page and continues without skipping or repeating a page",async()=>{
+ const limits=[];
+ const options={enabled:true,allowExpanded:true,limit:100,identityResolver,reserve:()=>true,client:{
+  search:async(t,{limit,offset})=>{
+   limits.push([limit,offset]);
+   return {rows:[],hasMore:true};
+  }
+ }};
+ const first=await (await handleEbaySearch(new Request(url+"&discovery=expanded"),options)).json();
+ assert.equal(first.nextOffset,100);
+ assert.deepEqual(limits.shift(),[100,0]);
+ assert.ok(limits.length>0&&limits.every(([limit,offset])=>limit===50&&offset===0));
+ const second=await (await handleEbaySearch(new Request(url+"&offset="+first.nextOffset),options)).json();
+ assert.deepEqual(limits.at(-1),[100,100]);
+ assert.equal(second.nextOffset,200);
 });

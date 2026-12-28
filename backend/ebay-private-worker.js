@@ -119,7 +119,7 @@ export async function handlePrivateEbaySearch(request,env,{loadSession,loadCatal
   if(!input)return reply("invalid_request",400);
   const identityResolver=await loadCatalogue(env,origin);
   const releaseReferenceIndex=loadPrivatePilotReference(env,identityResolver);
-  const provider=clientFactory({clientId:env.EBAY_PRODUCTION_CLIENT_ID,clientSecret:env.EBAY_PRODUCTION_CLIENT_SECRET});
+  const provider=clientFactory({ownerSearch:true,clientId:env.EBAY_PRODUCTION_CLIENT_ID,clientSecret:env.EBAY_PRODUCTION_CLIENT_SECRET});
   // A separate low ceiling for owner-only trials. No quota bypass, and do not
   // create schema on request. Missing DB table causes reserve to fail closed.
   const budget=budgetFactory(env.DB,privateLimits);
@@ -145,7 +145,7 @@ export async function handlePrivateEbaySearch(request,env,{loadSession,loadCatal
   };
   const client={search:tracked("search")};
   if(typeof provider.getItem==="function")client.getItem=tracked("getItem");
-  const result=await handleEbaySearch(input,{enabled:true,identityResolver,client,reserve,limit:50,detailLimit:4,allowExpanded:true,releaseReferenceIndex});
+  const result=await handleEbaySearch(input,{enabled:true,identityResolver,client,reserve,limit:100,detailLimit:4,allowExpanded:true,releaseReferenceIndex});
   const headers=new Headers(result.headers);
   if(result.status===503)headers.set("x-grailraven-search-failure",stage);
   const snapshot=await budget.snapshot?.("interactive");
