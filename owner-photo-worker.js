@@ -38,6 +38,13 @@ function inspectText(tsv,game,platform){
  const words=new Set();
  for(const parts of lines.values()){
   const line=parts.join(" ");
+  // Accept separated Dreamcast codes only as a full, confident line.
+  // Preserve every digit and suffix. Do not repair OCR substitutions.
+  if(platform==="Dreamcast"){
+   const code=line.replace(/ *- */g,"-").replace(/ /g,"-");
+   if(/^(?:MK-\d{5}|T-\d{4,5}D)-\d{2}$/.test(code))clues.add("Possible serial "+code);
+   if(line==="SHENMUE PASSPORT")clues.add("Shenmue Passport wording");
+  }
   if(title.length>=5&&!line.includes("?")&&normalize(line)===title)clues.add("Requested title print");
   if(consoleMark&&line===consoleMark)clues.add("Requested platform print");
   if(/^(?:PAL|NTSC(?:-J|-U)?|PLATINUM|GREATEST HITS|ESSENTIALS)$/.test(line))clues.add(line+" print");

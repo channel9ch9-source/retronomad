@@ -133,7 +133,7 @@
   abort.done=(async()=>{
    if(previous)await previous.done;
    if(!valid())return;
-   const worker=new Worker("/owner-photo-worker.js?v=4");
+   const worker=new Worker("/owner-photo-worker.js?v=5");
    abort.signal.addEventListener("abort",()=>worker.terminate(),{once:true});
    const results=new Map();
    let vision=0,barcodes=0,prints=0,alternates=0,inspected=0,clues=0,finished=0,partial=false;
@@ -204,7 +204,7 @@
   active.view="all";
   for(const row of active.data.candidates){
    const state=value==="any"?row.anyEdition:row.strictEdition;
-   Object.assign(row,{editionOnlyReview:false,photoGap:null,unresolved:0},state);
+   Object.assign(row,{editionOnlyReview:false,contentsOnlyReview:false,photoGap:null,unresolved:0},state);
    const frames=observations.get(row);
    if(frames)applyPhotoEvidence(row,frames,active.target);
   }
@@ -230,7 +230,7 @@
   const altTarget={...active.target,editionPreference:next};
   let count=0;
   for(const row of active.data.candidates){
-   const alt={...row,editionOnlyReview:false,photoGap:null,unresolved:0,...(broad?row.strictEdition:row.anyEdition)};
+   const alt={...row,editionOnlyReview:false,contentsOnlyReview:false,photoGap:null,unresolved:0,...(broad?row.strictEdition:row.anyEdition)};
    const frames=observations.get(row);
    if(frames)applyPhotoEvidence(alt,frames,altTarget);
    if(alt.tier==="LIKELY_MATCH")count++;
@@ -258,6 +258,34 @@
     return "Seller lists all discs and case. Photo suggests a matching manual. Confirm inclusion.";
   }
  }
+ // The legacy catalogue links identifiers to games, not individual copies.
+ // Never infer an edition, packaging language or disc inventory from a code.
+ function dreamcastClues(target,found){
+  if(target.platform!=="Dreamcast"||!Array.isArray(window.RELEASE_EVIDENCE))return {};
+  const rows=window.RELEASE_EVIDENCE.filter(r=>r[1]==="Dreamcast");
+  const title=s=>s.trim().toLowerCase();
+  if(!rows.some(r=>title(r[0])===title(target.game)))return {};
+  const notes=[];
+  let mismatch=false;
+  for(const clue of found){
+   const kind=clue.startsWith("Possible serial ")?"serial":clue.startsWith("Barcode ")?"barcode":null;
+   if(!kind)continue;
+   const value=clue.split(" ").pop();
+   const matches=rows.filter(r=>r[3]===kind&&r[4]===value);
+   if(new Set(matches.map(r=>title(r[0]))).size!==1||!matches.some(r=>["verified_v2","high"].includes(r[6])))continue;
+   const game=matches[0][0];
+   if(title(game)!==title(target.game)){
+    mismatch=true;
+    notes.unshift("Photo code "+value+" points to "+game+". Check which game is included.");
+   }else notes.push("Photo code "+value+" fits the "+game+" reference. It cannot confirm the edition or contents.");
+  }
+  return {mismatch,reference:notes.join(" ")};
+ }
+ function contentsPrompt(target){
+  return target.platform==="Dreamcast"&&target.game.toLowerCase()==="shenmue"?
+   "Check for game discs 1, 2 and 3, the separate Passport disc, the cases and the manual.":
+   "Check that the case, manual and all game discs are included.";
+ }
  function applyPhotoEvidence(row,frames,target){
   observations.set(row,frames);
   const notes=[],found=new Set(),codes=new Set(),views=[];
@@ -274,11 +302,12 @@
   const original=target.editionPreference==="original"||["Original","Original / black label"].includes(row.edition);
   const manual=found.has("Booklet artwork")||found.has("Manual heading");
   const disc=found.has("Disc artwork")||[...found].some(c=>/^DISC [1-9]/.test(c));
-  const conflict=[...found].some(c=>/^NTSC/.test(c)||original&&/^(PLATINUM|GREATEST HITS|ESSENTIALS) print$/.test(c))||
+  const {reference,mismatch}=dreamcastClues(target,found);
+  const conflict=mismatch||[...found].some(c=>/^NTSC/.test(c)||original&&/^(PLATINUM|GREATEST HITS|ESSENTIALS) print$/.test(c))||
    manual&&["no_manual","disc_only"].includes(row.completeness)||codes.size>1;
   if(conflict){
-   row.tier="NEEDS_REVIEW";delete row.editionOnlyReview;
-   const warning=codes.size>1?"Different barcodes appear in the photos. Check which package is for sale.":
+   row.tier="NEEDS_REVIEW";delete row.editionOnlyReview;delete row.contentsOnlyReview;
+   const warning=mismatch?reference:codes.size>1?"Different barcodes appear in the photos. Check which package is for sale.":
     "Check a possible photo conflict with the release or contents.";
    row.cautions=[warning,...(row.cautions||[])];
   }
@@ -287,7 +316,7 @@
   const assisted=complete&&!conflict&&resolvePhotoGap(row,frames,found);
   if(assisted){
    row.tier="LIKELY_MATCH";
-   delete row.editionOnlyReview;
+   delete row.editionOnlyReview;delete row.contentsOnlyReview;
    row.cautions=row.cautions.slice(row.unresolved);
    row.evidence=[...row.evidence,assisted];
   }
@@ -303,7 +332,7 @@
   const possibleGroup=found.has("AI: possible multi-game group");
   const priority=!conflict&&row.tier==="NEEDS_REVIEW"&&!possibleGroup?
    Math.max(contents,release ? 0.5 : 0,visual):0;
-  row.photoReview={read:frames.filter(Boolean).length,total:row.photoGrants?.length||frames.length,notes,views,priority,conflict,assisted,possibleGroup};
+  row.photoReview={read:frames.filter(Boolean).length,total:row.photoGrants?.length||frames.length,notes,views,priority,conflict,assisted,possibleGroup,reference};
  }
 
  function stop(){cancelPhotos();controller?.abort();controller=null;detailController?.abort();detailController=null;clearTimeout(expiry);expiry=null;active=null;if(enabled())$("liveResults")?.replaceChildren();}
@@ -391,6 +420,7 @@
   if(!info)return "No photo check";
   if(!info.read)return "Photo check unavailable. Use seller evidence.";
   return [info.total===1?"":info.read+" of "+info.total+" photos read.",
+   info.reference,
    info.conflict?"Possible conflict. Check the seller’s photos.":"",
    info.notes.length?info.notes.join(". ")+".":"No clear photo clues.",
    "Artwork or print alone cannot confirm contents."].filter(Boolean).join(" ");
@@ -594,9 +624,13 @@
    ["checked","Details checked",r=>r.autoInspected===true||r.detailLoaded===true]
   ];
   const editionReview=r=>r.tier==="NEEDS_REVIEW"&&r.editionOnlyReview===true;
+  const checkGroup=r=>target.excludeBundles&&r.photoReview?.possibleGroup;
+  const contentsReview=r=>r.tier==="NEEDS_REVIEW"&&r.contentsOnlyReview===true&&
+   !r.photoReview?.conflict&&!checkGroup(r);
   const bothClues=r=>r.tier==="NEEDS_REVIEW"&&r.photoReview?.priority===2&&!r.photoReview.conflict;
   const withClues=r=>r.photoReview?.notes?.length>0;
   const contentsClue=r=>r.photoReview?.notes?.some(note=>/AI: possible (?:booklet|disc)/.test(note));
+  if(candidates.some(contentsReview))views.push(["contents","Check contents",contentsReview]);
   if(candidates.some(contentsClue))views.push(["ai","Possible contents",contentsClue]);
   if(candidates.some(withClues))views.push(["clues","Photo clues",withClues]);
   if(candidates.some(bothClues))views.push(["photos","Booklet + disc clues",bothClues]);
@@ -610,9 +644,8 @@
   // A generic photo clue cannot establish the right game, console or release.
   const remainingCheck=r=>r.tier==="NEEDS_REVIEW"&&!r.photoReview?.conflict&&r.unresolved>0&&
    (r.photoGap==="manual"||r.photoGap==="pal");
-  const priority=r=>r.tier==="LIKELY_MATCH"?0:r.photoReview?.conflict?4:editionReview(r)?1:remainingCheck(r)?2:3;
+  const priority=r=>r.tier==="LIKELY_MATCH"?0:r.photoReview?.conflict?5:editionReview(r)?1:remainingCheck(r)?2:contentsReview(r)?3:4;
   // One multi-disc game can resemble a bundle. Order within each group only.
-  const checkGroup=r=>target.excludeBundles&&r.photoReview?.possibleGroup;
   const groupPenalty=r=>!active.textOrder&&checkGroup(r)?1:0;
   if($("sortResults").selectedIndex===1)visible.sort((a,b)=>(a.itemPrice??Infinity)-(b.itemPrice??Infinity));
   else visible.sort((a,b)=>priority(a)-priority(b)||groupPenalty(a)-groupPenalty(b)||photoRank(b)-photoRank(a)||(b.rank||0)-(a.rank||0));
@@ -651,6 +684,7 @@
   }
   append(summary,"span","",""+rows.filter(r=>r.tier==="EXCLUDED").length+" excluded");
   $("resultNote").textContent=(fixture()?"PRIVATE FIXTURE PREVIEW — no live listings. ":"Private eBay UK preview. ")+rows.filter(r=>r.tier==="EXCLUDED").length+" excluded by your filters. Seller claims and photo clues are unverified. Item price is not a confirmed delivered total. Results expire after 5 minutes.";
+  if(view==="contents")append(output,"p","v2-preview-note","Only the contents filter remains unresolved. "+contentsPrompt(target)+" A photo alone cannot establish what the seller will send.");
   if(view==="edition")append(output,"p","v2-preview-note","Sellers describe these copies as complete. The only filter still flagged is edition. Check the cover and disc photos before buying.");
   if(ownerEnabled){
    const controls=append(output,"div","gr-ebay-controls");
@@ -708,12 +742,14 @@
     if(remainingCheck(row))append(body,"p","v2-meta-line",row.photoGap==="manual"?
      "The seller lists the case and all discs. Check whether the manual is included.":
      "Check the cover and disc for a PAL marking. The seller has not established compatibility.");
+    else if(contentsReview(row))append(body,"p","v2-meta-line","Only contents unclear. "+contentsPrompt(target));
     else if(check)append(body,"p","v2-meta-line","Why review? "+check);
     if(row.photoReview?.priority===2)append(body,"p","v2-meta-line","Check that the seller includes the pictured items and all required discs.");
    }
    if(row.photoReview?.assisted)append(body,"p","v2-meta-line",row.photoReview.assisted);
    if(row.photoReview){
     const info=row.photoReview;
+    if(info.reference&&!info.conflict)append(body,"p","v2-meta-line",info.reference);
     const ai=info.notes.flatMap(n=>n.split(" · ")).filter(n=>n.startsWith("AI: "));
     if(ai.length)append(body,"p","v2-meta-line",[...new Set(ai)].join(" · ")+" — check the photo");
     const panel=append(body,"details","gr-ebay-evidence");
@@ -875,8 +911,8 @@
     active.startedBroad=startedBroad;
     active.strictScope=startedBroad?"budget-ok":target.editionPreference;
     for(const row of data.candidates){
-     const {tier,rank,evidence,cautions,editionOnlyReview,photoGap,unresolved}=row;
-     row[startedBroad?"anyEdition":"strictEdition"]={tier,rank,evidence,cautions,editionOnlyReview,photoGap,unresolved};
+     const {tier,rank,evidence,cautions,editionOnlyReview,contentsOnlyReview,photoGap,unresolved}=row;
+     row[startedBroad?"anyEdition":"strictEdition"]={tier,rank,evidence,cautions,editionOnlyReview,contentsOnlyReview,photoGap,unresolved};
     }
    }
    render();photoCheck(data.candidates);

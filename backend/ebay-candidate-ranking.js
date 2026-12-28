@@ -95,7 +95,7 @@ export function describeEbayCandidate(target,row){
   cautions.every(reason=>reason===missingEdition||reason===missingRelease);
  // Offer a single conditional fact to the owner tab. All other checks must
  // already pass. Unknown reasons fail closed, including new matcher rules.
- let photoGap;
+ let photoGap,contentsOnlyReview=false;
  const seller=[row.title,row.description,row.sellerDescriptionEvidence,...Object.values(row.itemSpecifics||{}).flat()].join(" ");
  if(row.copyEvidence&&identity?.status==="UNIQUE"&&m.state==="REVIEW"&&game&&platform&&!conflict&&
     !row.releaseReference?.discrepancies?.length&&!target.englishRequired&&
@@ -105,10 +105,15 @@ export function describeEbayCandidate(target,row){
   else if(c.completeness==="complete"&&!pal&&row.regionEvidence?.hardwareFamily==="UNKNOWN"&&
     row.regionEvidence.claims.length===0&&cautions.includes("Required region or compatibility is not established.")&&
     cautions.every(r=>PAL_REVIEW.has(r)||r==="Required region or compatibility is not established."))photoGap="pal";
-  else if(pal&&c.completeness==="unknown"&&/\ball (?:game )?discs (?:with|and|[+&]) (?:the )?(?:case|box)\b/i.test(row.title)&&
-    !/\b(?:manual|booklet|instructions|except|excludes?|minus|lost|lacks?)\b/i.test(seller)&&
+  else if(pal&&c.completeness==="unknown"&&
     cautions.includes("Contents are incomplete or unclear.")&&
-    cautions.every(r=>r==="Contents are incomplete or unclear."||r==="Completeness is not confirmed."))photoGap="manual";
+    cautions.every(r=>r==="Contents are incomplete or unclear."||r==="Completeness is not confirmed.")){
+   // The review shortcut may include cases where several parts need checking.
+   // Only the narrower, explicit inventory below can qualify for photo assistance.
+   contentsOnlyReview=true;
+   if(/\ball (?:game )?discs (?:with|and|[+&]) (?:the )?(?:case|box)\b/i.test(row.title)&&
+      !/\b(?:manual|booklet|instructions|except|excludes?|minus|lost|lacks?)\b/i.test(seller))photoGap="manual";
+  }
  }
  const unresolved=photoGap?cautions.length:0;
  if(likely&&market==="UK_VISUAL_REQUIRED")cautions.push("Exact UK package still needs visual confirmation.");
@@ -116,7 +121,7 @@ export function describeEbayCandidate(target,row){
  if(limited&&row.copyEvidence)cautions.push("Catalogue title recognized; detailed physical-release reference coverage is limited.");
  cautions.push("Physical copy and seller claims are not independently verified.");
  if(row.deliveredGbp==null)cautions.push("Delivered price is unconfirmed.");
- return {...(photoGap?{photoGap,unresolved}:{}),...(editionOnlyReview?{editionOnlyReview:true}:{}),tier:likely?"LIKELY_MATCH":"NEEDS_REVIEW",label:likely?"Likely match — seller evidence":"Needs review",evidence,cautions:[...new Set(cautions)],rank};
+ return {...(contentsOnlyReview?{contentsOnlyReview:true}:{}),...(photoGap?{photoGap,unresolved}:{}),...(editionOnlyReview?{editionOnlyReview:true}:{}),tier:likely?"LIKELY_MATCH":"NEEDS_REVIEW",label:likely?"Likely match — seller evidence":"Needs review",evidence,cautions:[...new Set(cautions)],rank};
 }
 export function rankEbayCandidates(target,rows){
  return rows.map(row=>({...row,presentation:describeEbayCandidate(target,row)})).sort((a,b)=>{
