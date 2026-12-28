@@ -102,16 +102,17 @@ export function collectPrivateCopyEvidence(row){
 // or the required number of game discs.
 const media="(?:all (?:(?:[1-9]|two|three|four|five|six) )?)?(?:game )?dis[ck]s?";
 const packaging="(?:box|case|both cases)";
-const instructions="(?:manual|booklet|instructions|instruction (?:book|booklet|manual))";
+const instructions="(?:manuals?|booklets?|instructions|instruction (?:book|booklet|manual))";
 const component="(?:the )?(?:original )?(?:"+media+"|game|"+packaging+"|"+instructions+")";
 const separator="\\s+(?:and|,(?:\\s+and)?)\\s+";
 const componentList=new RegExp("\\b("+component+")"+separator+"("+component+")"+separator+"("+component+")\\b","g");
 const inCase=new RegExp("\\b"+media+" and (?:the )?"+instructions+" in (?:the |its )?(?:original )?"+packaging+"$");
+const boxedSet=new RegExp("\\ball (?:game )?dis[ck]s(?: and | , )"+instructions+" with (?:the )?(?:original )?"+packaging+"$");
 const componentKind=s=>/\b(?:game|dis[ck]s?)$/.test(s)?"disc":/\b(?:cases?|box)$/.test(s)?"case":"manual";
 const negativeContents=/\b(?:not|no|missing|without|only|incomplete|unboxed|partial|separate|separately|individually|replacement|repro|replica|unsealed|resealed|minus|except|excluding|wanted|photocopied)\b/;
 function affirmativeInventory(g){
  if(/\b(?:bonus|demo|spare|soundtrack|sample|extra|guide|holder|pictures?|photos?|example|wanted|looking for|need|seeking|download|digital|display|advert|artwork|reproduction|damaged|requires?|ideal for|fits?|compatible with)\b/.test(g))return false;
- if(inCase.test(g))return true;
+ if(inCase.test(g)||boxedSet.test(g))return true;
  for(const m of g.matchAll(componentList)){
   const suffix=g.slice(m.index+m[0].length).trim();
   if(suffix&&!/^(?:pal|uk|ps1|ps2|dreamcast|included|present|included in sale)$/.test(suffix))continue;
@@ -144,6 +145,23 @@ export function refinePrivateCompleteness(row,c){
  const {full,three,boxedManual}=positiveContents(row);
  if(three||boxedManual)return "complete";
  return c.completeness==="complete"&&full?"complete":"unknown";
+}
+// Scope "only" to the offered components. A count, condition note or
+// postage restriction alone says nothing about the rest of the set.
+function checkPartsOffer(row,c){
+ if(c.itemType!=="GAME"||c.catalogueIdentity?.status!=="UNIQUE"||c.missingGameDisc)return;
+ const title=scopedSellerTitle(row),g=grammarText(title);
+ const subset=/\b(?:cd|dis[ck]s?) ?[1-9](?: and [1-9])? only(?: and (?:the )?(?:manuals?|booklets?))?\b/;
+ const passport=/\bpassport dis[ck](?: and (?:manuals?|booklets?))? only\b/;
+ const offer=g.match(subset)||(c.platform==="Dreamcast"&&c.catalogueIdentity.title==="Shenmue"&&g.match(passport));
+ if(!offer)return;
+ const suffix=g.slice(offer.index+offer[0].length).trim();
+ const claims=norm([title,row.description,row.sellerDescriptionEvidence].join(" "));
+ if(!/^(?:fast post(?:age)?|[12][0-9]{3})?$/.test(suffix)||/[?]|[+&]\s*$/.test(title)||
+    uncertainty.test(claims)||/\b(?:not|no|never|except|all discs|all disks|complete|cib|boxed|sealed|case|box|bonus|soundtrack|demo|photo|picture|tested|scratches|marks|damage|read|plays?|missing|wanted|extra|spare)\b/.test(claims)||
+    row.partialSummary||c.completeness==="complete"){
+  c.conflicts=[...new Set([...c.conflicts,"Check which components are included."])];
+ }else c.completeness="incomplete";
 }
 // Check individual sources before accepting CIB shorthand. A missing bonus
 // disc or a qualified statement is not proof a required game disc is absent.
@@ -287,6 +305,7 @@ export function applyPrivateCopyEvidence(row,target,identityResolver){
  if(target?.completeness==="cib"&&[row.title,row.description,row.sellerDescriptionEvidence].some(t=>/\b(?:game|disc|disk|case|box|manual) only\b/i.test(t||"")))
   c.conflicts=[...new Set([...c.conflicts,"Check which components are included."])];
  const prior=c.completeness;
+ if(target?.completeness==="cib")checkPartsOffer(row,c);
  contentsWarnings(row,c);
  c.completeness=refinePrivateCompleteness(row,c);
  const evidence=editionEvidence(row,c,target,identityResolver);

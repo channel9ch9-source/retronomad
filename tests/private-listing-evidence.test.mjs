@@ -393,3 +393,29 @@ test("contradictions in any source block complete claims without assuming missin
  for(const row of await evaluate(4,["complete your set","complete the set","complete set of discs","complete set of cases","complete manual","complete walkthrough"].map(t=>"PAL "+t),opts))assert.notEqual(row.presentation.tier,"LIKELY_MATCH",row.title);
  expectTier(await evaluate(4,["CIB 4 of 4 discs","CIB manual has no tears","CIB all discs present","complete with case and manual","CIB no discs missing"].map(t=>"PAL "+t),opts),"LIKELY_MATCH");
 });
+
+test("private CIB rejects explicit component offers while keeping counts and qualified claims distinct",async()=>{
+ const opts={editionPreference:"any"};
+ const parts=["CD 2 only","Disc 1 & 2 only + manual","Passport disc and manuals only","Disks 2 and 3 only"];
+ for(const r of await evaluate(4,parts,opts)){
+  assert.equal(r.presentation.tier,"EXCLUDED",r.title);
+  assert.equal(r.classification.completeness,"incomplete");
+  assert.ok(!r.classification.missingGameDisc);
+ }
+ const controls=["PAL disc 1 & 2","PAL CD 2 only has light marks","PAL not CD 2 only","PAL disc 1 & 2 only tested","PAL postage UK only","PAL CIB CD 2 only?","PAL CD 2 only + case"];
+ for(const r of await evaluate(4,controls,opts))assert.notEqual(r.presentation.tier,"EXCLUDED",r.title);
+ const [sequel]=await evaluate(5,["PAL Passport disc and manuals only"],opts);
+ assert.notEqual(sequel.presentation.tier,"EXCLUDED");
+ const [loose]=await evaluate(4,["PAL CD 2 only"],{...opts,completeness:"any"});
+ assert.notEqual(loose.classification.completeness,"incomplete");
+});
+
+test("plural manual inventories need an explicit package and a Japanese title cannot get a PAL shortcut",async()=>{
+ const opts={editionPreference:"any"};
+ expectTier(await evaluate(4,["PAL all discs & manuals with box","PAL all discs, both cases and manuals"],opts),"LIKELY_MATCH");
+ for(const r of await evaluate(4,["PAL all discs & manuals","PAL all discs & manuals with box art","PAL all discs & manuals with box missing","PAL all discs & manuals with box?","PAL bonus discs & manuals with box"],opts))
+  assert.notEqual(r.presentation.tier,"LIKELY_MATCH",r.title);
+ const [foreign,unknown]=await evaluate(4,["Japan sealed","sealed"],opts);
+ assert.ok(!foreign.presentation.photoGap);
+ assert.equal(unknown.presentation.photoGap,"pal");
+});

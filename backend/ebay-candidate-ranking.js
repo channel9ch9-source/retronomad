@@ -103,6 +103,7 @@ export function describeEbayCandidate(target,row){
     !seller.includes("?")&&!/\b(?:stock|illustration|example|unsure|possibly|probably|maybe|might|may|could|if|unknown|unconfirmed|unverified|assume|believe|excluding|excluded|minus|except|replacement|repro\w*|replica|missing|without|only|no|not|incomplete|separately|damaged|import|ntsc|promo|demo|bundle|job lot)\b/i.test(seller)){
   if(editionOnlyReview&&["PS1","PS2"].includes(target.platform))photoGap="platinum";
   else if(c.completeness==="complete"&&!pal&&row.regionEvidence?.hardwareFamily==="UNKNOWN"&&
+    !/\b(?:japan|japanese|usa|north america)\b/i.test(row.title)&&
     row.regionEvidence.claims.length===0&&cautions.includes("Required region or compatibility is not established.")&&
     cautions.every(r=>PAL_REVIEW.has(r)||r==="Required region or compatibility is not established."))photoGap="pal";
   else if(pal&&c.completeness==="unknown"&&
