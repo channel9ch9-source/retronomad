@@ -664,3 +664,65 @@ test("first five sample counts follow the displayed order and leave unknown copi
  assert.doesNotMatch(score(),/First 5 in All copies/);
  assert.equal(h.calls.length,2);
 });
+
+test("a strict-only cover gets deep scans when starting broad, and can survive switching scopes",async()=>{
+ const modes=[];
+ class Worker{
+  postMessage({fast}){
+   modes.push(fast);
+   this.onmessage({data:{checks:fast?["vision","barcode"]:["vision","barcode","print"],
+    clues:modes.length===1?["Requested title print","Requested platform print","AI: possible front cover","PAL print","PLATINUM print"]:[]}});
+  }
+  terminate(){}
+ }
+ const candidates=Array.from({length:9},(_,i)=>({...row("x"+i,"Copy "+i,i===8?"LIKELY_MATCH":"NEEDS_REVIEW",1),
+  strictEdition:{tier:"NEEDS_REVIEW",rank:1,cautions:["Edition"],evidence:[],...(i===8?{photoGap:"platinum",unresolved:1}:{})},
+  photoGrants:[{}]}));
+ const h=harness([{candidates},...candidates.map(()=>new Response("img"))],{owner:true,Worker});
+ h.get("ownerPhotoCheck").checked=true;
+ await h.api.init();await h.api.run({...target,editionPreference:"any"},h.get("searchStatus"));
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.match(h.get("ownerPhotoProgress").textContent,/9 barcode scans · 6 text scans/);
+ assert.equal(h.api.switchRelease("budget-ok"),true);
+ assert.ok(h.button("Likely matches (1)"));
+ assert.equal(h.titles()[0],"Copy 8");
+ assert.equal(h.calls.length,11);
+});
+
+test("paired pictures help rank reviews but never prove contents or override contradictory codes",async()=>{
+ const clues=[["AI: possible booklet"],["AI: possible disc"],["AI: possible booklet"],["Barcode 4012927021163"],["Barcode 1234567890128"],
+  ["Barcode 0711719737025"],["Barcode 711719737025"]];
+ class Worker{
+  postMessage(){this.onmessage({data:{checks:["vision","barcode","print"],clues:clues.shift()}});}
+  terminate(){}
+ }
+ const candidates=[2,1,2,2].map((n,i)=>({...row("x"+i,"Copy "+i,i>1?"LIKELY_MATCH":"NEEDS_REVIEW",i+1),
+  completeness:"unknown",imageUrl:"https://i.ebayimg.com/front.jpg",
+  photoGrants:Array.from({length:n},(_,j)=>({url:"https://i.ebayimg.com/other"+j+".jpg"}))}));
+ const h=harness([{candidates},...clues.map(()=>new Response("img"))],{owner:true,Worker});
+ h.get("ownerPhotoCheck").checked=true;
+ await h.api.init();await h.api.run({...target,completeness:"cib"},h.get("searchStatus"));
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.deepEqual(h.titles(),["Copy 3","Copy 0","Copy 1","Copy 2"]);
+ assert.ok(h.button("Likely matches (1)"));
+ assert.ok(h.all(h.get("liveResults")).some(n=>n.alt==="Alternate view 2 checked by the reader"));
+ assert.ok(h.all(h.get("liveResults")).some(n=>n.textContent.includes("Different barcodes appear")));
+ h.button("Use text order").events.click();
+ assert.deepEqual(h.titles(),["Copy 3","Copy 1","Copy 0","Copy 2"]);
+});
+
+test("missing barcode checks or an unavailable second view prevent a photo upgrade",async()=>{
+ for(const missing of ["barcode","view"]){
+  class Worker{
+   postMessage(){this.onmessage({data:{checks:missing==="barcode"?["vision","print"]:["vision","barcode","print"],
+    clues:["Requested title print","Requested platform print","AI: possible front cover","PAL print"]}});}
+   terminate(){}
+  }
+  const candidate={...row("x","Copy","NEEDS_REVIEW",1),photoGap:"pal",unresolved:1,photoGrants:[{},{}]};
+  const h=harness([{candidates:[candidate]},new Response("img"),new Response("img",{status:missing==="view"?404:200})],{owner:true,Worker});
+  h.get("ownerPhotoCheck").checked=true;
+  await h.api.init();await h.api.run(target,h.get("searchStatus"));
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.ok(h.button("Likely matches (0)"));
+ }
+});

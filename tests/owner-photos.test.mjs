@@ -37,8 +37,26 @@ test("invalid, foreign and expired grants cannot fetch and valid images cannot r
  assert.equal(calls,1);
 });
 
-test("one cover for release marks or one alternate view for booklet checks",async()=>{
+test("lead with a cover for release marks or an alternate for contents, then use spare views",async()=>{
  const candidates=[{...row(1),photoGap:"platinum"},{...row(2),anyEdition:{photoGap:"pal"}},{...row(3),photoGap:"manual"}];
  await grantPhotos({candidates},session);
- assert.deepEqual(candidates.flatMap(r=>r.photoGrants.map(g=>g.url)),[url(1),url(2),url(13)]);
+ assert.deepEqual(candidates.map(r=>r.photoGrants.map(g=>g.url)),[[url(1),url(11)],[url(2),url(12)],[url(13),url(3)]]);
+});
+
+test("strict edition cover gets a slot even on an oversubscribed Any edition page",async()=>{
+ const broad={...row(90),tier:"LIKELY_MATCH",strictEdition:{photoGap:"platinum"}};
+ const candidates=[...Array.from({length:51},(_,i)=>({...row(i),completeness:"unknown"})),broad];
+ await grantPhotos({candidates},session);
+ assert.equal(candidates.flatMap(r=>r.photoGrants||[]).length,50);
+ assert.deepEqual(broad.photoGrants.map(g=>g.url),[url(90)]);
+ assert.equal(candidates.filter(r=>r.photoGrants).length,50);
+});
+
+test("spare views preserve first checks, deep scan capacity and unique URLs per copy",async()=>{
+ const candidates=Array.from({length:5},(_,i)=>({...row(i),photoGap:"manual"}));
+ candidates.push({...row(10),completeness:"unknown",gallery:[url(10),url(11),url(11),url(12)]});
+ candidates.push({...row(13),completeness:"unknown",gallery:[url(13),url(13)]},row(14),row(15));
+ await grantPhotos({candidates},session);
+ assert.deepEqual(candidates.map(r=>r.photoGrants.length),[2,1,1,1,1,2,1,1,1]);
+ assert.deepEqual(candidates[5].photoGrants.map(g=>g.url),[url(11),url(12)]);
 });
