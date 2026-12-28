@@ -100,24 +100,39 @@ export function collectPrivateCopyEvidence(row){
 // Only affirmative contiguous lists of three different physical components
 // qualify. These are seller descriptions, not confirmation of original extras
 // or the required number of game discs.
-const component="(?:(?:the|original|game|instruction)\\s+)*(?:disc|disk|discs|disks|case|box|manual|booklet|instructions)";
+const media="(?:all (?:(?:[1-9]|two|three|four|five|six) )?)?(?:game )?dis[ck]s?";
+const packaging="(?:box|case|both cases)";
+const instructions="(?:manual|booklet|instructions|instruction (?:book|booklet|manual))";
+const component="(?:the )?(?:original )?(?:"+media+"|game|"+packaging+"|"+instructions+")";
 const separator="\\s+(?:and|,(?:\\s+and)?)\\s+";
 const componentList=new RegExp("\\b("+component+")"+separator+"("+component+")"+separator+"("+component+")\\b","g");
-const componentKind=s=>/\b(?:disc|disk|discs|disks)$/.test(s)?"disc":/\b(?:case|box)$/.test(s)?"case":"manual";
-const negativeContents=/\b(?:not|no|missing|without|only|incomplete|unboxed|partial|separate|separately|individually|replacement|repro|replica|unsealed|resealed)\b/;
+const inCase=new RegExp("\\b"+media+" and (?:the )?"+instructions+" in (?:the |its )?(?:original )?"+packaging+"$");
+const componentKind=s=>/\b(?:game|dis[ck]s?)$/.test(s)?"disc":/\b(?:cases?|box)$/.test(s)?"case":"manual";
+const negativeContents=/\b(?:not|no|missing|without|only|incomplete|unboxed|partial|separate|separately|individually|replacement|repro|replica|unsealed|resealed|minus|except|excluding|wanted|photocopied)\b/;
+function affirmativeInventory(g){
+ if(/\b(?:bonus|demo|spare|soundtrack|sample|extra|guide|holder|pictures?|photos?|example|wanted|looking for|need|seeking|download|digital|display|advert|artwork|reproduction|damaged|requires?|ideal for|fits?|compatible with)\b/.test(g))return false;
+ if(inCase.test(g))return true;
+ for(const m of g.matchAll(componentList)){
+  const suffix=g.slice(m.index+m[0].length).trim();
+  if(suffix&&!/^(?:pal|uk|ps1|ps2|dreamcast|included|present|included in sale)$/.test(suffix))continue;
+  if(new Set(m.slice(1,4).map(componentKind)).size===3)return true;
+ }
+ return false;
+}
 function positiveContents(row){
  let full=false,three=false,boxedManual=false;
  for(const text of [scopedSellerTitle(row),row.description,row.sellerDescriptionEvidence]){
   for(const part of String(text||"").slice(0,6000).split(/[.!;\n]+/).slice(0,100)){
    const answer=part.slice(part.lastIndexOf("?")+1);
    const n=norm(answer.replace(/(?:\bw\s*\/|\/\s*w)\s*(?=(?:the\s+)?(?:instruction\s+)?(?:manuals?|booklet|instructions)\b)/gi,"with ")),g=grammarText(answer);
-   if(uncertainty.test(n)||negativeContents.test(n)||/\b(?:or|complete your collection|complete the collection|complete a collection)\b/.test(n))continue;
+   const contents=n.replace(/\bno (?:tears?|scratches|cracks|damage|discs (?:are )?missing)\b/g," ");
+   if(uncertainty.test(n)||negativeContents.test(contents)||/\b(?:or|complete your collection|complete the collection|complete a collection)\b/.test(n))continue;
    // Require the entire statement to describe the offered components.
    // A manual alone, a bonus disc or wording about spare parts won't do.
    if(/^(?:contents |includes )?(?:the )?(?:game )?dis[ck]s? (?:in|with) (?:the |its )?(?:original )?(?:case|box) (?:and|with) (?:the |its )?(?:original )?(?:instruction )?(?:manual|booklet|instructions)$/.test(n))three=true;
-   if(/\b(?:cib|complete|sealed)\b/.test(n))full=true;
+   if(/\b(?:cib|sealed|complete(?! (?:your|the|a) (?:set|collection)\b| (?:set of|manual|walkthrough|guide|instructions|case|box|disc|discs)\b))\b/.test(n))full=true;
    if(/\bboxed(?: copy)?\s+(?:(?:with|and)\s+)?(?:the\s+)?(?:instruction\s+)?(?:manuals?|booklet|instructions)\b/.test(n))boxedManual=true;
-   for(const m of g.matchAll(componentList))if(new Set(m.slice(1,4).map(componentKind)).size===3)three=true;
+   if(affirmativeInventory(g))three=true;
   }
  }
  return {full,three,boxedManual};
@@ -140,12 +155,21 @@ function contentsWarnings(row,c){
    // A labelled negative applies only to that component. "Manual: no
    // damage" and "Disc: no scratches" are condition statements.
    const absent=part.trim().match(/^(manual|disc|disk|case|box)\s*:\s*(?:no|none)$/i)?.[1].toLowerCase();
-   const manual=absent==="manual"||/\b(?:(?:no|without|missing) (?:the )?(?:instruction )?(?:manual|booklet|instructions)|(?:manual|booklet|instructions) (?:(?:is|are|was|were|has been|have been) )?(?:missing|absent|lost|not included|not supplied))\b/.test(n);
+   const manualException=/\b(?:minus|except|excluding) (?:the )?(?:instruction )?(?:manual|booklet|instructions)\b/.test(n);
+   const manual=absent==="manual"||manualException||/\b(?:(?:no|without|missing) (?:the )?(?:instruction )?(?:manual|booklet|instructions)|(?:manual|booklet|instructions) (?:(?:is|are|was|were|has been|have been) )?(?:missing|absent|lost|not included|not supplied))\b/.test(n);
    const disc=absent==="disc"||absent==="disk"||/\b(?:(?:disc|disk)(?: ?\d+)? (?:(?:is|was|has been) )?(?:missing|absent|lost|not included|not supplied)|missing (?:the )?(?:first |second |third |fourth |game )?(?:disc|disk)(?: ?\d+)?)\b/.test(n);
    const missingCase=absent==="case"||absent==="box"||/\b(?:(?:no|without|missing) (?:the )?(?:case|box)(?! (?:damage|cracks?|scratches|wear|defects?|issues?|art|artwork|inserts?|sleeve|manual|lid|hinges?|only))|(?:case|box) (?:(?:is|was|has been) )?(?:missing|absent|lost|not included|not supplied)(?! (?:a|an|the|its|one|both|hinges?|tabs?|clips?|artwork|inserts?)\b))\b/.test(n);
    const partial=/\b(?:disc|disk) ?\d+ only\b/.test(n);
+   // A short count may describe a particular disc, not a confirmed loss.
+   // Hold the copy for review rather than excluding it on a count alone.
+   const count=n.match(/\b([1-9]) of ([1-9]) dis[ck]s\b/);
+   if((count&&Number(count[1])<Number(count[2]))||
+      /\b(?:only \d+ dis[ck]s|(?:game )?dis[ck]s(?: [1-9](?: and [1-9])?)? only|dis[ck] [1-9] of [1-9] only|missing (?:the )?(?:bonus|passport) dis[ck])\b/.test(n)||
+      /\b(?:replacement|replica|reproduction|repro|copied|photocopied) (?:instruction )?(?:manual|instructions|booklet|case|box|dis[ck])\b/.test(n)||
+      /\b(?:manual|booklet|instructions|case|box|dis[ck](?: [1-9])?) (?:is |are )?(?:not present|sold separately|a reproduction|a copy|a replacement)\b/.test(n))
+    c.conflicts=[...new Set([...c.conflicts,"Check which components are included."])];
    if(!missingCase&&!manual&&!disc&&!partial&&!/\b(?:manual|booklet|disc|disk) (?:may|might|could) be missing\b/.test(n))continue;
-   if(uncertainty.test(n.replace(/\bnot (?:included|supplied)\b/g,""))||part.includes("?")||/\b(?:demo|bonus|soundtrack|extras?|passport|nothing missing|not missing|found|replaced|recovered)\b/.test(n)){
+   if((manualException&&!/\b(?:manual|booklet|instructions)$/.test(n))||uncertainty.test(n.replace(/\bnot (?:included|supplied)\b/g,""))||part.includes("?")||/\b(?:demo|bonus|soundtrack|extras?|passport|nothing missing|not missing|found|replaced|recovered)\b/.test(n)){
     c.conflicts=[...new Set([...c.conflicts,"Check which components are included."])];
    }else if(disc||partial||missingCase){
     c.completeness="incomplete";

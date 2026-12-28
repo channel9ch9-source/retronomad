@@ -4,6 +4,12 @@
 
 **Read this before the historical sections of NEXT_CHAT_HANDOFF.md, PROJECT_STATE.md and ROADMAP.md.** This snapshot records the 28 November–6 December independent-catalogue/eBay work and the current chat's search/artwork/monitoring progress. Older statements saying eBay access was rejected, only 100 titles are public, or IGDB execution is merely awaited are superseded by the status below. The repository is authoritative, but distinguish validated development code from deployed features.
 
+## Private search accuracy after #114
+
+Development only. #113 remains the last approved production release. Regression cases now cover platform-prefixed game pairs, paired releases followed by manual shorthand, explicit seller inventories including multi-disc cases and instruction books, and contradictory contents across titles, summaries and details. A short disc count or uncertain replacement component requires review. These tests use fictional offers and establish no live precision gain.
+
+The manual sample panel reports two separate counts. Among independently judged likely matches, how many were eligible? Among independently eligible copies, how many reached the shortlist? Unsure, unavailable and ambiguous entries do not enter either denominator. Only a sample selected independently of the shortlist can expose misses. Use the same edition and language requirements on both sides. Keep only aggregate counts. GrailHound access remains unverified.
+
 ## Owner search on #113
 
 On 28 December 2026, deployed [#113](https://github.com/channel9ch9-source/retronomad/pull/113) at 575668d with the existing owner-search-test-psxpal profile. [Deployment](https://github.com/channel9ch9-source/retronomad/actions/runs/52322392228) succeeded after 553 local tests, worker validation, smoke checks and all four CI checks. This supersedes #109 and intervening development-only notes. No public eBay access, alert or monitoring activation.
