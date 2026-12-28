@@ -726,3 +726,28 @@ test("missing barcode checks or an unavailable second view prevent a photo upgra
   assert.ok(h.button("Likely matches (0)"));
  }
 });
+
+test("a possible group is a caution within a tier and never excludes a multi-disc copy",async()=>{
+ for(const excludeBundles of [true,false]){
+  class Worker{
+   postMessage(){this.onmessage({data:{checks:["vision","barcode","print"],clues:["AI: possible multi-game group"]}});}
+   terminate(){}
+  }
+  const group={...row("a","Many cases","LIKELY_MATCH",80),edition:"Unknown",itemPrice:2,photoGrants:[{}]};
+  const h=harness([{candidates:[group,row("b","Single","LIKELY_MATCH",70),row("c","Review","NEEDS_REVIEW",95)]},new Response("img")],{owner:true,Worker});
+  h.get("ownerPhotoCheck").checked=true;
+  await h.api.init();await h.api.run({...target,excludeBundles,editionPreference:"any"},h.get("searchStatus"));
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual(h.titles(),excludeBundles?["Single","Many cases","Review"]:["Many cases","Single","Review"]);
+  assert.ok(h.button("Likely matches (2)"));
+  const lines=h.all(h.get("liveResults")).map(n=>n.textContent);
+  assert.equal(lines.some(t=>t.includes("Check the titles in the photo")),excludeBundles);
+  assert.equal(lines.some(t=>t.includes("Matches your other filters")),!excludeBundles);
+  h.button("Use text order").events.click();
+  assert.equal(h.titles()[0],"Many cases");
+  h.button("Use photo clues").events.click();
+  h.get("sortResults").selectedIndex=1;h.get("sortResults").events.change();
+  assert.equal(h.titles()[0],"Many cases");
+  assert.equal(h.calls.length,3);
+ }
+});
