@@ -65,7 +65,8 @@ async function verify(){
   assert(searchPage.body.includes('id="applySampleFilters"'),"Manual comparison setup missing");
   const preview=await fetchText("/"+previewPath);
   assert(searchPage.body.includes('id="ownerPhotoCheck"')&&preview.body.includes("x-grailraven-photos"),"Owner photo client missing");
-  const reader=await fetchText("/owner-photo-worker.js?v=5");
+  const reader=await fetchText("/owner-photo-worker.js?v=6");
+  assert(preview.body.includes("View checked photos")&&reader.body.includes("stackedSerial")&&reader.body.includes("makePreview"),"Checked photo viewer or spine reader missing");
   const visual=await fetchText("/owner-vision.js?v=1");
   assert(visual.response.status===200&&visual.body.includes("ort.InferenceSession.create")&&reader.body.includes("inspectScene"),"Owner vision model client missing");
   assert(reader.response.status===200&&reader.body.includes("ZXingWASM"),"Browser photo reader missing");

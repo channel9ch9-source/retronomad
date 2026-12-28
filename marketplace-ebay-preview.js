@@ -108,8 +108,105 @@
  function money(value){return typeof value==="number"&&Number.isFinite(value)&&value>=0?"£"+value.toFixed(2):"Unavailable";}
  let batch=null;
  const photosEnabled=()=>ownerEnabled&&$("ownerPhotoCheck")?.checked===true;
+ // Keep only reader-generated JPEGs in this tab, scoped to this row and
+ // search. Never accept a blob URL from a provider or a stored listing.
+ const checkedViews=new Map();
+ let previewBytes=0;
+ function releaseViews(row){
+  for(const view of checkedViews.get(row)||[]){
+   URL.revokeObjectURL(view.src);
+   previewBytes-=view.size;
+  }
+  checkedViews.delete(row);
+ }
+ function keepViews(row,frames){
+  const views=[];
+  let alternate=0;
+  for(const frame of frames){
+   if(!frame)continue;
+   frame.label=frame.alternate?"Alternate view "+(++alternate):"Main photo";
+   const preview=frame.preview;
+   delete frame.preview;
+   if(!preview||preview.type!=="image/jpeg"||!preview.size||preview.size>256*1024||
+      previewBytes+preview.size>24*1024*1024||!safeUrl(frame.url,true))continue;
+   try{
+    const src=URL.createObjectURL(preview);
+    previewBytes+=preview.size;
+    views.push({src,size:preview.size,frame});
+   }catch{/* The original seller link remains available. */}
+  }
+  if(views.length)checkedViews.set(row,views);
+ }
+ function openCheckedViews(row,start=0){
+  if(!current()||!photosEnabled()||!checkedViews.has(row))return;
+  const views=checkedViews.get(row);
+  const dialog=append($("liveResults"),"dialog","gr-compare gr-photo-dialog");
+  dialog.setAttribute("aria-label","Checked seller photos");
+  const head=append(dialog,"div","gr-compare-head");
+  const heading=append(head,"strong","");
+  const close=append(head,"button","gr-compare-button","Close");
+  close.type="button";
+  close.addEventListener("click",()=>dialog.close());
+  dialog.addEventListener("close",()=>dialog.remove());
+  append(dialog,"p","",row.title);
+  const img=append(dialog,"img");
+  const caption=append(dialog,"p","");
+  caption.setAttribute("aria-live","polite");
+  const status=append(dialog,"p","");
+  const nav=append(dialog,"div","gr-photo-nav");
+  let index=start;
+  if(views.length>1)for(const [label,step] of [["Previous",-1],["Next",1]]){
+   const button=append(nav,"button","gr-compare-button",label);
+   button.type="button";
+   button.addEventListener("click",()=>show((index+step+views.length)%views.length));
+  }
+  const original=append(nav,"a","","Open original ↗");
+  original.target="_blank";original.rel="noopener noreferrer";
+  function show(i){
+   if(!current()||checkedViews.get(row)!==views)return;
+   index=i;
+   const {src,frame}=views[i];
+   heading.textContent="Photo "+(i+1)+" of "+views.length;
+   img.alt=frame.label+" checked by the reader";
+   img.src=src;
+   caption.textContent=frame.label+" · "+(frame.clues.join(" · ")||"No clear clues. Check the photo yourself.");
+   const checks={vision:"AI",barcode:"barcode",print:"text",artwork:"artwork"};
+   status.textContent="Checked with "+frame.checks.map(k=>checks[k]).join(", ")+".";
+   original.href=safeUrl(frame.url,true);
+  }
+  show(start);
+  const prompt=active.target.completeness==="cib"?contentsPrompt(active.target)+" ":"";
+  append(dialog,"p","",prompt+"Photos alone cannot confirm what the seller will send.");
+  dialog.showModal();
+ }
+ function renderCover(cover,row,game){
+  const views=checkedViews.get(row);
+  const original=!fixture()&&safeUrl(row.imageUrl,true);
+  function fallback(){
+   cover.replaceChildren();
+   if(!views||views!==checkedViews.get(row)){
+    append(cover,"div","v2-cover-main",game.slice(0,24));
+    return;
+   }
+   const index=Math.max(0,views.findIndex(v=>!v.frame.alternate));
+   const {src,frame}=views[index];
+   const button=append(cover,"button","gr-checked-cover");
+   button.type="button";
+   button.addEventListener("click",()=>openCheckedViews(row,index));
+   const img=append(button,"img");
+   img.alt="View checked photo · "+frame.label;img.loading="lazy";img.src=src;
+   if(frame.alternate)append(button,"span","",frame.label);
+  }
+  if(!original||views?.some(v=>!v.frame.alternate))return fallback();
+  const link=append(cover,"a");link.href=original;link.target="_blank";link.rel="noopener noreferrer";
+  const img=append(link,"img");img.alt="Seller listing photograph — open full size";
+  img.loading="lazy";img.referrerPolicy="no-referrer";
+  img.addEventListener("error",fallback,{once:true});
+  img.src=original;
+ }
  function cancelPhotos(){
   batch?.abort();batch=null;
+  for(const row of checkedViews.keys())releaseViews(row);
   if($("ownerPhotoProgress"))$("ownerPhotoProgress").textContent="";
  }
  function photoCheck(rows){
@@ -133,7 +230,7 @@
   abort.done=(async()=>{
    if(previous)await previous.done;
    if(!valid())return;
-   const worker=new Worker("/owner-photo-worker.js?v=5");
+   const worker=new Worker("/owner-photo-worker.js?v=6");
    abort.signal.addEventListener("abort",()=>worker.terminate(),{once:true});
    const results=new Map();
    let vision=0,barcodes=0,prints=0,alternates=0,inspected=0,clues=0,finished=0,partial=false;
@@ -181,7 +278,10 @@
    }finally{
     worker.terminate();
     if(valid()){
-     for(const [row,frames] of results)if(snapshot.data.candidates.includes(row))applyPhotoEvidence(row,frames,snapshot.target);
+     for(const [row,frames] of results)if(snapshot.data.candidates.includes(row)){
+      keepViews(row,frames);
+      applyPhotoEvidence(row,frames,snapshot.target);
+     }
      status.textContent=inspected+" of "+jobs.length+" photos analysed · "+vision+" AI check"+(vision===1?"":"s")+" · "+barcodes+" barcode scans · "+prints+" text scans · "+alternates+" alternate view"+(alternates===1?"":"s")+" · "+clues+" with clues. "+(partial||inspected<jobs.length?"Some checks unavailable. ":"")+"No additional Browse requests.";
      if(!$("liveResults").querySelector?.("dialog[open]"))render();
      else $("liveResults").querySelector("dialog[open]").addEventListener("close",()=>{if(valid())render();},{once:true});
@@ -295,8 +395,8 @@
     found.add(clue);
     if(/^Barcode [0-9]+$/.test(clue))codes.add(clue.slice(8).padStart(14,"0"));
    }
-   const label=frame.alternate?"Alternate view "+(views.length+1):"Main photo";
-   if(frame.alternate)views.push(frame.url);
+   const label=frame.label;
+   if(frame.alternate)views.push({url:frame.url,label});
    notes.push(label+" · "+frame.clues.join(" · "));
   });
   const original=target.editionPreference==="original"||["Original","Original / black label"].includes(row.edition);
@@ -369,6 +469,7 @@
    const data=await response.json().catch(()=>({}));
    if(ctrl.signal.aborted||active!==snapshot||!current())return;
    if(response.status===404&&data.error==="listing_unavailable"){
+    releaseViews(row);
     snapshot.unavailable.add(row.itemId);
     snapshot.data.candidates=snapshot.data.candidates.filter(r=>r.itemId!==row.itemId);
     render();$("searchStatus").textContent="Listing no longer available. It has been removed from the results.";return;
@@ -377,6 +478,7 @@
    if(!response.ok||!data.candidate||data.candidate.itemId!==row.itemId){
     notice.textContent=response.status===429?"Preview request limit reached. Try again shortly.":"Current details unavailable. Check the original listing before buying.";return;
    }
+   releaseViews(row);
    const fresh={...data.candidate,detailLoaded:true};
    snapshot.data.candidates=snapshot.data.candidates.map(r=>r.itemId===row.itemId?fresh:r);
    render();photoCheck([fresh]);
@@ -462,6 +564,21 @@
     if(href){title.href=href;title.target="_blank";title.rel="noopener noreferrer";}
    }
    field("Match",r=>r.tier==="LIKELY_MATCH"?(r.photoReview?.assisted?likelyLabel(r):"Likely match"):"Needs review");
+   if(pair.some(r=>checkedViews.has(r))){
+    append(grid,"strong","","Checked photos");
+    for(const row of pair){
+     const views=checkedViews.get(row);
+     const cell=append(grid,"div","gr-photo-pair");
+     if(!views)cell.textContent="No preview available";
+     else views.forEach(({src,frame},index)=>{
+      const button=append(cell,"button","gr-checked-cover");
+      button.type="button";
+      button.addEventListener("click",()=>openCheckedViews(row,index));
+      const img=append(button,"img");
+      img.alt=frame.label+" · "+row.title;img.src=src;
+     });
+    }
+   }
    field("Item price",r=>money(r.itemPrice));
    field("Estimated postage",r=>money(r.postageEstimate));
    field("Edition",editionLabel);
@@ -726,9 +843,7 @@
   const comparison=comparisonControls(output,candidates);
   for(const row of visible){
    const card=append(output,"article","v2-card gr-ebay-card"),cover=append(card,"div","v2-cover gr-ebay-photo");
-   const photo=!fixture()&&safeUrl(row.imageUrl,true);
-   if(photo){const link=append(cover,"a");link.href=photo;link.target="_blank";link.rel="noopener noreferrer";const img=append(link,"img");img.src=photo;img.alt="Seller listing photograph — open full size";img.loading="lazy";img.referrerPolicy="no-referrer";}
-   else append(cover,"div","v2-cover-main",target.game.slice(0,24));
+   renderCover(cover,row,target.game);
    const body=append(card,"div","v2-cardbody"),chips=append(body,"div","v2-chips");
    append(chips,"span",row.tier==="LIKELY_MATCH"?"v2-chip gr-ebay-likely":"v2-chip review",row.tier==="LIKELY_MATCH"?likelyLabel(row):editionReview(row)?"Needs review — check edition":"Needs review");
    append(body,"h3","v2-title",row.title||"Untitled candidate");
@@ -752,17 +867,23 @@
     if(info.reference&&!info.conflict)append(body,"p","v2-meta-line",info.reference);
     const ai=info.notes.flatMap(n=>n.split(" · ")).filter(n=>n.startsWith("AI: "));
     if(ai.length)append(body,"p","v2-meta-line",[...new Set(ai)].join(" · ")+" — check the photo");
+    const views=checkedViews.get(row);
+    if(views){
+     const button=append(body,"button","gr-compare-button","View checked photos ("+views.length+")");
+     button.type="button";
+     button.addEventListener("click",()=>openCheckedViews(row));
+    }
     const panel=append(body,"details","gr-ebay-evidence");
     const label=info.conflict?"Check photo conflict":!info.read?"Photo check unavailable":
      info.priority===2?"Possible booklet and disc":info.notes.length?"Review photo clues":"No clear photo clues";
     append(panel,"summary","",label);
     append(panel,"p","",photoText(row));
     // Details already include the gallery. Show each cited summary view.
-    if(!row.detailLoaded)for(const [index,url] of (info.views||[]).entries()){
-     const src=safeUrl(url,true);
+    if(!row.detailLoaded)for(const {url,label} of info.views||[]){
+     const src=views?.find(v=>v.frame.url===url)?.src||safeUrl(url,true);
      if(src){
       const img=append(panel,"img");
-      img.alt="Alternate view "+(index+1)+" checked by the reader";img.loading="lazy";
+      img.alt=label+" checked by the reader";img.loading="lazy";
       img.style.cssText="max-width:100%;max-height:360px";img.referrerPolicy="no-referrer";
       img.src=src;
      }
@@ -851,7 +972,7 @@
      const gallery=append(detail,"div","");gallery.style.cssText="display:flex;flex-wrap:wrap;gap:10px";
      for(const value of photos){
       const a=append(gallery,"a");a.href=safeUrl(value,true);a.target="_blank";a.rel="noopener noreferrer";
-      const img=append(a,"img");img.src=a.href;img.alt="Seller photograph — open full size";img.loading="lazy";img.referrerPolicy="no-referrer";img.style.cssText="max-width:120px;max-height:120px;object-fit:contain";
+      const img=append(a,"img");img.src=checkedViews.get(row)?.find(v=>v.frame.url===value)?.src||a.href;img.alt="Seller photograph — open full size";img.loading="lazy";img.referrerPolicy="no-referrer";img.style.cssText="max-width:120px;max-height:120px;object-fit:contain";
      }
     }else append(detail,"p","","No additional photographs available.");
     append(detail,"p","","Check disc serials, packaging, contents and condition against the original listing. Photos are not independently authenticated.");
@@ -949,6 +1070,7 @@
    $("ownerPhotoTools").hidden=false;
    $("ownerPhotoCheck").addEventListener("change",()=>{
     cancelPhotos();
+    if(active)render();
     $("ownerPhotoProgress").textContent=photosEnabled()?"Automatic checks enabled for the next search.":"Automatic checks off.";
    });
    function clearReferences(){

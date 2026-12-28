@@ -445,3 +445,13 @@ dialog.gr-compare{box-sizing:border-box;width:min(720px,96vw);max-width:96vw;max
 .gr-ebay-controls{margin-top:8px;min-width:0;color:#adb7c0;font-size:12px}
 .gr-sample-audit>summary{padding:12px 14px;border:1px solid #526e85;border-radius:8px;background:#162331;color:#deefff;font-size:14px;font-weight:600}
 .gr-sample-audit>summary:hover,.gr-sample-audit[open]>summary{background:#25415b;border-color:#9bc8ef}
+
+/* Private, short-lived previews from the owner reader. */
+.gr-checked-cover{position:relative;display:block;width:100%;height:100%;padding:0;border:0;background:transparent;cursor:zoom-in}
+.gr-checked-cover span{position:absolute;inset:auto 0 0;color:#fff;background:#080e18de;font-size:11px;padding:3px}
+.gr-photo-dialog img{display:block;margin:0 auto 12px;max-width:100%;max-height:52dvh;object-fit:contain}
+.gr-photo-nav{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0 14px}
+.gr-photo-nav a{margin-left:auto;color:#9bc8ef}
+.gr-photo-pair{display:flex;gap:6px;flex-wrap:wrap;align-content:flex-start}
+.gr-photo-pair .gr-checked-cover{flex:1 1 90px;height:120px}
+.gr-photo-pair img{display:block;width:100%;height:100%;object-fit:contain}
