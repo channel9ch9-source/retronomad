@@ -607,3 +607,22 @@ test("starting with any edition can require release evidence on the same page",a
  assert.ok(h.button("Likely matches (1)"));
  assert.equal(h.calls.length,2);
 });
+
+test("manual sample scores separate missed eligible copies and false positives from uncertain entries",async()=>{
+ const candidates=["LIKELY_MATCH","LIKELY_MATCH","LIKELY_MATCH","NEEDS_REVIEW","EXCLUDED"].map((tier,i)=>row("v1|12345678900"+i+"|0","Mock",tier,10));
+ candidates.push(row("v1|123456789005|42","Ambiguous","LIKELY_MATCH",10));
+ const h=harness([{candidates,unavailableIds:["v1|123456789006|0"]}],{owner:true});
+ await h.api.init();
+ await h.api.run({...target,editionPreference:"any",completeness:"cib"},h.get("searchStatus"));
+ const {fields,compare,text}=sampleControls(h);
+ fields[0].value="123456789000 123456789003 123456789004 123456789005 123456789006 123456789007";
+ fields[1].value="123456789001";
+ fields[2].value="123456789002";
+ compare.events.click();
+ assert.match(text(),/Any edition.*missing manual is ineligible/);
+ assert.match(text(),/1 of 2 judged likely matches met your filters/);
+ assert.match(text(),/1 of 4 eligible copies made the shortlist/);
+ assert.match(text(),/unconfirmed and left out/);
+ assert.equal(h.calls.length,2);
+ assert.doesNotMatch(text(),/123456789/);
+});

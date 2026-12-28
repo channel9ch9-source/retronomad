@@ -512,7 +512,9 @@
   const broad=target.releasePreference==="pal-compatible"&&target.editionPreference==="budget-ok"&&
    target.completeness==="cib"&&target.condition==="any"&&target.englishRequired===false&&
    target.excludePromo&&target.excludeBundles&&target.maxDeliveredGbp==null;
-  append(panel,"p","",broad?"Broad PAL comparison filters match.":"Filters differ from the broad PAL comparison. Check them before comparing runs.");
+  const edition={any:"Any edition",original:"Original only","budget-ok":"Original or reissue"}[target.editionPreference];
+  if(edition)append(panel,"p","","Judge this sample using "+edition+". "+(target.completeness==="cib"?"A missing manual is ineligible. If the pictures and description leave it unclear, choose Unsure.":""));
+  append(panel,"p","",broad?"Broad PAL comparison filters match.":"Filters differ from the previous PAL comparison preset.");
   append(panel,"p","","Use copies judged independently against the same filters. Enter unique eBay item numbers separated by spaces. This check stays in this tab, clears the inputs and uses no requests.");
   const labels=["Eligible","Ineligible","Unsure"];
   const inputs=labels.map(label=>{
@@ -541,6 +543,13 @@
     if(!total)return;
     append(report,"p","",labels[i]+" ("+total+") · "+c.likely+" likely · "+c.review+" review · "+c.excluded+" excluded · "+c.absent+" absent · "+c.removed+" unavailable · "+c.ambiguous+" ambiguous");
    });
+   const [eligible,ineligible,unsure]=counts;
+   const judgedLikely=eligible.likely+ineligible.likely;
+   const knownEligible=eligible.likely+eligible.review+eligible.excluded+eligible.absent;
+   if(judgedLikely)append(report,"p","",eligible.likely+" of "+judgedLikely+" judged likely matches met your filters. "+ineligible.likely+" false positives.");
+   if(knownEligible)append(report,"p","",eligible.likely+" of "+knownEligible+" eligible copies made the shortlist. "+eligible.review+" need review, "+eligible.excluded+" were excluded and "+eligible.absent+" were not retrieved.");
+   if(unsure.likely)append(report,"p","",unsure.likely+" likely matches were unconfirmed and left out of the score.");
+   append(report,"p","","Sample only. Scores omit unsure, unavailable and ambiguous entries.");
    if(counts[0].review)append(report,"p","",checkEdition+" of the eligible reviews appear under Check edition.");
    if(exclusions.size)append(report,"p","","Filters excluding eligible copies (may overlap) · "+[...exclusions].map(([key,n])=>key+" "+n).join(" · "));
    append(report,"p","","Absent means missing from these loaded results. Variations and repeated listing numbers are ambiguous. Counts apply only to your sample.");

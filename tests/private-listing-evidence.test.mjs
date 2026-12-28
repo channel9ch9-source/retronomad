@@ -361,3 +361,35 @@ test("unnumbered originals paired with a catalogued sequel are sets, while disc 
  assert.equal(allowed.classification.isBundle,true);
  assert.notEqual(allowed.presentation.tier,"LIKELY_MATCH");
 });
+
+test("platform prefixes and a later w/manual do not hide two games",async()=>{
+ const opts={editionPreference:"any"};
+ const pair=title=>({title:title+" PAL CIB"});
+ expectTier(await evaluate(6,["Sega Dreamcast - Neon Rally 1 and 2","Dreamcast Neon Rally 1 & II","Neon Rally 1+2 Dreamcast w/manual"].map(pair),opts),"EXCLUDED");
+ const singles=await evaluate(6,["Sega Dreamcast - Neon Rally 4 discs 2 cases","Dreamcast Neon Rally disc 1 & 2","Dreamcast Neon Rally 1/2","Dreamcast Neon Rally 1 & 2 demo discs","Dreamcast Neon Rally 1 and 2 cases"].map(pair),opts);
+ assert.ok(singles.every(r=>!r.classification.isBundle));
+});
+
+test("all game discs, packaging and instructions can be affirmative evidence without CIB shorthand",async()=>{
+ const opts={editionPreference:"any"};
+ const title="Shenmue Dreamcast PAL";
+ const lists=["Includes all four discs, both cases and the manual","All discs and manual in original case","All discs + original box + instruction book","Includes game, box and manual","Game, case and instruction booklet"];
+ for(const field of ["title","description","sellerDescriptionEvidence"]){
+  const rows=lists.map(s=>({title,[field]:field==="title"?title+" "+s:s}));
+  expectTier(await evaluate(4,rows,opts),"LIKELY_MATCH");
+ }
+ for(const row of await evaluate(4,["bonus disc, case and manual","case and manual","manual, case and game guide","game, case and manual sold separately","game, case and manual holder","all discs, both cases and manual missing","all discs and manual in case?","game, case and manual not included","game, case and photocopied manual","game, case and manual for display only","game, case and manual or disc only","game, case and manual wanted","game, case and manual pictures"].map(t=>"PAL "+t),opts))
+  assert.notEqual(row.presentation.tier,"LIKELY_MATCH",row.title);
+});
+
+test("contradictions in any source block complete claims without assuming missing contents from damage",async()=>{
+ const opts={editionPreference:"any"};
+ const title="Shenmue Dreamcast PAL CIB";
+ const negatives=["minus manual","except the booklet","manual sold separately","manual not present","replacement manual","photocopied manual","manual is a reproduction","2 of 4 discs","disc 2 not present","game discs only","missing bonus disc","disc 2 missing","disc 1 of 4 only"];
+ for(const field of ["title","description","sellerDescriptionEvidence"]){
+  const rows=await evaluate(4,negatives.map(s=>({title,[field]:field==="title"?title+" "+s:s})),opts);
+  for(const row of rows)assert.notEqual(row.presentation.tier,"LIKELY_MATCH",field+" "+row[field]);
+ }
+ for(const row of await evaluate(4,["complete your set","complete the set","complete set of discs","complete set of cases","complete manual","complete walkthrough"].map(t=>"PAL "+t),opts))assert.notEqual(row.presentation.tier,"LIKELY_MATCH",row.title);
+ expectTier(await evaluate(4,["CIB 4 of 4 discs","CIB manual has no tears","CIB all discs present","complete with case and manual","CIB no discs missing"].map(t=>"PAL "+t),opts),"LIKELY_MATCH");
+});

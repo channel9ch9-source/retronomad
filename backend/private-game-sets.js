@@ -87,10 +87,16 @@ function numberedCollection(title,target,resolver){
  }
  return ids.size>=2&&ids.has(target.catalogueId);
 }
+const platformPrefix={
+ Dreamcast:/^(?:sega\s+)?dreamcast\b[\s:–—-]+/i,
+ PS1:/^(?:sony\s+)?(?:ps1|psx|playstation(?:\s*1)?)\b[\s:–—-]+/i,
+ PS2:/^(?:sony\s+)?(?:ps2|playstation\s*2)\b[\s:–—-]+/i
+};
 function seriesPair(title,target,resolver){
  // Require an anchored game title and independent catalogue support for
  // BOTH numbers. Never convert arbitrary Roman numerals or count scores.
- const parts=title.match(/^(.+?)\s+(\d{1,2}|i|ii|iii|iv|vi|vii|viii|ix)\s*(?:[+&/]|\band\b)\s*(\d{1,2}|ii|iii|iv|vi|vii|viii|ix)\b(.*)$/i);
+ const name=platformPrefix[target.platform]?title.replace(platformPrefix[target.platform],""):title;
+ const parts=name.match(/^(.+?)\s+(\d{1,2}|i|ii|iii|iv|vi|vii|viii|ix)\s*(?:[+&/]|\band\b)\s*(\d{1,2}|ii|iii|iv|vi|vii|viii|ix)\b(.*)$/i);
  if(!parts||title.includes("?")||/\b(?:sold separately|choose|pick|either|or|not included)\b/i.test(title))return false;
  if(/^\s*(?:[./]\d|(?:(?:bonus|extra|game|playable|official) )*(?:dis[ck]s?|cds?|dvds?|demos?|manuals?|cases?|inserts?|soundtracks?|guides?|posters?|hours?|days?)\b)/i.test(parts[4]))return false;
  const resolve=n=>resolver.resolveTarget({platform:target.platform,game:parts[1]+" "+n})?.id;
@@ -100,7 +106,7 @@ function seriesPair(title,target,resolver){
  // Require a unique canonical base and distinct sequel on this platform.
  // Never infer a pair from a fraction, an alias alone or component counts.
  if(!first&&second&&/^(?:1|i)$/i.test(parts[2])&&/^(?:2|ii)$/i.test(parts[3])&&
-    !title.includes("/")&&!/\b(?:rating|score|volumes?|chapters?|parts?|versions?|copies|controllers?|players?|for sale separately)\b/i.test(parts[4])){
+    !name.slice(0,name.length-parts[4].length).includes("/")&&!/\b(?:rating|score|volumes?|chapters?|parts?|versions?|copies|controllers?|players?|for sale separately)\b/i.test(parts[4])){
   const base=resolver.resolveTarget({platform:target.platform,game:parts[1]});
   if(base&&normalized(base.title)===normalized(parts[1]))first=base.id;
  }
