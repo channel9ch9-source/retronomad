@@ -21,3 +21,22 @@ test("all vision classes have unit vectors for the 512 dimension encoder",async(
   assert.ok(Math.abs(Math.hypot(...v)-1)<1e-5);
  }
 });
+
+test("the fast photo path still reads a barcode even if scene classification fails, without OCR",async()=>{
+ const worker=await readFile(new URL("../owner-photo-worker.js",import.meta.url),"utf8");
+ let scans=0,ocr=0;
+ const {analyse}=vm.runInNewContext(worker+'\ncanvas=async()=>({getContext:()=>({getImageData:()=>({})})});({analyse})',{
+  self:{location:{origin:"https://fixture.invalid"}},importScripts(){},
+  Tesseract:{createWorker:async()=>({setParameters(){},recognize(){ocr++;}})},
+  ZXingWASM:{prepareZXingModule(){},async readBarcodes(){
+   scans++;
+   return [{text:"1234567890128",isValid:true},{text:"1234567890129",isValid:false}];
+  }},
+  inspectScene(){throw Error("unavailable");}
+ });
+ const result=await analyse({},true);
+ assert.deepEqual([...result.checks],["barcode"]);
+ assert.deepEqual([...result.clues],["Barcode 1234567890128"]);
+ assert.equal(scans,1);
+ assert.equal(ocr,0);
+});

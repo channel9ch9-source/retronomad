@@ -20,14 +20,24 @@ export async function grantPhotos(data,session,summaries=new Map()){
   const gallery=row.gallery||summaries.get(row.itemId)||[];
   const urls=[...new Set([row.imageUrl,...gallery].filter(allowed))];
   // Prefer a cover for print marks and an alternate view for contents.
-  const gap=row.photoGap||row.anyEdition?.photoGap;
+  const gap=row.photoGap||row.anyEdition?.photoGap||row.strictEdition?.photoGap;
   if(!data.candidate&&urls.length>1&&gap!=="platinum"&&gap!=="pal")urls.push(urls.shift());
-  return {row,urls};
- }).sort((a,b)=>Number(a.row.tier==="LIKELY_MATCH")-Number(b.row.tier==="LIKELY_MATCH")||
+  return {row,urls,gap};
+ }).filter(job=>job.urls.length).sort((a,b)=>Number(!!b.gap)-Number(!!a.gap)||
+   Number(a.row.tier==="LIKELY_MATCH")-Number(b.row.tier==="LIKELY_MATCH")||
    Number(b.urls.length>1)-Number(a.urls.length>1)||order(a.row)-order(b.row));
  let remaining=data.candidate?8:50;
- for(let i=0;i<(data.candidate?8:1)&&remaining;i++)for(const {row,urls} of queue){
+ // Give each copy a turn before adding a complementary view. Keep both
+ // views of single-gap rows inside the six deep checks on large batches.
+ let spareDeep=Math.max(0,6-queue.filter(job=>job.gap).length);
+ for(let i=0;i<(data.candidate?8:2)&&remaining;i++)for(const {row,urls,gap} of queue){
   if(!urls[i]||!remaining)continue;
+  if(i&&!data.candidate){
+   if(gap){
+    if(!spareDeep)continue;
+    spareDeep--;
+   }else if(row.tier!=="NEEDS_REVIEW"||row.completeness!=="unknown")continue;
+  }
   const grant={expires,url:urls[i]};
   grant.signature=btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.sign("HMAC",key,message(grant)))));
   (row.photoGrants??=[]).push(grant);

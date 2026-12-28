@@ -138,12 +138,13 @@ async function analyse(blob,fast,game,platform){
   clues.push(...await inspectScene(c));
   checks.push("vision");
  }catch{/* Older browsers may still support barcode and print checks. */}
- if(fast)return {clues,checks};
  try{
   const codes=await ZXingWASM.readBarcodes(data,{formats:["EAN-13","EAN-8","UPC-A"],maxNumberOfSymbols:4});
   for(const code of codes)if(/^\d{8}$|^\d{12,13}$/.test(code.text)&&code.isValid!==false)clues.push("Barcode "+code.text);
   checks.push("barcode");
  }catch{}
+ // A back-cover code is useful even when this view has no OCR slot.
+ if(fast)return {clues,checks};
  try{
   const engine=await reader;
   const out=await engine.recognize(await c.convertToBlob(),{},{tsv:true,text:false});

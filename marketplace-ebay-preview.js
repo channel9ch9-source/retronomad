@@ -117,7 +117,7 @@
   const snapshot=active;
   const jobs=rows.flatMap(row=>(row.photoGrants||[]).map(grant=>({row,grant})));
   // Spend the existing print budget first on potentially decisive views.
-  const eligible=job=>Number(!!(job.row.photoGap||job.row.anyEdition?.photoGap));
+  const eligible=job=>Number(!!(job.row.photoGap||job.row.anyEdition?.photoGap||job.row.strictEdition?.photoGap));
   jobs.sort((a,b)=>eligible(b)-eligible(a));
   if(!jobs.length){
    if(!batch)$("ownerPhotoProgress").textContent="No eligible photos in this response.";
@@ -133,10 +133,10 @@
   abort.done=(async()=>{
    if(previous)await previous.done;
    if(!valid())return;
-   const worker=new Worker("/owner-photo-worker.js?v=3");
+   const worker=new Worker("/owner-photo-worker.js?v=4");
    abort.signal.addEventListener("abort",()=>worker.terminate(),{once:true});
    const results=new Map();
-   let vision=0,alternates=0,inspected=0,clues=0,finished=0,partial=false;
+   let vision=0,barcodes=0,prints=0,alternates=0,inspected=0,clues=0,finished=0,partial=false;
    let refs={Booklet:$("ownerBooklet").files?.[0],Disc:$("ownerDisc").files?.[0]};
    const artwork=!!(refs.Booklet||refs.Disc);
    try{
@@ -166,8 +166,12 @@
      if(!observation?.checks?.length)continue;
      if(observation.checks.includes("vision"))vision++;
      else partial=true;
-     if(!fast&&(!observation.checks.includes("print")||!observation.checks.includes("barcode")||
+     if(observation.checks.includes("barcode"))barcodes++;
+     else partial=true;
+     if(observation.checks.includes("print"))prints++;
+     if(!fast&&(!observation.checks.includes("print")||
        (artwork&&!observation.checks.includes("artwork"))))partial=true;
+     observation.url=grant.url;
      observation.alternate=!!(grant.url&&row.imageUrl&&grant.url!==row.imageUrl);
      frames[index]=observation;
      inspected++;
@@ -178,7 +182,7 @@
     worker.terminate();
     if(valid()){
      for(const [row,frames] of results)if(snapshot.data.candidates.includes(row))applyPhotoEvidence(row,frames,snapshot.target);
-     status.textContent=inspected+" of "+jobs.length+" photos analysed · "+vision+" AI check"+(vision===1?"":"s")+" · "+alternates+" alternate view"+(alternates===1?"":"s")+" · "+clues+" with clues. "+(partial||inspected<jobs.length?"Some checks unavailable. ":"")+"No additional Browse requests.";
+     status.textContent=inspected+" of "+jobs.length+" photos analysed · "+vision+" AI check"+(vision===1?"":"s")+" · "+barcodes+" barcode scans · "+prints+" text scans · "+alternates+" alternate view"+(alternates===1?"":"s")+" · "+clues+" with clues. "+(partial||inspected<jobs.length?"Some checks unavailable. ":"")+"No additional Browse requests.";
      if(!$("liveResults").querySelector?.("dialog[open]"))render();
      else $("liveResults").querySelector("dialog[open]").addEventListener("close",()=>{if(valid())render();},{once:true});
     }
@@ -256,22 +260,31 @@
  }
  function applyPhotoEvidence(row,frames,target){
   observations.set(row,frames);
-  const notes=[],found=new Set();
+  const notes=[],found=new Set(),codes=new Set(),views=[];
   frames.forEach(frame=>{
    if(!frame?.clues.length)return;
-   frame.clues.forEach(c=>found.add(c));
-   notes.push((frame.alternate?"Alternate view":"Main photo")+" · "+frame.clues.join(" · "));
+   for(const clue of frame.clues){
+    found.add(clue);
+    if(/^Barcode [0-9]+$/.test(clue))codes.add(clue.slice(8).padStart(14,"0"));
+   }
+   const label=frame.alternate?"Alternate view "+(views.length+1):"Main photo";
+   if(frame.alternate)views.push(frame.url);
+   notes.push(label+" · "+frame.clues.join(" · "));
   });
   const original=target.editionPreference==="original"||["Original","Original / black label"].includes(row.edition);
   const manual=found.has("Booklet artwork")||found.has("Manual heading");
   const disc=found.has("Disc artwork")||[...found].some(c=>/^DISC [1-9]/.test(c));
   const conflict=[...found].some(c=>/^NTSC/.test(c)||original&&/^(PLATINUM|GREATEST HITS|ESSENTIALS) print$/.test(c))||
-   manual&&["no_manual","disc_only"].includes(row.completeness)||[...found].filter(c=>c.startsWith("Barcode ")).length>1;
+   manual&&["no_manual","disc_only"].includes(row.completeness)||codes.size>1;
   if(conflict){
    row.tier="NEEDS_REVIEW";delete row.editionOnlyReview;
-   row.cautions=["Check a possible photo conflict with the release or contents.",...(row.cautions||[])];
+   const warning=codes.size>1?"Different barcodes appear in the photos. Check which package is for sale.":
+    "Check a possible photo conflict with the release or contents.";
+   row.cautions=[warning,...(row.cautions||[])];
   }
-  const assisted=!conflict&&resolvePhotoGap(row,frames,found);
+  // An interrupted batch must not promote a copy on a partial gallery.
+  const complete=frames.length===row.photoGrants?.length&&frames.every(f=>f?.checks.includes("barcode"));
+  const assisted=complete&&!conflict&&resolvePhotoGap(row,frames,found);
   if(assisted){
    row.tier="LIKELY_MATCH";
    delete row.editionOnlyReview;
@@ -281,12 +294,15 @@
   const contents=row.completeness==="unknown"?Number(manual&&target.completeness==="cib")+Number(disc):0;
   const release=[...found].some(c=>/^(Barcode |Possible serial |PLATINUM print|ESSENTIALS print)/.test(c));
   // Model-only cues order reviews but never override seller claims or verify a copy.
-  const visual=found.has("AI: possible booklet and disc") ? 0.85 :
+  // Cross-view clues can steer inspection, never combine them into proof.
+  const paired=target.completeness==="cib"&&row.completeness==="unknown"&&
+   found.has("AI: possible booklet")&&found.has("AI: possible disc");
+  const visual=paired ? 0.9 :found.has("AI: possible booklet and disc") ? 0.85 :
    found.has("AI: possible booklet")&&target.completeness==="cib" ? 0.75 :
    found.has("AI: possible disc") ? 0.6 :found.has("AI: possible back cover") ? 0.25 : 0;
   const priority=!conflict&&row.tier==="NEEDS_REVIEW"&&!found.has("AI: possible multi-game group")?
    Math.max(contents,release ? 0.5 : 0,visual):0;
-  row.photoReview={read:frames.filter(Boolean).length,total:frames.length,notes,priority,conflict,assisted};
+  row.photoReview={read:frames.filter(Boolean).length,total:row.photoGrants?.length||frames.length,notes,views,priority,conflict,assisted};
  }
 
  function stop(){cancelPhotos();controller?.abort();controller=null;detailController?.abort();detailController=null;clearTimeout(expiry);expiry=null;active=null;if(enabled())$("liveResults")?.replaceChildren();}
@@ -700,11 +716,12 @@
      info.priority===2?"Possible booklet and disc":info.notes.length?"Review photo clues":"No clear photo clues";
     append(panel,"summary","",label);
     append(panel,"p","",photoText(row));
-    if(info.notes.some(note=>note.startsWith("Alternate view"))&&row.photoGrants?.length===1){
-     const src=safeUrl(row.photoGrants[0].url,true);
+    // Details already include the gallery. Show each cited summary view.
+    if(!row.detailLoaded)for(const [index,url] of (info.views||[]).entries()){
+     const src=safeUrl(url,true);
      if(src){
       const img=append(panel,"img");
-      img.alt="Alternate seller photo checked by the reader";img.loading="lazy";
+      img.alt="Alternate view "+(index+1)+" checked by the reader";img.loading="lazy";
       img.style.cssText="max-width:100%;max-height:360px";img.referrerPolicy="no-referrer";
       img.src=src;
      }
