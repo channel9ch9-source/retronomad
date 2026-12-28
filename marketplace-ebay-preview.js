@@ -300,9 +300,10 @@
   const visual=paired ? 0.9 :found.has("AI: possible booklet and disc") ? 0.85 :
    found.has("AI: possible booklet")&&target.completeness==="cib" ? 0.75 :
    found.has("AI: possible disc") ? 0.6 :found.has("AI: possible back cover") ? 0.25 : 0;
-  const priority=!conflict&&row.tier==="NEEDS_REVIEW"&&!found.has("AI: possible multi-game group")?
+  const possibleGroup=found.has("AI: possible multi-game group");
+  const priority=!conflict&&row.tier==="NEEDS_REVIEW"&&!possibleGroup?
    Math.max(contents,release ? 0.5 : 0,visual):0;
-  row.photoReview={read:frames.filter(Boolean).length,total:row.photoGrants?.length||frames.length,notes,views,priority,conflict,assisted};
+  row.photoReview={read:frames.filter(Boolean).length,total:row.photoGrants?.length||frames.length,notes,views,priority,conflict,assisted,possibleGroup};
  }
 
  function stop(){cancelPhotos();controller?.abort();controller=null;detailController?.abort();detailController=null;clearTimeout(expiry);expiry=null;active=null;if(enabled())$("liveResults")?.replaceChildren();}
@@ -610,8 +611,11 @@
   const remainingCheck=r=>r.tier==="NEEDS_REVIEW"&&!r.photoReview?.conflict&&r.unresolved>0&&
    (r.photoGap==="manual"||r.photoGap==="pal");
   const priority=r=>r.tier==="LIKELY_MATCH"?0:r.photoReview?.conflict?4:editionReview(r)?1:remainingCheck(r)?2:3;
+  // One multi-disc game can resemble a bundle. Order within each group only.
+  const checkGroup=r=>target.excludeBundles&&r.photoReview?.possibleGroup;
+  const groupPenalty=r=>!active.textOrder&&checkGroup(r)?1:0;
   if($("sortResults").selectedIndex===1)visible.sort((a,b)=>(a.itemPrice??Infinity)-(b.itemPrice??Infinity));
-  else visible.sort((a,b)=>priority(a)-priority(b)||photoRank(b)-photoRank(a)||(b.rank||0)-(a.rank||0));
+  else visible.sort((a,b)=>priority(a)-priority(b)||groupPenalty(a)-groupPenalty(b)||photoRank(b)-photoRank(a)||(b.rank||0)-(a.rank||0));
   const output=$("liveResults");output.replaceChildren();hideExamples();
   $("resultsHeading").textContent=(view==="all"?visible.length:visible.length+" of "+candidates.length)+" "+(fixture()?"simulated":"eBay UK")+" candidates for “"+target.game+"”";
   const summary=append(output,"div","gr-ebay-summary");
@@ -695,7 +699,8 @@
    append(chips,"span",row.tier==="LIKELY_MATCH"?"v2-chip gr-ebay-likely":"v2-chip review",row.tier==="LIKELY_MATCH"?likelyLabel(row):editionReview(row)?"Needs review — check edition":"Needs review");
    append(body,"h3","v2-title",row.title||"Untitled candidate");
    append(body,"p","v2-meta-line",[editionLabel(row),contentsLabel(row),marketLabels[row.market]||row.market,row.condition].filter(Boolean).join(" · "));
-   if(target.editionPreference==="any"&&row.tier==="LIKELY_MATCH"&&editionLabel(row)==="Edition unconfirmed")
+   if(checkGroup(row))append(body,"p","v2-meta-line","Check the titles in the photo. Several cases or discs can belong to one game.");
+   if(!checkGroup(row)&&target.editionPreference==="any"&&row.tier==="LIKELY_MATCH"&&editionLabel(row)==="Edition unconfirmed")
     append(body,"p","v2-meta-line","Matches your other filters. The seller has not established the edition.");
    if(editionReview(row))append(body,"p","v2-meta-line","Seller claims a complete PAL copy. Check the cover and disc for the release edition.");
    else if(row.tier==="NEEDS_REVIEW"&&Array.isArray(row.cautions)){
