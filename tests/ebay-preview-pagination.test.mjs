@@ -626,3 +626,41 @@ test("manual sample scores separate missed eligible copies and false positives f
  assert.equal(h.calls.length,2);
  assert.doesNotMatch(text(),/123456789/);
 });
+
+test("a single manual or PAL check precedes generic photo clues without changing tiers or hiding doubts",async()=>{
+ const gap={...row("a","Manual","NEEDS_REVIEW",20),photoGap:"manual",unresolved:2};
+ const pal={...gap,itemId:"b",title:"PAL",photoGap:"pal",rank:30};
+ const clues={...row("c","Uncertain title","NEEDS_REVIEW",100),cautions:["Exact game title is not established."],
+  photoReview:{read:1,total:1,priority:2,notes:["Booklet artwork · Disc artwork"]}};
+ const conflict={...pal,itemId:"d",title:"Conflict",rank:110,photoReview:{conflict:true,notes:[],priority:0}};
+ const h=harness([{candidates:[clues,conflict,gap,pal,row("e","Likely","LIKELY_MATCH",1)]}],{owner:true});
+ await h.api.init();await h.api.run(target,h.get("searchStatus"));
+ assert.deepEqual(h.titles(),["Likely","PAL","Manual","Uncertain title","Conflict"]);
+ const lines=h.all(h.get("liveResults")).map(n=>n.textContent);
+ assert.ok(lines.includes("Why review? Exact game title is not established."));
+ assert.ok(lines.some(t=>t.includes("whether the manual is included")));
+ assert.equal(lines.filter(t=>t.includes("Check the cover and disc for a PAL marking")).length,1);
+ assert.ok(h.button("Likely matches (1)"));
+ assert.ok(h.button("Needs review (4)"));
+ assert.equal(h.calls.length,2);
+});
+
+test("first five sample counts follow the displayed order and leave unknown copies unscored",async()=>{
+ const candidates=Array.from({length:6},(_,i)=>({...row("v1|12345678900"+i+"|0","Copy "+i,"NEEDS_REVIEW",i),itemPrice:i+1}));
+ const h=harness([{candidates}],{owner:true});
+ await h.api.init();await h.api.run(target,h.get("searchStatus"));
+ function score(){
+  const {fields,compare,text}=sampleControls(h);
+  fields[0].value="123456789000 123456789003";
+  fields[1].value="123456789005";
+  fields[2].value="123456789002";
+  compare.events.click();
+  return text();
+ }
+ assert.match(score(),/First 5 in All copies .*1 eligible · 1 ineligible · 3 unscored/);
+ h.get("sortResults").selectedIndex=1;h.get("sortResults").events.change();
+ assert.match(score(),/First 5 in All copies .*2 eligible · 0 ineligible · 3 unscored/);
+ h.button("Needs review (6)").events.click();
+ assert.doesNotMatch(score(),/First 5 in All copies/);
+ assert.equal(h.calls.length,2);
+});
