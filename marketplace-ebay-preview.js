@@ -452,7 +452,7 @@
  }
  // Match a pre-judged sample to the exact loaded snapshot, including hidden
  // exclusions. Never put the sample on active, in a URL or in a request.
- function compareManualSample(snapshot,groups){
+ function compareManualSample(snapshot,groups,firstCards){
   const byNumber=new Map();
   function index(id,outcome,row){
    const parts=/^v1\|(\d{9,15})\|(\d{1,18})$/.exec(id);
@@ -468,7 +468,7 @@
   }
   for(const id of snapshot.unavailable)if(!index(id,"removed"))return null;
   const seen=new Set(),counts=[],exclusions=new Map();
-  let checkEdition=0;
+  let checkEdition=0,firstEligible=0,firstIneligible=0;
   for(const [group,value] of groups.entries()){
    const tally={likely:0,review:0,excluded:0,absent:0,removed:0,ambiguous:0};
    for(const number of value.split(/[\s,]+/).filter(Boolean)){
@@ -476,6 +476,11 @@
     seen.add(number);
     const {outcome,row}=byNumber.get(number)||{outcome:"absent"};
     tally[outcome]++;
+    // Ambiguous item numbers have no unique row. Never score them as misses.
+    if(row&&firstCards.includes(row)){
+     if(group===0)firstEligible++;
+     if(group===1)firstIneligible++;
+    }
     if(group===0&&outcome==="review"&&row.editionOnlyReview===true)checkEdition++;
     if(group===0&&outcome==="excluded"){
      // Count a reason once per copy. Report only fixed categories.
@@ -486,7 +491,7 @@
    }
    counts.push(tally);
   }
-  return seen.size?{counts,exclusions,checkEdition}:null;
+  return seen.size?{counts,exclusions,checkEdition,firstEligible,firstIneligible}:null;
  }
  function exclusionCategory(reason){
   if(/bundle|multi-game/i.test(reason))return "Bundle";
@@ -500,7 +505,7 @@
   if(/UK|PAL|market/i.test(reason))return "Region";
   return "Other";
  }
- function manualSamplePanel(parent,snapshot){
+ function manualSamplePanel(parent,snapshot,firstCards){
   const {data,target}=snapshot,d=data.discovery;
   // Do not report missing inventory for an interrupted or incomplete snapshot.
   if(d&&(d.partial!==false||!d.planned||d.completed!==d.planned||!d.quality?.details||d.quality.details.stopReason||
@@ -531,7 +536,7 @@
    if(!current()||snapshot!==active||!$("liveResults").contains(button))return;
    report.replaceChildren();
    if(controller||detailController){append(report,"p","","Wait for the current lookup to finish.");return;}
-   const result=compareManualSample(snapshot,inputs.map(input=>input.value||""));
+   const result=compareManualSample(snapshot,inputs.map(input=>input.value||""),firstCards);
    for(const input of inputs)input.value="";
    if(!result){
     append(report,"p","","No comparison made. Check that the sample contains unique 9–15 digit numbers and results have valid identifiers.");
@@ -548,6 +553,11 @@
    const knownEligible=eligible.likely+eligible.review+eligible.excluded+eligible.absent;
    if(judgedLikely)append(report,"p","",eligible.likely+" of "+judgedLikely+" judged likely matches met your filters. "+ineligible.likely+" false positives.");
    if(knownEligible)append(report,"p","",eligible.likely+" of "+knownEligible+" eligible copies made the shortlist. "+eligible.review+" need review, "+eligible.excluded+" were excluded and "+eligible.absent+" were not retrieved.");
+   if(firstCards.length){
+    const {firstEligible,firstIneligible}=result;
+    const unscored=firstCards.length-firstEligible-firstIneligible;
+    append(report,"p","","First "+firstCards.length+" in All copies (current order) · "+firstEligible+" eligible · "+firstIneligible+" ineligible · "+unscored+" unscored (unsampled, unsure or ambiguous).");
+   }
    if(unsure.likely)append(report,"p","",unsure.likely+" likely matches were unconfirmed and left out of the score.");
    append(report,"p","","Sample only. Scores omit unsure, unavailable and ambiguous entries.");
    if(counts[0].review)append(report,"p","",checkEdition+" of the eligible reviews appear under Check edition.");
@@ -579,7 +589,11 @@
   active.view=view;
   const visible=candidates.filter(views.find(([key])=>key===view)[2]);
   const photoRank=r=>active.textOrder||r.tier!=="NEEDS_REVIEW"||r.photoReview?.conflict?0:r.photoReview?.priority||0;
-  const priority=r=>r.tier==="LIKELY_MATCH"?0:editionReview(r)?1:r.photoReview?.conflict?3:2;
+  // The evaluator issues these gaps only when all other requirements pass.
+  // A generic photo clue cannot establish the right game, console or release.
+  const remainingCheck=r=>r.tier==="NEEDS_REVIEW"&&!r.photoReview?.conflict&&r.unresolved>0&&
+   (r.photoGap==="manual"||r.photoGap==="pal");
+  const priority=r=>r.tier==="LIKELY_MATCH"?0:r.photoReview?.conflict?4:editionReview(r)?1:remainingCheck(r)?2:3;
   if($("sortResults").selectedIndex===1)visible.sort((a,b)=>(a.itemPrice??Infinity)-(b.itemPrice??Infinity));
   else visible.sort((a,b)=>priority(a)-priority(b)||photoRank(b)-photoRank(a)||(b.rank||0)-(a.rank||0));
   const output=$("liveResults");output.replaceChildren();hideExamples();
@@ -653,7 +667,7 @@
     append(controls,"p","","Search alternative game and console names with the same filters. This uses up to eight private requests, including up to four listing checks.");
     button.addEventListener("click",()=>{if(current()&&!controller&&!detailController)run(target,$("searchStatus"),{expanded:true});});
    }
-   manualSamplePanel(controls,active);
+   manualSamplePanel(controls,active,view==="all"?visible.slice(0,5):[]);
   }
   const comparison=comparisonControls(output,candidates);
   for(const row of visible){
@@ -670,8 +684,11 @@
    if(editionReview(row))append(body,"p","v2-meta-line","Seller claims a complete PAL copy. Check the cover and disc for the release edition.");
    else if(row.tier==="NEEDS_REVIEW"&&Array.isArray(row.cautions)){
     const check=row.cautions.find(note=>note&&!["Physical copy and seller claims are not independently verified.","Delivered price is unconfirmed.","Catalogue title recognized; detailed physical-release reference coverage is limited."].includes(note));
-    if(row.photoReview?.priority===2)append(body,"p","v2-meta-line","Check that the seller includes the pictured items and all required discs.");
+    if(remainingCheck(row))append(body,"p","v2-meta-line",row.photoGap==="manual"?
+     "The seller lists the case and all discs. Check whether the manual is included.":
+     "Check the cover and disc for a PAL marking. The seller has not established compatibility.");
     else if(check)append(body,"p","v2-meta-line","Why review? "+check);
+    if(row.photoReview?.priority===2)append(body,"p","v2-meta-line","Check that the seller includes the pictured items and all required discs.");
    }
    if(row.photoReview?.assisted)append(body,"p","v2-meta-line",row.photoReview.assisted);
    if(row.photoReview){
