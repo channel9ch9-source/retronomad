@@ -21,10 +21,17 @@ export async function grantPhotos(data,session,summaries=new Map()){
   const urls=[...new Set([row.imageUrl,...gallery].filter(allowed))];
   // Prefer a cover for print marks and an alternate view for contents.
   const gap=row.photoGap||row.anyEdition?.photoGap||row.strictEdition?.photoGap;
-  if(!data.candidate&&urls.length>1&&gap!=="platinum"&&gap!=="pal")urls.push(urls.shift());
-  return {row,urls,gap};
+  const contentsOnly=row.contentsOnlyReview||row.anyEdition?.contentsOnlyReview||row.strictEdition?.contentsOnlyReview;
+  if(!data.candidate&&urls.length>1&&gap!=="platinum"&&gap!=="pal"){
+   // For a contents shortlist, pair the first alternate with the main
+   // product shot rather than spending both checks on alternate views.
+   if(contentsOnly)[urls[0],urls[1]]=[urls[1],urls[0]];
+   else urls.push(urls.shift());
+  }
+  return {row,urls,gap,contentsOnly:!!contentsOnly};
  }).filter(job=>job.urls.length).sort((a,b)=>Number(!!b.gap)-Number(!!a.gap)||
    Number(a.row.tier==="LIKELY_MATCH")-Number(b.row.tier==="LIKELY_MATCH")||
+   Number(b.contentsOnly)-Number(a.contentsOnly)||
    Number(b.urls.length>1)-Number(a.urls.length>1)||order(a.row)-order(b.row));
  let remaining=data.candidate?8:50;
  // Give each copy a turn before adding a complementary view. Keep both

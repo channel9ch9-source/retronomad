@@ -230,7 +230,7 @@
   abort.done=(async()=>{
    if(previous)await previous.done;
    if(!valid())return;
-   const worker=new Worker("/owner-photo-worker.js?v=6");
+   const worker=new Worker("/owner-photo-worker.js?v=7");
    abort.signal.addEventListener("abort",()=>worker.terminate(),{once:true});
    const results=new Map();
    let vision=0,barcodes=0,prints=0,alternates=0,inspected=0,clues=0,finished=0,partial=false;
@@ -744,10 +744,12 @@
   const checkGroup=r=>target.excludeBundles&&r.photoReview?.possibleGroup;
   const contentsReview=r=>r.tier==="NEEDS_REVIEW"&&r.contentsOnlyReview===true&&
    !r.photoReview?.conflict&&!checkGroup(r);
+  const checkTitles=r=>checkGroup(r)&&!r.photoReview.conflict;
   const bothClues=r=>r.tier==="NEEDS_REVIEW"&&r.photoReview?.priority===2&&!r.photoReview.conflict;
   const withClues=r=>r.photoReview?.notes?.length>0;
   const contentsClue=r=>r.photoReview?.notes?.some(note=>/AI: possible (?:booklet|disc)/.test(note));
   if(candidates.some(contentsReview))views.push(["contents","Check contents",contentsReview]);
+  if(candidates.some(checkTitles))views.push(["titles","Check titles",checkTitles]);
   if(candidates.some(contentsClue))views.push(["ai","Possible contents",contentsClue]);
   if(candidates.some(withClues))views.push(["clues","Photo clues",withClues]);
   if(candidates.some(bothClues))views.push(["photos","Booklet + disc clues",bothClues]);
@@ -802,6 +804,7 @@
   append(summary,"span","",""+rows.filter(r=>r.tier==="EXCLUDED").length+" excluded");
   $("resultNote").textContent=(fixture()?"PRIVATE FIXTURE PREVIEW — no live listings. ":"Private eBay UK preview. ")+rows.filter(r=>r.tier==="EXCLUDED").length+" excluded by your filters. Seller claims and photo clues are unverified. Item price is not a confirmed delivered total. Results expire after 5 minutes.";
   if(view==="contents")append(output,"p","v2-preview-note","Only the contents filter remains unresolved. "+contentsPrompt(target)+" A photo alone cannot establish what the seller will send.");
+  if(view==="titles")append(output,"p","v2-preview-note","Compare the titles on the cases and discs. A single game can come in several cases. This photo warning alone does not establish a bundle.");
   if(view==="edition")append(output,"p","v2-preview-note","Sellers describe these copies as complete. The only filter still flagged is edition. Check the cover and disc photos before buying.");
   if(ownerEnabled){
    const controls=append(output,"div","gr-ebay-controls");

@@ -169,7 +169,7 @@ async function analyse(blob,fast,game,platform){
  const c=await canvas(blob),data=c.getContext("2d").getImageData(0,0,c.width,c.height);
  const clues=[],checks=[];
  try{
-  if(typeof inspectScene==="undefined")importScripts("/owner-vision.js?v=1");
+  if(typeof inspectScene==="undefined")importScripts("/owner-vision.js?v=2");
   clues.push(...await inspectScene(c));
   checks.push("vision");
  }catch{/* Older browsers may still support barcode and print checks. */}
