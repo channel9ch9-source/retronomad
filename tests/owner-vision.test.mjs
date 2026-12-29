@@ -9,7 +9,8 @@ test("model abstains on ambiguous or invalid contents and a tray never proves a 
  for(const scores of [base,{...base,manual:.27,front:.269},{...base,disc:NaN},{...base,other:.4}])
   assert.equal(visualHints(scores).length,0);
  const tray={...base,empty:.31,disc:.27};
- assert.deepEqual([...visualHints(tray,[tray])],["AI: possible case interior"]);
+ assert.deepEqual([...visualHints(tray,[tray])],[]);
+ assert.deepEqual([...visualHints({...base,both:.31,empty:.309})],[]);
  assert.deepEqual([...visualHints(tray,[{...base,disc:.3}])],["AI: possible disc"]);
  assert.deepEqual([...visualHints({...base,manual:.29})],["AI: possible booklet"]);
 });

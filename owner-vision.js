@@ -47,8 +47,8 @@ function visualHints(scores,crops=[]){
  if(label==="disc"&&gap>=.005||crops.some(c=>c.disc>=.2&&c.disc>Math.max(c.empty+.009,c.manual,c.other,c.lot,c.front,c.back,c.both)))
   clues.push("AI: possible disc");
  if(label==="both"&&gap>=.012)clues.push("AI: possible booklet and disc");
- else if(!clues.length&&(label==="empty"||label==="both")&&score>=.22)
-  clues.push("AI: possible case interior");
+ // Case backs and blank inserts also scored as interiors on the owner
+ // review. Keep using tray scores for crop selection, never as a clue.
  return clues;
 }
 async function inspectScene(c){

@@ -798,6 +798,11 @@ test("Check contents isolates reviews, survives edition changes and never promot
  h.button("Check contents (1)").events.click();
  assert.deepEqual(h.titles(),["Copy 0"]);
  assert.ok(h.all(h.get("liveResults")).some(n=>n.textContent.includes("separate Passport disc")));
+ h.button("Check titles (1)").events.click();
+ assert.deepEqual(h.titles(),["Copy 1"]);
+ assert.ok(h.all(h.get("liveResults")).some(n=>n.textContent.includes("single game can come in several cases")));
+ assert.ok(h.button("Likely matches (0)"));
+ h.button("Check contents (1)").events.click();
  assert.equal(h.api.switchRelease("budget-ok"),true);
  assert.ok(!h.button("Check contents (1)"));
  assert.equal(h.api.switchRelease("any"),true);

@@ -60,3 +60,26 @@ test("spare views preserve first checks, deep scan capacity and unique URLs per 
  assert.deepEqual(candidates.map(r=>r.photoGrants.length),[2,1,1,1,1,2,1,1,1]);
  assert.deepEqual(candidates[5].photoGrants.map(g=>g.url),[url(11),url(12)]);
 });
+
+test("spare slots pair main and alternate on contents-only copies before wider reviews",async()=>{
+ const candidates=Array.from({length:40},(_,i)=>({
+  ...row(i),itemId:String(i),gallery:undefined,completeness:"unknown",
+  ...(i<3?{photoGap:"pal"}:i>=33?{contentsOnlyReview:true}:{})
+ }));
+ const summaries=new Map(candidates.map((r,i)=>[r.itemId,[url(i),url(i+100),url(i+200)]]));
+ await grantPhotos({candidates},session,summaries);
+ assert.equal(candidates.flatMap(r=>r.photoGrants).length,50);
+ for(const [i,r] of candidates.entries()){
+  const expected=i<3?[url(i),url(i+100)]:i>=33?[url(i+100),url(i)]:[url(i+100)];
+  assert.deepEqual(r.photoGrants.map(g=>g.url),expected);
+ }
+});
+
+test("alternate edition contents shortlist keeps a slot without displacing a PAL check",async()=>{
+ const candidates=Array.from({length:51},(_,i)=>({...row(i),completeness:"unknown"}));
+ candidates.push({...row(90),anyEdition:{contentsOnlyReview:true}},{...row(91),photoGap:"pal"});
+ await grantPhotos({candidates},session);
+ assert.deepEqual(candidates.at(-2).photoGrants.map(g=>g.url),[url(100)]);
+ assert.deepEqual(candidates.at(-1).photoGrants.map(g=>g.url),[url(91)]);
+ assert.equal(candidates.filter(r=>r.photoGrants).length,50);
+});
