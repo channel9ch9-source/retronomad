@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 import vm from "node:vm";
 const source=await readFile(new URL("../marketplace-ebay-preview.js",import.meta.url),"utf8");
-function harness(responses,{owner=false,requested=true,denied=false,ownerHeaders={},capabilities=[],Worker}={}){
+function harness(responses,{owner=false,requested=true,denied=false,ownerHeaders={},capabilities=[],Worker,urls=URL}={}){
  const nodes=new Map();
  class Node {
   constructor(tag="div"){this.tag=tag;this.children=[];this.events={};this.style={};this.textContent="";this.options=[{}, {}, {}];this.selectedIndex=0;}
@@ -19,7 +19,7 @@ function harness(responses,{owner=false,requested=true,denied=false,ownerHeaders
  const doc={getElementById:get,createElement:t=>new Node(t),addEventListener(){}};
  const calls=[],requests=[];let time=1000;
  const window={APP_CONFIG:owner?{accountSyncEnabled:true}:{ebayPreviewEnabled:true,ebayPreviewFixture:true},location:owner?new URL("https://grailraven.com/search"+(requested?"?privatePreview=1":"")):new URL("http://127.0.0.1:8789/search"),addEventListener(){}};
- const context={Worker,window,document:doc,URL,URLSearchParams,AbortController,AbortSignal,Date:class extends Date{static now(){return time;}},setTimeout:()=>1,clearTimeout(){},fetch:async (url,init)=>{calls.push(url);requests.push({url,init});if(url.endsWith("/capability"))return new Response(null,{status:capabilities.shift()??(denied?404:204),headers:ownerHeaders});assert.ok(responses.length);const response=responses.shift();return response instanceof Response?response:Response.json(response);}};
+ const context={Worker,window,document:doc,URL:urls,URLSearchParams,AbortController,AbortSignal,Date:class extends Date{static now(){return time;}},setTimeout:()=>1,clearTimeout(){},fetch:async (url,init)=>{calls.push(url);requests.push({url,init});if(url.endsWith("/capability"))return new Response(null,{status:capabilities.shift()??(denied?404:204),headers:ownerHeaders});assert.ok(responses.length);const response=responses.shift();return response instanceof Response?response:Response.json(response);}};
  vm.runInNewContext(source,context);
  function all(n){return [n,...n.children.flatMap(all)];}
  const button=text=>all(get("liveResults")).find(n=>n.tag==="button"&&n.textContent===text);
@@ -803,4 +803,75 @@ test("Check contents isolates reviews, survives edition changes and never promot
  assert.equal(h.api.switchRelease("any"),true);
  assert.ok(h.button("Check contents (1)"));
  assert.equal(h.calls.length,5);
+});
+
+async function checkedPhotoFixture(extra=[],override={}){
+ const revoked=[],created=[];
+ class URLs extends URL{
+  static createObjectURL(blob){created.push(blob.size);return "blob:checked-"+created.length;}
+  static revokeObjectURL(value){revoked.push(value);}
+ }
+ const results=[[],["AI: possible disc"]];
+ class Worker{
+  postMessage(){this.onmessage({data:{checks:["vision","barcode"],clues:results.shift(),
+   preview:{size:500,type:"image/jpeg",...override}}});}
+  terminate(){}
+ }
+ const copy={...row("v1|123456789001|0","Review","NEEDS_REVIEW",10),
+  imageUrl:"https://i.ebayimg.com/main.jpg",photoGrants:[1,2].map(i=>({url:"https://i.ebayimg.com/"+i+".jpg"}))};
+ const h=harness([{candidates:[copy]},new Response("img"),new Response("img"),...extra],{owner:true,Worker,urls:URLs});
+ h.get("ownerPhotoCheck").checked=true;
+ await h.api.init();await h.api.run(target,h.get("searchStatus"));
+ await new Promise(resolve=>setImmediate(resolve));
+ return {...h,created,revoked,nodes:()=>h.all(h.get("liveResults"))};
+}
+
+test("owner can verify every checked frame including a no-clue view when thumbnails fail",async()=>{
+ const h=await checkedPhotoFixture();
+ assert.deepEqual(h.created,[500,500]);
+ h.nodes().find(n=>n.tag==="img"&&n.alt.startsWith("Seller listing")).events.error();
+ assert.ok(h.nodes().some(n=>n.alt==="View checked photo · Alternate view 1"&&n.src==="blob:checked-1"));
+ h.button("View checked photos (2)").events.click();
+ const viewer=h.nodes().find(n=>n.tag==="dialog"&&n.open);
+ const photo=()=>h.all(viewer).find(n=>n.tag==="img").src;
+ assert.equal(photo(),"blob:checked-1");
+ assert.ok(h.all(viewer).some(n=>n.textContent.includes("No clear clues")));
+ h.button("Next").events.click();
+ assert.equal(photo(),"blob:checked-2");
+ assert.ok(h.all(viewer).some(n=>n.textContent.includes("Alternate view 2 · AI: possible disc")));
+ assert.ok(h.all(viewer).some(n=>n.textContent==="Checked with AI, barcode."));
+ h.button("Previous").events.click();
+ assert.equal(photo(),"blob:checked-1");
+ assert.equal(h.calls.length,4);
+ h.advance(300001);
+ h.button("Next").events.click();
+ assert.deepEqual(h.titles(),[]);
+ assert.deepEqual(h.revoked,["blob:checked-1","blob:checked-2"]);
+ h.api.stop();assert.equal(h.revoked.length,2);
+});
+
+test("release previews on opt-out, replacement, listing removal, access loss or stop",async()=>{
+ for(const action of ["disable","search","refresh","gone","denied","stop"]){
+  const fresh=row("v1|123456789001|0","Replacement","NEEDS_REVIEW",9);
+  const h=await checkedPhotoFixture([action==="gone"?Response.json({error:"listing_unavailable"},{status:404}):
+   action==="denied"?Response.json({},{status:403}):{candidate:fresh,candidates:[fresh]}]);
+  const open=h.button("View checked photos (2)");
+  if(action==="disable"){
+   h.get("ownerPhotoCheck").checked=false;h.get("ownerPhotoCheck").events.change();
+  }else if(action==="search")await h.api.run(target,h.get("searchStatus"));
+  else if(action==="stop")h.api.stop();
+  else await h.button("Inspect listing details").events.click();
+  open.events.click();
+  assert.equal(h.nodes().some(n=>n.tag==="dialog"&&n.open||n.src?.startsWith("blob:")),false,action);
+  assert.deepEqual(h.revoked,["blob:checked-1","blob:checked-2"],action);
+ }
+});
+
+test("unusable preview data leaves photo clues and seller links available",async()=>{
+ for(const override of [{type:"image/svg+xml"},{size:0},{size:256*1024+1}]){
+  const h=await checkedPhotoFixture([],override);
+  assert.equal(h.created.length,0);
+  assert.ok(h.button("Photo clues (1)"));
+  assert.ok(h.nodes().some(n=>n.href==="https://i.ebayimg.com/main.jpg"));
+ }
 });

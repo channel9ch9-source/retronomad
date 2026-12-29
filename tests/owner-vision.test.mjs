@@ -58,3 +58,27 @@ test("Dreamcast print keeps complete serials on one confident line, including se
   assert.deepEqual(read(line),[]);
  assert.deepEqual(read("MK 51059 50","PS2"),[]);
 });
+
+test("a stacked PlayStation serial needs a single strong prefix and five unambiguous digits immediately below",async()=>{
+ const worker=await readFile(new URL("../owner-photo-worker.js",import.meta.url),"utf8");
+ const crops=[];
+ class OffscreenCanvas{
+  getContext(){return {drawImage(...args){crops.push(args.slice(1,5));}};}
+  async convertToBlob(){return {};}
+ }
+ const {stackedSerial}=vm.runInNewContext(worker+'\n;({stackedSerial})',{
+  self:{location:{origin:"https://fixture.invalid"}},importScripts(){},OffscreenCanvas,
+  Tesseract:{createWorker:async()=>({setParameters(){}})},ZXingWASM:{prepareZXingModule(){}}
+ });
+ const token=(text,conf=96,y=90)=>[5,1,1,1,1,1,100,y,50,20,conf,text].join("\t");
+ const read=(prefix,digits)=>stackedSerial({async recognize(_,opts){
+  assert.equal(opts.tessedit_pageseg_mode,"7");return {data:{tsv:digits}};
+ }},{width:300,height:230},prefix);
+ assert.equal(await read(token("SLES"),token("01234")),"Possible serial SLES-01234");
+ assert.deepEqual(crops,[[80,110,90,30]]);
+ for(const prefix of [token("SLES",89),token("SLES",92,222),token("SLE5"),token("SLES")+"\n"+token("SLES"),token("SLES")+"\n"+token("SALE")])
+  assert.equal(await read(prefix,token("01234")),undefined);
+ assert.equal(crops.length,1);
+ for(const digits of [token("01234",89),token("O1234"),token("1234"),token("123456"),token("01234")+"\n"+token("1")])
+  assert.equal(await read(token("SCES"),digits),undefined);
+});

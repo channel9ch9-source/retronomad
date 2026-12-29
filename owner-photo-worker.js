@@ -57,6 +57,34 @@ function inspectText(tsv,game,platform){
  }
  return [...clues].slice(0,9);
 }
+// Some PlayStation spines stack the five digits below the prefix. Read
+// one tightly scoped line, without a digit whitelist or catalogue guesses.
+async function stackedSerial(engine,c,tsv){
+ const tokens=tsv.split("\n").map(line=>line.split("\t")).filter(v=>v[0]==="5");
+ const prefixes=tokens.filter(v=>/^S(?:CES|LES|LUS|CUS|LPS|LPM|CPS|CPM)$/i.test(v[11]?.trim()));
+ if(prefixes.length!==1||!(Number(prefixes[0][10])>=90))return;
+ const prefix=prefixes[0];
+ if(tokens.some(v=>v!==prefix&&v.slice(1,5).join("-")===prefix.slice(1,5).join("-")))return;
+ const [x,y,w,h]=prefix.slice(6,10).map(Number);
+ if(![x,y,w,h].every(Number.isInteger)||h<8||w<1.5*h||w>5*h||
+    x<.4*w||x+1.4*w>c.width||y<0||y+2.5*h>c.height)return;
+ const crop=new OffscreenCanvas(420,Math.round(420*1.5*h/(1.8*w)));
+ crop.getContext("2d").drawImage(c,x-.4*w,y+h,1.8*w,1.5*h,0,0,crop.width,crop.height);
+ const result=await engine.recognize(await crop.convertToBlob(),{tessedit_pageseg_mode:"7"},{tsv:true,text:false});
+ const words=result.data.tsv.split("\n").map(line=>line.split("\t")).filter(v=>v[0]==="5");
+ if(words.length!==1||!(Number(words[0][10])>=90)||!/^\d{5}$/.test(words[0][11]))return;
+ return "Possible serial "+prefix[11].trim().toUpperCase()+"-"+words[0][11];
+}
+
+// A bounded, metadata-free preview of the same decoded view. Never return
+// the original file or raw text. Failure must not interrupt the checks.
+async function makePreview(c){
+ const scale=Math.min(1,1024/Math.max(c.width,c.height));
+ const preview=new OffscreenCanvas(Math.max(1,Math.round(c.width*scale)),Math.max(1,Math.round(c.height*scale)));
+ preview.getContext("2d").drawImage(c,0,0,preview.width,preview.height);
+ const blob=await preview.convertToBlob({type:"image/jpeg",quality:.8});
+ if(blob.type==="image/jpeg"&&blob.size<=256*1024)return blob;
+}
 function features(data){
  const src=cv.matFromArray(data.height,data.width,cv.CV_8UC4,data.data),gray=new cv.Mat(),mask=new cv.Mat();
  const points=new cv.KeyPointVector(),desc=new cv.Mat(),detector=new cv.AKAZE();
@@ -151,11 +179,16 @@ async function analyse(blob,fast,game,platform){
   checks.push("barcode");
  }catch{}
  // A back-cover code is useful even when this view has no OCR slot.
- if(fast)return {clues,checks};
+ const preview=await makePreview(c).catch(()=>undefined);
+ if(fast)return {clues,checks,preview};
  try{
   const engine=await reader;
   const out=await engine.recognize(await c.convertToBlob(),{},{tsv:true,text:false});
   clues.push(...inspectText(out.data.tsv,game,platform));checks.push("print");
+  if(["PS1","PS2"].includes(platform)&&!clues.some(c=>c.startsWith("Possible serial "))){
+   const serial=await stackedSerial(engine,c,out.data.tsv);
+   if(serial)clues.push(serial);
+  }
  }catch{}
  if(Object.keys(refs).length)try{
   const f=features(data);
@@ -164,7 +197,7 @@ async function analyse(blob,fast,game,platform){
    checks.push("artwork");
   }finally{dispose(f);}
  }catch{}
- return {clues,checks};
+ return {clues,checks,preview};
 }
 self.onmessage=async({data})=>{
  try{
